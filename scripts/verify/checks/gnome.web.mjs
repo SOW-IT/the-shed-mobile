@@ -49,6 +49,10 @@ const id = (page, testId) => page.getByTestId(testId).first();
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
 const number = (text) => Number((text ?? "").replace(/[,+]/g, ""));
 const score = async (page) => number(await id(page, "game-score").textContent());
+const scoreReaches = (page, points) =>
+  page
+    .waitForFunction((wanted) => Number(document.querySelector('[data-testid="game-score"]')?.textContent.replace(/,/g, "")) === wanted, points, { timeout: 1000 })
+    .then(() => true, () => false);
 const holding = (page, prefix) =>
   page.evaluate((start) => [...document.querySelectorAll(`[data-testid^="${start}"]`)].map((el) => Number(el.dataset.testid.slice(start.length))), prefix);
 const waitFor = async (page, prefix, count = 1, ms = 20_000) => {
@@ -168,7 +172,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   const hit = await markAt(page, first);
   await expect(page, `a tapped gnome shows its points and a word (${JSON.stringify(hit)})`, hit !== null && /^\+\d+$/.test(hit.points) && number(hit.points) >= 10 && number(hit.points) <= 100 && WORDS.has(hit.word));
   await expect(page, "the gnome shows it was bonked", id(page, `gnome-bonked-${first}`).waitFor({ timeout: 2000 }).then(() => true, () => false));
-  await expect(page, "the score is the gnome's points", (await score(page)) === number(hit?.points));
+  await expect(page, "the score is the gnome's points", scoreReaches(page, number(hit?.points)));
   await page.screenshot({ path: `${OUT}/gnome-hit.png` });
 
   await page.waitForFunction(() => !document.querySelector('[data-testid^="gnome-up-"]'), undefined, { timeout: 5000 }).catch(() => {});
@@ -177,7 +181,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.keyboard.press(HOLE_KEYS[keyed]);
   const keyHit = await markAt(page, keyed);
   await expect(page, `a key hits the gnome in its hole (${JSON.stringify(keyHit)})`, keyHit !== null && /^\+\d+$/.test(keyHit.points));
-  await expect(page, "the key's hit adds its points", (await score(page)) === beforeKey + number(keyHit?.points));
+  await expect(page, "the key's hit adds its points", scoreReaches(page, beforeKey + number(keyHit?.points)));
 
   const [sunflower] = await waitFor(page, "gnome-sunflower-");
   const beforeSunflower = await score(page);
@@ -185,7 +189,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   const lost = await markAt(page, sunflower);
   await expect(page, `a sunflower costs 50 (${JSON.stringify(lost)})`, lost?.points === "-50" && lost.word === "Sunflower!");
   await expect(page, "the sunflower droops", id(page, `gnome-drooped-${sunflower}`).waitFor({ timeout: 2000 }).then(() => true, () => false));
-  await expect(page, "the score drops by 50, never below nothing", (await score(page)) === Math.max(0, beforeSunflower - 50));
+  await expect(page, "the score drops by 50, never below nothing", scoreReaches(page, Math.max(0, beforeSunflower - 50)));
   await page.screenshot({ path: `${OUT}/gnome-sunflower.png` });
 
   const tapEmpty = async () => {
@@ -195,9 +199,10 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
     return { beforeEmpty, missed: await markAt(page, empty) };
   };
   const firstTry = await tapEmpty();
+  await scoreReaches(page, Math.max(0, firstTry.beforeEmpty + number(firstTry.missed?.points)));
   const { beforeEmpty, missed } = firstTry.missed?.points === "-15" ? firstTry : await tapEmpty();
   await expect(page, `an empty hole costs 15 (${JSON.stringify(missed)})`, missed?.points === "-15" && missed.word === "Missed");
-  await expect(page, "the score drops by 15, never below nothing", (await score(page)) === Math.max(0, beforeEmpty - 15));
+  await expect(page, "the score drops by 15, never below nothing", scoreReaches(page, Math.max(0, beforeEmpty - 15)));
 
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving the round asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
@@ -218,7 +223,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   const both = await Promise.all(pair.slice(0, 2).map((hole) => markAt(page, hole)));
   await expect(page, `two fingers hit two gnomes at once (${JSON.stringify(both)})`, both.every((mark) => mark !== null && /^\+\d+$/.test(mark.points)));
-  await expect(page, "both hits count", (await score(page)) === beforePair + both.reduce((sum, mark) => sum + number(mark?.points), 0));
+  await expect(page, "both hits count", scoreReaches(page, beforePair + both.reduce((sum, mark) => sum + number(mark?.points), 0)));
   await page.screenshot({ path: `${OUT}/gnome-two-fingers.png` });
 
   const tapped = new Set();

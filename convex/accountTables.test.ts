@@ -123,6 +123,7 @@ const ON_ACCOUNT_DELETION = {
   devotionals: wiped(),
   devotionalGroups: wiped("the groups they own, with everything in them (deleteGroupData)"),
   devotionalGroupMembers: wiped(),
+  devotionalGroupPassages: none(),
   devotionalSharingSettings: wiped(),
   devotionalReminderLogs: wiped(),
 
@@ -146,6 +147,10 @@ const ON_ACCOUNT_DELETION = {
   leavers: stays("the email"),
   churches: stays("the email of who added it and of who last changed it"),
   homeTabs: stays("the email of who last changed it"),
+  studies: stays("the email of who last changed it"),
+  studyContents: none(),
+  studyTags: none(),
+  studyFiles: none(),
   requests: stays("the requester's email"),
   requestComments: stays("the author's email"),
   commentReactions: stays("the email"),

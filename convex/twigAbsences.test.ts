@@ -183,9 +183,9 @@ describe("TWIG absence requests", () => {
       "TWIG absence request",
     ]);
     expect((await notificationsFor(t, HUGO)).map((n) => n.body)).toContain(
-      "Lee Leader asked again to miss the TWIG on Mon 1 Feb 2027, after HR declined it, with a new reason. Approve or decline it in The SHED."
+      "Lee Leader asked again, with a new reason, to miss the TWIG on Mon 1 Feb 2027. HR declined it before. Approve or decline it in The SHED."
     );
-    await expect(ask("Third time")).rejects.toThrow(/already asked.*HR hasn't decided it yet/);
+    await expect(ask("Third time")).rejects.toThrow(/already asked.*HR hasn't decided yet/);
     const review = got(await asUser(t, HUGO).query(api.twigAbsences.toReview, {}));
     expect(review.rows.map((r) => [r._id, r.status, r.replaced, r.earlier])).toEqual([
       [second, "PENDING", false, { reason: "Exam", status: "DECLINED", note: "Please come", decidedByName: "Hana Hr" }],

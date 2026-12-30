@@ -425,7 +425,7 @@ export const again = mutation({
       const short = await firstShort(ctx, table, now);
       if (short) {
         await ctx.db.patch("mahjongTables", table._id, { phase: "lobby", seats: seats.map((s) => (s.kind === "human" ? { ...s, ready: undefined } : s)) });
-        return refuse(`${short.name} hasn't the ${short.need} coins another hand for coins needs. The host can turn coins off.`);
+        return refuse(`${short.name} needs ${short.need} coins to play another hand for coins. The host can turn coins off.`);
       }
       await startHand(ctx, { ...table, seats }, now);
     }
@@ -493,7 +493,7 @@ export const mahjongSit = async (ctx: MutationCtx, member: Doc<"worldMembers">, 
   }
   if (seat.kind === "human") throw new ConvexError(seat.away !== undefined ? `That seat's kept for ${seat.name}.` : `${seat.name} is sitting there.`);
   if (seat.kind === "bot") {
-    if (table.phase === "lobby") throw new ConvexError("A bot has that seat. The host can take it off.");
+    if (table.phase === "lobby") throw new ConvexError("A bot has that seat. The host can remove it.");
     return;
   }
   const short = await shortOf(ctx, member.email, table.settings, now);

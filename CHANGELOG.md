@@ -8,6 +8,95 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.383] - 2026-12-30
+
+### Added
+- **The Cloudtop 2 and 3.** Two new maps above The Cloudtop 1: a ring of cloud round one great hole for Lv. 71 to 73, and three small holes on the way up to the thunderheads for Lv. 73 to 75. Each has its own mini boss, the Big Sky Ray and the Big Thunderhead, and three quests.
+
+### Changed
+- **The Cloudtop is up from The Metro 3 now, not The Mountains 1.** Take the new stairs on The Metro 3's south platform. The Mountains 1's gate up is gone, and the World map shows the three clouds in a row with a stair down to The Metro.
+- The Cloudtop 1 is for Lv. 70 to 72 and has sky jellies and cloud lambs. It has three new quests. Its five old quests moved up to The Cloudtop 2 and 3, with the same names and no more to beat, so one you've started still counts. Each of the nine quests pays 1 coin, about what the five paid all together.
+
+## [2.17.382] - 2026-12-30
+
+### Added
+- **Devotional groups: the owner can choose the passage** for today or any day to come. Everyone sees it on the group's page and in that day's devotional, taps to read it, then taps "I've read it".
+
+### Changed
+- **Devotional groups: Change dates** is on the group's page until it starts. Before, it was only in Group settings.
+
+## [2.17.381] - 2026-12-30
+
+### Changed
+- **Harvest: the fruit goes where your finger is.** It moves over your finger as soon as you touch, stays with it as you slide, and drops when you let go. The line under it is gone.
+- **Harvest: fruit and vegetables roll about twice as far as before.** They turn as they go, off each other and across the crate.
+
+### Fixed
+- **Wording that read wrongly is fixed in about 50 places.** They run from the games' introductions to messages for leaders.
+
+## [2.17.380] - 2026-12-30
+
+### Changed
+- **The World, The Plains and the arcade games can run above 60 frames a second** on an iPhone with a 120 Hz screen. They play at the same speed as before.
+
+## [2.17.379] - 2026-12-29
+
+### Added
+- **Mini Golf is on the Leaderboard list** with the other games: Today's Hole, 9 Holes and 18 Holes.
+
+## [2.17.378] - 2026-12-29
+
+### Added
+- **Studies for REAP groups**, on the new REAP page in the menu. Leaders can search them, filter by tag and read each part, its questions and its PDFs.
+- **Admins and the study team write them in the app**, on a phone or the web: Bible passages, questions, text, headings and PDFs, with a preview before publishing. The team is Training and Development unless an admin picks another.
+
+## [2.17.377] - 2026-12-29
+
+### Added
+- **See everything you've been to.** Your Profile shows your weeklies and events, and your time at SOW from member to leader to alumni. It appears once a leader has your account's email in your details, and in nobody else's.
+- **Members can sign in with their own Google account**, so they no longer need an iPhone or a SOW account.
+- **Check-in codes sign you straight in** when you're signed in to the app and your account's email is in your details and nobody else's. No form, and no waiting for a leader.
+- **Leaders can open a member's profile** from their details in Attendance.
+
+### Changed
+- Marking someone as Alumni now keeps the year.
+
+## [2.17.376] - 2026-12-29
+
+### Changed
+- For developers: the app knows the store builds of 2.17.374, iOS 66 and Android 60, so either can be made the oldest build allowed.
+
+## [2.17.375] - 2026-12-29
+
+### Added
+- **Monsters look hurt when they're hit in The Plains.** They flush red and flinch, and snails, slimes, mushrooms and more pull a pained face. They used to turn half see-through.
+- **The edge of the screen glows red when you take damage in The Plains**, and fades in under a second. Poison glows more softly.
+
+### Changed
+- **Characters and monsters in The Plains no longer have a bright line of light round them.** Spells still light up the ground.
+- **Trees in The Plains are in full colour, and solid until you walk behind one.** They used to be misty at the back of a map and turn see-through when a monster came near.
+
+## [2.17.374] - 2026-12-29
+
+### Fixed
+- For developers: the test that lets updates reach phones on an older store build no longer fails when the Games list opens scrolled down.
+
+## [2.17.373] - 2026-12-29
+
+### Changed
+- For developers: `expo-updates` and `expo-secure-store` are on their latest SDK 58 versions, in time for the next store build.
+- **Expo's latest SDK 58 fixes are in the next store build.** Expo 58.1.5, Router 58.1, React Native 0.88.2 and eleven more packages move to the versions Expo recommends. Among the fixes: a crash on iPhone when a file transfer starts in the background, and notification settings no longer hold up other parts of the app on iPhone.
+
+## [2.17.372] - 2026-12-28
+
+### Changed
+- **Arcade games keep a steadier frame rate while the score climbs.** The score on the bar repaints up to 20 times a second instead of on every frame. A single point still shows straight away, and a run still ends on its exact score.
+
+## [2.17.371] - 2026-12-28
+
+### Changed
+- **Reimbursements' Reviewed list and your account details load with less reading.** Reviewed used to read every step you had taken on a request to find your approvals; it now reads only the approvals. Finding the departments you head, and each year's approvers, no longer reads every department or the year's settings again for each request.
+
 ## [2.17.370] - 2026-12-28
 
 ### Added

@@ -48,6 +48,7 @@ import {
   weeklySettingsFields,
 } from "./weeklyInsightsData";
 import { plainsHudValidator } from "./plainsHudData";
+import { studyPartValidator, studyStatusValidator } from "./studyData";
 import { plainsCombatValidator } from "./plainsCombatData";
 
 export const approvalStatus = v.union(
@@ -68,6 +69,7 @@ export default defineSchema({
     phoneVerificationTime: v.optional(v.number()),
     isAnonymous: v.optional(v.boolean()),
     churchId: v.optional(v.id("churches")),
+    memberId: v.optional(v.id("attendanceMembers")),
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
@@ -79,6 +81,7 @@ export default defineSchema({
   })
     .index("email", ["email"])
     .index("by_churchId", ["churchId"])
+    .index("by_memberId", ["memberId"])
     .index("by_avatarId", ["avatarId"]),
 
   churches: defineTable({
@@ -137,7 +140,9 @@ export default defineSchema({
     division: v.string(),
     headEmail: v.optional(v.string()),
     colour: v.optional(v.string()),
-  }).index("by_year_and_name", ["year", "name"]),
+  })
+    .index("by_year_and_name", ["year", "name"])
+    .index("by_year_and_headEmail", ["year", "headEmail"]),
 
   universities: defineTable({
     year: v.number(),
@@ -817,6 +822,12 @@ export default defineSchema({
     .index("by_groupId_and_status", ["groupId", "status"])
     .index("by_email_and_status_and_groupEndDate", ["email", "status", "groupEndDate"]),
 
+  devotionalGroupPassages: defineTable({
+    groupId: v.id("devotionalGroups"),
+    date: v.string(),
+    passage: v.string(),
+  }).index("by_groupId_and_date", ["groupId", "date"]),
+
   devotionalSharingSettings: defineTable({
     email: v.string(),
     level: devotionalSharingLevelValidator,
@@ -1086,7 +1097,9 @@ export default defineSchema({
     detail: v.optional(v.string()),
   })
     .index("by_request", ["requestId"])
-    .index("by_actor", ["actorEmail"]),
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- reviewedHistory pages and the year probe range by_actor in creation order; by_actor_and_action orders by action first
+    .index("by_actor", ["actorEmail"])
+    .index("by_actor_and_action", ["actorEmail", "action"]),
 
   requests: defineTable({
     requesterEmail: v.string(),
@@ -1482,6 +1495,7 @@ export default defineSchema({
     email: v.optional(v.string()),
     metadata: v.optional(v.record(v.string(), v.string())),
     churchId: v.optional(v.id("churches")),
+    alumniYear: v.optional(v.number()),
   })
     .index("by_email", ["email"])
     .index("by_name", ["name"])
@@ -1529,6 +1543,7 @@ export default defineSchema({
     signInTime: v.number(),
     addedAt: v.optional(v.number()),
     notes: v.optional(v.string()),
+    selfCheckIn: v.optional(v.boolean()),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- the Insights builds take the first 2,000 and 5,000 sign-ins in creation order; the longer index would pick by member once it hits the cap
     .index("by_event", ["eventId"])
@@ -1570,6 +1585,38 @@ export default defineSchema({
     .index("by_raisedBy_and_accountEmail", ["raisedBy", "accountEmail"])
     .index("by_raisedBy_and_keptUpdates", ["raisedBy", "keptUpdates"])
     .index("by_assigneeEmail_and_status", ["assigneeEmail", "status"]),
+
+  studies: defineTable({
+    title: v.string(),
+    summary: v.string(),
+    status: studyStatusValidator,
+    tagIds: v.array(v.id("studyTags")),
+    partCount: v.number(),
+    questionCount: v.number(),
+    revision: v.number(),
+    publishedAt: v.optional(v.number()),
+    updatedBy: v.string(),
+    updatedAt: v.number(),
+  }).index("by_status", ["status"]),
+
+  studyContents: defineTable({
+    studyId: v.id("studies"),
+    parts: v.array(studyPartValidator),
+  }).index("by_studyId", ["studyId"]),
+
+  studyFiles: defineTable({
+    studyId: v.id("studies"),
+    storageId: v.id("_storage"),
+    saved: v.boolean(),
+  })
+    .index("by_studyId_and_saved", ["studyId", "saved"])
+    .index("by_saved", ["saved"])
+    .index("by_storageId", ["storageId"]),
+
+  studyTags: defineTable({
+    name: v.string(),
+    nameKey: v.string(),
+  }).index("by_nameKey", ["nameKey"]),
 
   teamJobs: defineTable({
     year: v.number(),

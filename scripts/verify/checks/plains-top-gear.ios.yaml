@@ -9,9 +9,21 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
+- extendedWaitUntil:
+    notVisible:
+      id: e2e-auth-busy
+    timeout: 30000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?email=sweep.person98%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
+- extendedWaitUntil:
+    notVisible:
+      id: e2e-auth-busy
+    timeout: 30000
 # A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
 - openLink: "theshedmobile://org"
 - extendedWaitUntil:

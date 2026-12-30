@@ -221,9 +221,9 @@ describe("their moves", () => {
   });
 });
 
-describe("the quests of The Metro 1 and 2 and The Cloudtop", () => {
-  test("keep their goals, EXP and coins: none asks for a new monster, and none is added", () => {
-    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
+describe("the quests of The Metro 1 and 2", () => {
+  test("keep their goals, EXP and coins: none asks for a new monster, and none is added (The Cloudtop's, since split over three maps, are in plainsCloudtop.test.ts)", () => {
+    const now = Object.fromEntries(MAPS.filter((map) => map !== "cloudtop").flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
     expect(now).toEqual({
       "mind-the-gap": { goal: { "tunnel-rat": 15 }, exp: 128010, coins: 2 },
       "rat-run": { goal: { "tunnel-rat": 30 }, exp: 153615, coins: 3 },
@@ -231,11 +231,6 @@ describe("the quests of The Metro 1 and 2 and The Cloudtop", () => {
       "moths-to-the-lamp": { goal: { "tunnel-rat": 9, "lamp-moth": 6 }, exp: 152090, coins: 3 },
       "change-here": { goal: { "tunnel-rat": 18, "lamp-moth": 12 }, exp: 182510, coins: 3 },
       "all-change": { goal: { "tunnel-rat": 29, "lamp-moth": 19 }, exp: 219010, coins: 3 },
-      "counting-sheep": { goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, exp: 214690, coins: 2 },
-      "head-in-the-clouds": { goal: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, exp: 257630, coins: 2 },
-      "silver-lining": { goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, exp: 309155, coins: 2 },
-      "storm-in-a-teacup": { goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, exp: 370985, coins: 2 },
-      "steal-their-thunder": { goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, exp: 445180, coins: 2 },
     });
   });
 });
@@ -251,7 +246,7 @@ describe("how many there are", () => {
   test.each([
     ["metro1", 7, { "tunnel-rat": 6, pigeon: 1 }],
     ["metro2", 8, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 1 }],
-    ["cloudtop", 8, { "cloud-lamb": 3, "sky-ray": 2, thunderhead: 2, "sky-jelly": 1 }],
+    ["cloudtop", 8, { "cloud-lamb": 5, "sky-jelly": 3 }],
   ] as const)("alone, %s holds %i", (map, count, mix) => {
     expect(monstersFor(map, 1)).toBe(count);
     for (const level of [firstLevel(map), PLAINS[map].recommended[1] ?? 0]) expect(sharesFor(map, [level])).toEqual(mix);
@@ -275,14 +270,14 @@ describe("how many there are", () => {
       { "tunnel-rat": 19, pigeon: 3 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("cloudtop", Array.from({ length: people }, () => 70)))).toEqual([
-      { "cloud-lamb": 5, "sky-ray": 4, thunderhead: 2, "sky-jelly": 2 },
-      { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3, "sky-jelly": 3 },
-      { "cloud-lamb": 10, "sky-ray": 7, thunderhead: 4, "sky-jelly": 3 },
+      { "cloud-lamb": 9, "sky-jelly": 4 },
+      { "cloud-lamb": 15, "sky-jelly": 7 },
+      { "cloud-lamb": 16, "sky-jelly": 8 },
     ]);
   });
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
-    expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([{ "tunnel-rat": 7 }, { "tunnel-rat": 5, "lamp-moth": 3 }, { "cloud-lamb": 3, "sky-ray": 3, thunderhead: 2 }]);
+    expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([{ "tunnel-rat": 7 }, { "tunnel-rat": 5, "lamp-moth": 3 }, { "cloud-lamb": 8 }]);
     expect(sharesFor("metro1", [65, 65], 2)).toEqual({ "tunnel-rat": 9 });
     expect(sharesFor("metro1", [65, 65], 1)).toEqual({ "tunnel-rat": 8, pigeon: 1 });
   });

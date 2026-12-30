@@ -385,7 +385,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-step-pass").waitFor();
   const second = await text(page, "spot-on-pass-name");
   await id(page, "spot-on-close").click();
-  await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start carries on the lap from it.")));
+  await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start continues the lap from it.")));
   await button(page, "Leave").click();
   await expect(page, "the setup offers to carry on", shows(id(page, "spot-on-start").getByText("Carry on", { exact: true })));
   await id(page, "spot-on-start").click();

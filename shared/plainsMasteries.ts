@@ -87,7 +87,7 @@ const PERK_WORDS: Record<PerkKind, (percent: string) => string> = {
   bossbane: (percent) => `${percent} more again on bosses`,
   leech: (percent) => `Its hits heal you ${percent} of your full health`,
   haste: (percent) => `${percent} shorter cooldown`,
-  mend: (percent) => `Heals you and players near you ${percent} of your full health, up to every ${MEND_EVERY_MS / 1000} s`,
+  mend: (percent) => `Heals you and players near you ${percent} of your full health, up to once every ${MEND_EVERY_MS / 1000} s`,
 };
 const PERK_KINDS = Object.keys(PERK_WORDS) as PerkKind[];
 const perkPercent = (id: MasteryId, kind: PerkKind, rank: number) => `${Math.round(perkAt(id, kind, rank) * 1000) / 10}%`;

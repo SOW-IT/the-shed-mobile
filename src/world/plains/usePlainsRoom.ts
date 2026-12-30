@@ -84,6 +84,7 @@ import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
 import { cuesOf, FIELD_EFFECTS, loosedCuesOf, SKILL_SOUND, swingOf } from "./fieldSounds";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
+import { dropFrame, nextFrame, startFreshPace } from "../../lib/nextFrame";
 
 /** What the room says this class learned, in ranks 1 to 5: `classRanks`, or from a room before ranks went to 5, its old ranks halved. */
 const learnedSent = (message: { jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks?: LearnedJobSkills }): LearnedJobSkills =>
@@ -114,7 +115,7 @@ export type BurstSkill = "ballistabolt" | "orbexplosion" | "chainreaction" | "sk
 
 
 export type Effect =
-  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true; /** A Metro train's hit, drawn as any other (the web check reads it). */ train?: true }
+  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; blocked?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true; /** A Metro train's hit, drawn as any other (the web check reads it). */ train?: true }
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
@@ -563,7 +564,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     };
 
     const draw = () => {
-      raf = requestAnimationFrame(draw);
+      raf = nextFrame(draw);
       const latest = snapshots.at(-1);
       if (!you || !latest || ahead === null) return;
       const local = Date.now();
@@ -1078,7 +1079,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
     };
 
-    raf = requestAnimationFrame(draw);
+    startFreshPace();
+    raf = nextFrame(draw);
     connectRef.current = () => {
       if (socket.current || closed) return;
       if (retry) clearTimeout(retry);
@@ -1127,7 +1129,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       closed = true;
       hush();
       appState.remove();
-      cancelAnimationFrame(raf);
+      dropFrame(raf);
       if (ping) clearInterval(ping);
       if (retry) clearTimeout(retry);
       socket.current?.close();

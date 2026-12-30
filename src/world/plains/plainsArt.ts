@@ -789,6 +789,8 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   terraces2: require("../../../assets/images/plains/lit/field-terraces-2.jpg") as ImageSourcePropType,
   terraces3: require("../../../assets/images/plains/lit/field-terraces-3.jpg") as ImageSourcePropType,
   terraces4: require("../../../assets/images/plains/lit/field-terraces-4.jpg") as ImageSourcePropType,
+  cloudtop2: require("../../../assets/images/plains/lit/field-cloudtop-2.jpg") as ImageSourcePropType,
+  cloudtop3: require("../../../assets/images/plains/lit/field-cloudtop-3.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

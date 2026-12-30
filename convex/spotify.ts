@@ -143,7 +143,7 @@ export const searchTracks = action({
     const query = args.query.trim();
     if (query.length < 2) return [];
     if (query.length > MAX_SEARCH_LENGTH) {
-      throw new ConvexError(`Search for ${MAX_SEARCH_LENGTH} characters or fewer.`);
+      throw new ConvexError(`Keep your search to ${MAX_SEARCH_LENGTH} characters or fewer.`);
     }
     await ctx.runMutation(internal.spotify.countSearch, { userKey: userId });
     const params = new URLSearchParams({

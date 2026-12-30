@@ -5,6 +5,7 @@ export const TEAM_JOBS = [
   "marketingForm",
   "riskForm",
   "financeForm",
+  "studies",
   "admin",
 ] as const;
 
@@ -19,6 +20,7 @@ export const DEFAULT_TEAMS: Teams = {
   marketingForm: "Marketing",
   riskForm: "Compliance",
   financeForm: "Finance",
+  studies: "Training and Development",
   admin: "Data and IT",
 };
 
@@ -46,6 +48,10 @@ export const TEAM_JOB_INFO: Record<TeamJob, { title: string; does: string }> = {
   financeForm: {
     title: "Finance form",
     does: "Reviews event requests' Finance forms.",
+  },
+  studies: {
+    title: "REAP studies",
+    does: "Writes and publishes the studies REAP groups read.",
   },
   admin: {
     title: "Always admins",

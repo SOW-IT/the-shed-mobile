@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  bibleGatewayUrl,
   BIBLE_BOOKS,
   type BibleBook,
   chooseBook,
@@ -385,4 +386,8 @@ describe("picker steps", () => {
     expect(toEndsChapters(at("Genesis", null))).toBe(false);
     expect(toEndsChapters(at("Jude", 1))).toBe(false);
   });
+});
+
+test("a passage opens on Bible Gateway in the ESV", () => {
+  expect(bibleGatewayUrl("John 15:1-17; Psalm 23")).toBe("https://www.biblegateway.com/passage/?search=John%2015%3A1-17%3B%20Psalm%2023&version=ESV");
 });

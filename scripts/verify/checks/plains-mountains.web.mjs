@@ -294,6 +294,7 @@ try {
   await arriveIn(page, "The Mountains 1");
   await page.getByTestId("plains-minimap-portal-outpost").waitFor({ state: "attached" });
   await expect(page, "The Mountains 1 has no gate back to The Ruins 3", (await page.getByTestId("plains-minimap-portal-ruins3").count()) === 0);
+  await expect(page, "The Mountains 1 has no gate up to The Cloudtop", (await page.getByTestId("plains-minimap-portal-cloudtop").count()) === 0);
   await snowBlows(page, "mountains1", "far");
   await expect(page, "a monster of The Mountains 1 comes into view", monsterInView(page, "mountains1"));
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });

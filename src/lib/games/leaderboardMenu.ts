@@ -1,7 +1,9 @@
 import type { GameId } from "../../../shared/games";
 
+export const GOLF_TITLE = "Mini Golf";
+
 /** Where the leaderboard's menu is: the hub of every game, or one game's board. */
-export type LeaderboardView = "hub" | GameId;
+export type LeaderboardView = "hub" | "golf" | GameId;
 
 /**
  * Where the menu's back arrow goes, from the arcade or the Games screen: a

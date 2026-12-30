@@ -50,11 +50,29 @@ class Socket {
 }
 let socket: Socket | null = null;
 
-const phone = async ({ older }: { older: boolean }) => {
+const CLOUD_MAPS = ["cloudtop2", "cloudtop3"] as const;
+
+const beforeTheCloudtopLine = (plains: typeof import("../../../shared/plains"), world: typeof import("../../../shared/world")) => {
+  const unknown = (to: string) => (CLOUD_MAPS as readonly string[]).includes(to);
+  for (const map of Object.keys(plains.PLAINS) as PlainsMap[]) {
+    if (unknown(map)) Reflect.deleteProperty(plains.PLAINS, map);
+    else plains.PLAINS[map] = { ...plains.PLAINS[map], portals: plains.PLAINS[map].portals.filter((gate) => !unknown(gate.to)) };
+  }
+  plains.PLAINS.metro3 = { ...plains.PLAINS.metro3, portals: plains.PLAINS.metro3.portals.filter((gate) => gate.to !== "cloudtop") };
+  plains.PLAINS.cloudtop = { ...plains.PLAINS.cloudtop, portals: plains.PLAINS.cloudtop.portals.map((gate) => (gate.to === "metro3" ? { ...gate, to: "mountains1", title: "The Mountains 1" } : gate)) };
+  plains.PLAINS.mountains1 = { ...plains.PLAINS.mountains1, portals: [...plains.PLAINS.mountains1.portals, OLD_MOUNTAINS_GATE] };
+  const places: unknown = world.PLACES;
+  if (Array.isArray(places)) for (const map of CLOUD_MAPS) places.splice(places.indexOf(map), 1);
+};
+
+const OLD_MOUNTAINS_GATE = { to: "cloudtop", x: 6, z: -7.4, side: "N", title: "The Cloudtop" } as const;
+
+const phone = async ({ older, before = "terraces" }: { older: boolean; before?: "terraces" | "cloudtop" }) => {
   vi.resetModules();
   const plains = await import("../../../shared/plains");
   const world = await import("../../../shared/world");
-  if (older) {
+  if (older && before === "cloudtop") beforeTheCloudtopLine(plains, world);
+  else if (older) {
     const unknown = (to: string) => (NEW_MAPS as readonly string[]).includes(to);
     for (const map of Object.keys(plains.PLAINS) as PlainsMap[]) {
       if (unknown(map)) Reflect.deleteProperty(plains.PLAINS, map);
@@ -66,8 +84,8 @@ const phone = async ({ older }: { older: boolean }) => {
   return { ...(await import("./usePlainsRoom")), ...(await import("../chatFormat")), ...(await import("../view")), ...(await import("../homeExit")) };
 };
 
-const standingIn = async (map: PlainsMap, older: boolean) => {
-  const { usePlainsRoom: mounted } = await phone({ older });
+const standingIn = async (map: PlainsMap, older: boolean, before: "terraces" | "cloudtop" = "terraces") => {
+  const { usePlainsRoom: mounted } = await phone({ older, before });
   room = new PlainsRoom<string>(map, {
     now: () => Date.now(),
     every: (ms, run) => setInterval(run, ms),
@@ -143,6 +161,63 @@ describe("an app from before The Blossom Terraces", () => {
     const older = await phone({ older: true });
     const today = await phone({ older: false });
     for (const map of NEW_MAPS) {
+      expect(older.placeTag(map)).toBe("Elsewhere");
+      expect(older.lineWhere({ here: false, place: map })).toBe("elsewhere");
+      expect(older.exitOf({ backTo: map })).toBe("garden");
+      expect(today.placeTag(map)).toBe(PLAINS[map].title);
+      expect(today.exitOf({ backTo: map })).toBe(map);
+    }
+  });
+});
+
+describe("an app from before The Cloudtop 2 and 3, with The Cloudtop up from The Mountains 1", () => {
+  const stand = async (map: PlainsMap, spot: { x: number; z: number }, older: boolean) => {
+    const { taken, state, field } = await standingIn(map, older, "cloudtop");
+    Object.assign(field.fighters.a, { x: spot.x, z: spot.z });
+    await vi.advanceTimersByTimeAsync(PORTAL_STAND_MS * 2);
+    return { taken, state, field };
+  };
+  const gate = (map: PlainsMap, to: string) => {
+    const found = PLAINS[map].portals.find((portal) => portal.to === to);
+    if (!found) throw new Error(`no gate from ${map} to ${to}`);
+    return found;
+  };
+
+  test.each([["metro3", "cloudtop"], ["cloudtop", "cloudtop2"]] as const)("in %s, standing where the new gate to %s is, stays where it is, still playing", async (map, to) => {
+    const spot = gate(map, to);
+    const { taken, state, field } = await stand(map, spot, true);
+    expect(JSON.stringify(sent)).toContain(`"to":"${to}"`);
+    expect(taken).toEqual([]);
+    expect(field.fighters.a).toBeDefined();
+    const me = state.frames.get()?.me;
+    expect(me && Math.hypot(me.x - spot.x, me.z - spot.z)).toBeLessThan(0.1);
+  });
+
+  test.each([["metro3", "cloudtop"], ["cloudtop", "cloudtop2"], ["cloudtop", "metro3"]] as const)("(and today's app, on the same spot in %s, is taken to %s)", async (map, to) => {
+    const { taken } = await stand(map, gate(map, to), false);
+    expect(new Set(taken)).toEqual(new Set([to]));
+  });
+
+  test("on The Cloudtop 1's gate it still calls The Mountains 1, it is taken down to The Metro 3, which it knows", async () => {
+    const { taken } = await stand("cloudtop", gate("cloudtop", "metro3"), true);
+    expect(new Set(taken)).toEqual(new Set(["metro3"]));
+  });
+
+  test("on The Mountains 1's old gate to The Cloudtop it stays where it is: the room has no gate there", async () => {
+    const { taken, field } = await stand("mountains1", OLD_MOUNTAINS_GATE, true);
+    expect(JSON.stringify(sent)).not.toContain('"to":"cloudtop"');
+    expect(taken).toEqual([]);
+    expect(field.fighters.a).toBeDefined();
+  });
+
+  test("isn't turned away from The Cloudtop 1, The Metro 3 or The Mountains 1: their rounds are the ones it draws", () => {
+    expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([1, 1, 2]);
+  });
+
+  test("hears someone on The Cloudtop 2 or 3 as being elsewhere, and a home left from there opens on the Garden", async () => {
+    const older = await phone({ older: true, before: "cloudtop" });
+    const today = await phone({ older: false });
+    for (const map of CLOUD_MAPS) {
       expect(older.placeTag(map)).toBe("Elsewhere");
       expect(older.lineWhere({ here: false, place: map })).toBe("elsewhere");
       expect(older.exitOf({ backTo: map })).toBe("garden");
