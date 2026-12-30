@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.405] - 2026-12-31
+
+### Changed
+- **The app works just as it did before.** For developers: the web checks for the World, the games and the other screens now share one copy of the helpers they had each copied, for reading the options, signing in, taking a picture of a failed step, printing the result and getting around the World.
+
 ## [2.17.404] - 2026-12-31
 
 ### Added
