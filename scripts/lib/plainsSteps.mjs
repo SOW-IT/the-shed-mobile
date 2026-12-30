@@ -61,7 +61,7 @@ export const zoneOf = (page, skill) => page.waitForFunction((skill) => window.se
 
 export const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 
-const gateCleared = ({ span, clear }) => {
+export const gateCleared = ({ span, clear }) => {
   const me = document.querySelector('[data-testid="plains-minimap-me"]');
   const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
   const board = me?.parentElement?.getBoundingClientRect();
