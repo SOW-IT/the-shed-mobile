@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Image, type ImageStyle } from "react-native";
 import { useMood } from "./Mood";
 import { FOOT_SHADE, SUN_SHADE } from "./plainsArt";
@@ -19,7 +20,7 @@ export const useFootShade = () => {
 
 const PERSON_WIDE = 0.78;
 
-export const PersonShade = ({ k, x, y, share = 1 }: { k: number; x: number; y: number; share?: number }) => {
+export const PersonShade = memo(function PersonShade({ k, x, y, share = 1 }: { k: number; x: number; y: number; share?: number }) {
   const { source, under } = useFootShade();
   return <Image source={source} resizeMode="stretch" style={[under(PERSON_WIDE * k), { transform: [{ translateX: x }, { translateY: y }, { scale: share }] }]} testID="plains-person-shadow" />;
-};
+});
