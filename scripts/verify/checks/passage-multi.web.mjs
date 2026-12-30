@@ -39,6 +39,13 @@ try {
 
   await page.goto(`${BASE}/devotionals/${seed.devotionalEmptyDate}`);
   await page.getByTestId("devotional-passage-book").waitFor();
+  const leftByAnEarlierRun = (await page.getByTestId("devotional-passage-book-2").count()) > 0;
+  if (leftByAnEarlierRun) {
+    await page.getByTestId("devotional-passage-type").click();
+    await page.getByTestId("devotional-passage-clear").click();
+    await page.getByTestId("devotional-passage-book-2").waitFor({ state: "detached" });
+    await page.getByTestId("devotional-passage-book").waitFor();
+  }
   await expectCount("devotional-passage-add", 0, "an empty day");
 
   // Genesis 1, then To → chapter 3.
