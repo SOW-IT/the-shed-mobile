@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.393] - 2026-12-30
+
+### Changed
+- **Characters take less work to draw, in the World and The Plains.** Each part of a person goes straight to the phone's own view, which leaves more room in a big party's fight. Nothing looks different.
+
 ## [2.17.392] - 2026-12-30
 
 ### Changed
