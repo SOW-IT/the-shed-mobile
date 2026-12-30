@@ -128,4 +128,40 @@ describe("gatedFrames", () => {
     expect(heard).toBeLessThanOrEqual(11);
     stop();
   });
+
+  type Field = { now: number; monsters: number };
+  const listening = () => {
+    const source = newFrames<Field>();
+    const { frames, gate } = gatedFrames(source, (shown, next) => shown.monsters !== next.monsters);
+    const places: (number | null)[] = [];
+    const art: (number | null)[] = [];
+    frames.subscribe(() => places.push(frames.get()?.now ?? null));
+    const stop = frames.subscribeArt?.(() => art.push(frames.get()?.now ?? null));
+    return { source, gate, places, art, stop };
+  };
+  const oneSecondAt = (perSecond: number) => {
+    const { source, places, art } = listening();
+    for (let n = 0; n < perSecond; n++) source.set({ now: 5000 + (n * 1000) / perSecond, monsters: 1 });
+    return { places: places.length, art: art.length };
+  };
+
+  test("places move on every frame, and what React draws on every frame up to 90 Hz and every second one at 120", () => {
+    expect(oneSecondAt(60)).toEqual({ places: 60, art: 60 });
+    expect(oneSecondAt(90)).toEqual({ places: 90, art: 90 });
+    expect(oneSecondAt(120)).toEqual({ places: 120, art: 60 });
+  });
+
+  test("a monster gone, no field at all or a clock set back is drawn at once, not a frame late", () => {
+    const { source, art, stop } = listening();
+    source.set({ now: 5000, monsters: 2 });
+    source.set({ now: 5008, monsters: 1 });
+    source.set({ now: 5016, monsters: 1 });
+    source.set(null);
+    source.set({ now: 5020, monsters: 1 });
+    source.set({ now: 4990, monsters: 1 });
+    expect(art).toEqual([5000, 5008, null, 5020, 4990]);
+    stop?.();
+    source.set({ now: 6000, monsters: 1 });
+    expect(art).toHaveLength(5);
+  });
 });
