@@ -5,25 +5,20 @@
 // again on Swoop". The board is set up through submitScores on the run's own
 // local backend (its env file sits beside the seed), as each person.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { currentVersion } from "../../lib/gameVersions.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-coins-rewin";
+const OUT = outFolder("check-coins-rewin");
 const SEED = resolve(arg("seed") ?? "sweep-seed.json");
 const seed = JSON.parse(readFileSync(SEED, "utf8"));
 const ENV_FILE = join(dirname(SEED), "env");
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 // How long a Swoop run left alone may take to end.
 const RUN_MS = 150_000;
@@ -63,15 +58,13 @@ expectThat(`the admin's climb to 1st pays 10 (paid ${shown(climb)})`, paidAs(cli
 const back = submit(rival, 5);
 expectThat(`the rival winning 1st back pays 25 again (paid ${shown(back)})`, paidAs(back, { coins: 25, place: 1, again: true }));
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId).first();
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, admin);
   await page.goto(`${BASE}/games`);
   await id(`games-open-${GAME}`).click();
   await page.waitForURL(new RegExp(`/games/${GAME}`));
@@ -98,10 +91,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? 'Winning 1st back: after being passed, a Swoop run that beats the rival pays +25 and the game-over chip says "1st place again on Swoop".'
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, 'Winning 1st back: after being passed, a Swoop run that beats the rival pays +25 and the game-over chip says "1st place again on Swoop".');

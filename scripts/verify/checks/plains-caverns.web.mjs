@@ -2,20 +2,14 @@
 // The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2): the World map's Underground inset, a teleport in at
 // Lv. 48, the dark with your own light and the daylight at the mouth, the "Bright cave light" setting, a crystal lit
 // by a swing for 20 seconds, and the gate out to The Mountains 3 and back in.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, panInto, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { CAVERNS_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-caverns";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-caverns");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 const SMALL_PHONE = { width: 667, height: 375 };
@@ -47,7 +41,6 @@ const DRINK_BELOW_HP = 350;
 const POTION_KEY = "1";
 const FULL = 0.99;
 
-mkdirSync(OUT, { recursive: true });
 const email = person(CAVERNS_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -67,12 +60,7 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => window.seen);
 
@@ -141,8 +129,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await toGarden(page);
 
@@ -217,6 +204,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains caverns: The Caverns sit in the World map's inset, open at Lv. 48; The Caverns 1 is dark with your light and the daylight, offers Bright cave light, a swing lights a crystal for 20 seconds, and its gate joins The Mountains 3 both ways." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains caverns: The Caverns sit in the World map's inset, open at Lv. 48; The Caverns 1 is dark with your light and the daylight, offers Bright cave light, a swing lights a crystal for 20 seconds, and its gate joins The Mountains 3 both ways.");

@@ -3,24 +3,18 @@
 // delegate, who sees the same amounts read only with a line saying who changes
 // them. The check makes the delegation itself and takes it back at the end, so
 // the backend is the seed's again for the next run.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, finish, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-finance-settings-delegate";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-finance-settings-delegate");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const READ_ONLY = "Only the Finance Head and admins can change these.";
 const SETTERS = ["Set Budget Manager", "Set threshold", "Set event threshold", "Add delegation"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -105,10 +99,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Finance settings: the Finance Head can change them, and their delegate sees them read only with a line saying who can."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Finance settings: the Finance Head can change them, and their delegate sees them read only with a line saying who can.");

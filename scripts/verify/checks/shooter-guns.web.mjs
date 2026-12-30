@@ -6,22 +6,16 @@
 // bar goes down. Each attack has its own warning, drawn in its own shape. A
 // practice run leaves the player's unfinished run alone. The mark and the pickup hold still with Reduce Motion on.
 // Then a picture of each moment.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-shooter-guns";
+const OUT = outFolder("check-shooter-guns");
 // A boss takes a run that flies itself about 20 s to beat, and far longer on a runner that drops frames.
 const TIMEOUT_MS = 120_000;
 const VIEWPORT = { width: 390, height: 844 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 

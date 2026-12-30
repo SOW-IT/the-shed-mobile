@@ -6,7 +6,7 @@
 //  - the rush runs on past the old charge's 1.2 units, as far as it could ever go;
 //  - stars circle the head of the monster it hits;
 //  - no damage number comes up over the Warrior while the rush lasts.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -14,14 +14,10 @@ import { CHARGE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { drinkIfHurt, failIfDown } from "../../lib/plainsFighter.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-charge";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-charge");
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Charge hits the first monster straight ahead within its 2.5 units (pierceTarget in shared/plains.ts) and stops
@@ -42,7 +38,6 @@ const DRINK_BELOW = 300;
 const READY_WAIT_MS = 30_000;
 const READY_LOOK_MS = 500;
 
-mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-charge-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -52,12 +47,7 @@ if (run >= CHARGE_PEOPLE.length) {
 }
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Warrior and the monsters stand, each rush trail and each damage number over the
 // Warrior, by the phone's clock.
@@ -80,8 +70,7 @@ const signIn = async () => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(CHARGE_PEOPLE[run]).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(CHARGE_PEOPLE[run]).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
@@ -96,11 +85,6 @@ const intoRuins2 = async (page) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
-};
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 /** The key of the ring that holds Charge, once it is ready. */
 const chargeKey = async (page) => {
@@ -156,6 +140,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Charge: a rush past the old reach, a stunned monster, and no hurt on the way." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Charge: a rush past the old reach, a stunned monster, and no hurt on the way.");

@@ -4,29 +4,19 @@
 // or an eagle, hits it so it takes off after them, and stands still while it circles and dives. From the room's frames it
 // checks how each circles (the bat's zig-zag and the eagle's steady circle) and that each dives, and photographs
 // each circling, winding up and diving. shared/plainsFlyers.test.ts tests the same in the room.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FLYERS_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { turnCounter, watchRoom } from "../../lib/plainsRoomTurns.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { panInto, toGarden } from "../../lib/plainsBossCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-flyers";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-flyers");
 const TIMEOUT_MS = 60_000;
 const MAX_TELEPORT_TRIES = 4;
-const LEAVE_TRY_MS = 10_000;
-const LEAVE_TRIES = 4;
-const MAX_PANS = 12;
-const PAN_STEP_PX = 200;
-const SPOT_MARGIN_PX = 28;
-const QUIET_FRAMES = 6;
 const ROOMY = { width: 900, height: 700 };
 // A step of the walk, on the room's clock, and how close counts as up to the bird (a swing reaches about 1.5).
 const STEP_MS = 150;
@@ -96,7 +86,6 @@ const BIRDS = [
   { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, turnsAtMost: 2, windupMs: 850, flightMs: 650, settleMs: 0, outAt: 0, nearest: 0, passMs: 0, mostly: 0, far: { min: 2.6, max: 4.4 } },
 ];
 
-mkdirSync(OUT, { recursive: true });
 // A fresh pair of fighters each run, at full HP (as plains-player-hp does): the HP a run loses stays lost.
 const RUNS = `${OUT}/.plains-flyers-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
@@ -109,12 +98,7 @@ if ((run + 1) * PAIR > FLYERS_PEOPLE.length) {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 /**
  * Keeps, from each frame, the map's ground (its edges, walls, trees and gates), where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it
@@ -132,55 +116,6 @@ const traceFrames = () => {
     seen.others = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
     seen.birds = frame.monsters.filter((m) => m.kind === window.birdKind).map((m) => ({ id: m.id, x: m.x, z: m.z, hp: m.hp, move: m.move ?? null, aloft: m.aloftSince !== undefined && m.aloftSince !== null, aloftSince: m.aloftSince ?? null }));
   };
-};
-
-const quiet = (page) =>
-  page.evaluate(
-    (frames) =>
-      new Promise((done) => {
-        let left = frames;
-        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
-        requestAnimationFrame(tick);
-      }),
-    QUIET_FRAMES,
-  );
-
-const panInto = async (page, testId) => {
-  const window = await page.getByTestId("world-map-window").boundingBox();
-  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
-  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
-  await page.mouse.move(middle.x, middle.y);
-  for (let pan = 0; pan < MAX_PANS; pan++) {
-    const box = await page.getByTestId(testId).boundingBox();
-    const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
-    if (nearMiddle(at)) return;
-    const board = await page.getByTestId("world-map-board").boundingBox();
-    const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
-    await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
-    await quiet(page);
-    const moved = await page.getByTestId("world-map-board").boundingBox();
-    // Within 2 px, not exactly still: a wheel step is whole pixels, so half a pixel off the middle it swings either side for good.
-    if (Math.abs(moved.x - board.x) < 2 && Math.abs(moved.y - board.y) < 2) return;
-  }
-  throw new Error(`${testId} never came into the middle of the World map's window`);
-};
-
-const toGarden = async (page) => {
-  const home = page.getByTestId("world-me");
-  const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
-  const leaveGarden = page.getByTestId("plains-leave-garden");
-  const leave = page.getByTestId("plains-leave");
-  await home.or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  // A bird can still beat the Warrior while it leaves, and its defeated card then covers Leave: each try clicks
-  // whichever shows, the topmost first (as plains-desert does).
-  for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
-    await back.or(leaveGarden).or(leave).or(home).first().waitFor({ state: "attached" });
-    if ((await home.count()) > 0) break;
-    const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
-    await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
-    await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
-  }
-  await home.waitFor({ state: "attached" });
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -437,8 +372,7 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
     await watchRoom(page, (state) => onRoomState(state));
-    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await signInAs(page, email);
     await page.goto(`${BASE}/world`);
     await toGarden(page);
     await teleportFromGarden(page, bird.map, bird.title);
@@ -546,6 +480,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains flyers: the bat zig-zags close; the eagle circles close and steady; both dive at the Warrior." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains flyers: the bat zig-zags close; the eagle circles close and steady; both dive at the Warrior.");

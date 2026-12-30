@@ -5,21 +5,16 @@
 // Max sizes, then, with the connection off, opens Café Games from the
 // offline games list, picks Bot, sees every game offered, and in each game
 // makes a move and sees Bot reply.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-bot";
+const OUT = outFolder("check-cafe-bot");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -34,7 +29,6 @@ const GAMES = [
 ];
 const EVERY_GAME = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -59,8 +53,7 @@ const run = async (page, work) => {
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 try {
@@ -138,10 +131,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Bot: Four in a Row, Tic-tac-toe, Dots and Boxes and Five in a Row each show part way through against Bot at iPhone SE and Pro Max sizes; offline, every game is offered against Bot, and in each a move plays and Bot replies."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Bot: Four in a Row, Tic-tac-toe, Dots and Boxes and Five in a Row each show part way through against Bot at iPhone SE and Pro Max sizes; offline, every game is offered against Bot, and in each a move plays and Bot replies.");

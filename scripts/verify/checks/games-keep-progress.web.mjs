@@ -7,19 +7,13 @@
 // back on passing the phone, never showing the spot to whoever holds it.
 // And with an update waiting (?otaPreview=ready), a game says it applies
 // when you leave.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { BASE, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-games-keep-progress";
+const OUT = outFolder("check-games-keep-progress");
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -127,10 +121,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Games keep progress: Stack, Café Games against Bot and Spot On come back after a reload, a cold start at / lands back in Stack, leaving lets it go, and a waiting update says it applies when you leave."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Games keep progress: Stack, Café Games against Bot and Spot On come back after a reload, a cold start at / lands back in Stack, leaving lets it go, and a waiting update says it applies when you leave.");

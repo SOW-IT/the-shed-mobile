@@ -12,26 +12,19 @@
 //   milk comes to the fence to be milked.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a target is clicked at its middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-farm-help-notices";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-farm-help-notices");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // A rerun on the same backend pins a new notice, so an old one can't pass it.
 const STAMP = String(Date.now()).slice(-5);
 const NOTICE = `Working bee Saturday ${STAMP}`;
 const VISIBILITY = "Everyone in the World sees it.";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -74,8 +67,7 @@ const toGarden = async () => {
 const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await id("world-title").waitFor();
   await id("world-me").waitFor({ state: "attached" });
@@ -273,10 +265,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Notice board, Josh's shop and How to farm: the editor says nothing about who sees a notice and an edited notice shows once; animals, feed and name tags share a tab; the backyard's (i) opens How to farm clear of the menu and chat, and closes with its ×, its button, a tap on the backyard or a tap on the coop."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Notice board, Josh's shop and How to farm: the editor says nothing about who sees a notice and an edited notice shows once; animals, feed and name tags share a tab; the backyard's (i) opens How to farm clear of the menu and chat, and closes with its ×, its button, a tap on the backyard or a tap on the coop.");

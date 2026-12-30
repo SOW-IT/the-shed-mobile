@@ -6,20 +6,15 @@
 // pick Dara, send, see her waiting in Group settings, and cancel it there,
 // which leaves the group as the seed made it for the next run. Last, the link
 // in a notice about the group's level opens the choice of what you share.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { monthsBefore, sydneyDay } from "../../lib/sweepSeedData.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-devotional-invite";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-devotional-invite");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 // scripts/lib/sweepSeedData.mjs: who the seed puts in the group.
@@ -31,7 +26,6 @@ const MEMBERS = 4;
 const WAITING = 2;
 const ALREADY = MEMBERS - 1 + WAITING;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -70,8 +64,7 @@ const cancelInvite = async (name) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   const today = sydneyDay(Date.now());
   await page.goto(`${BASE}/devotionals/groups/${seed.devotionalGroupId}`);
   await id("group-calendar-grid").waitFor();
@@ -152,10 +145,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Devotional group: the calendar counts the seeded days, a day lists who read what, Invite Members splits who can be invited from who's in or invited, and an invitation is sent, shows as waiting and is cancelled. A level notice's link opens what you share."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Devotional group: the calendar counts the seeded days, a day lists who read what, Invite Members splits who can be invited from who's in or invited, and an invitation is sent, shows as waiting and is cancelled. A level notice's link opens what you share.");

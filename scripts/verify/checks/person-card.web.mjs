@@ -9,48 +9,23 @@
 // Screenshots of each, on both phones. The World's accessible targets don't
 // take clicks themselves (the stage above them does), so a click lands at a
 // target's middle, as a finger would.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { ADMIN_FIGHTER_LEVEL, CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { clickMiddle, inGarden, worldNameOf } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-person-card";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-person-card");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // One of the seed's PLAYING people (scripts/lib/sweepSeedData.mjs): in a game, never in the Plains.
 const IN_APP_PERSON = 2;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-// How the World names a seeded account: "sweep.staff@…" is "Sweep Staff",
-// shown as "Sweep S." (accountName and shortName in shared/names.ts).
-const worldNameOf = (email) => {
-  const words = email.split("@")[0].split(/[._]/).map((word) => word[0].toUpperCase() + word.slice(1));
-  return words.length > 1 ? `${words[0]} ${words.at(-1)[0]}.` : words[0];
-};
-const clickMiddle = async (page, locator) => {
-  const box = await locator.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-};
-const inGarden = (page) =>
-  page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 2000 }).then(
-    () => true,
-    () => false
-  );
+const expect = stepExpect(failures, OUT);
 // Resolves once an element has stopped moving and fading for a few frames (a card's pop-in, a sheet sliding up).
 const settled = (locator) =>
   locator.evaluate(
@@ -87,8 +62,7 @@ const toGarden = async (page) => {
 const signedIn = async (email) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -246,8 +220,7 @@ try {
   // heartbeat puts them in the app, not in the World.
   const inAppPage = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   inAppPage.setDefaultTimeout(TIMEOUT_MS);
-  await inAppPage.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(IN_APP_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await inAppPage.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(inAppPage, person(IN_APP_PERSON).email);
   await inAppPage.goto(`${BASE}/games`);
   await openPeople();
   const inApp = admin.getByTestId("world-in-app").locator('[data-testid^="world-away-"]').first();
@@ -320,10 +293,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, More and the People list opened the profile with and without games, and so did someone in the app and someone not here, each with their Plains fighter or a line saying they've never been."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Person card: the door asked for an invite, the owner invited from the request card, the asker got the invite, More and the People list opened the profile with and without games, and so did someone in the app and someone not here, each with their Plains fighter or a line saying they've never been.");

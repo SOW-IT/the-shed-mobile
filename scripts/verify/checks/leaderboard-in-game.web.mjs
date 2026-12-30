@@ -10,23 +10,16 @@
 //   back to that board.
 // - Offline, the menu over a game still opens, says so, and its Play starts
 //   a new run.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-leaderboard-in-game";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-leaderboard-in-game");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const RUN_MS = 120_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -74,8 +67,7 @@ const openLeaderboardFromGameOver = async (where) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   // From the arcade: back from the leaderboard leaves the game, to the arcade.
   await page.goto(`${BASE}/world?sheet=arcade`);
@@ -147,10 +139,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "The leaderboard is the arcade's menu from a game, the Games screen and offline; back from it over a game leaves the game to where it was opened."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "The leaderboard is the arcade's menu from a game, the Games screen and offline; back from it over a game leaves the game to where it was opened.");

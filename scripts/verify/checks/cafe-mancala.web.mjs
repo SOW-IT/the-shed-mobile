@@ -5,21 +5,16 @@
 // and checks the stones move, shows a finger's preview, that the other
 // player's pit and an empty pit do nothing, that Bot replies, and that
 // Back mid-game asks first.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-mancala";
+const OUT = outFolder("check-cafe-mancala");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -27,7 +22,6 @@ const SIZES = [
 ];
 const PREVIEWS = ["mancala", "mancala-again", "mancala-capture", "mancala-end"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -58,8 +52,7 @@ const run = async (page, work) => {
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 try {
@@ -151,10 +144,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Mancala: each seeded board shows at iPhone SE and Pro Max sizes with a count on every pit; against Bot a finger shows the stones' path, a sowing lands a stone at a time and Bot replies, Bot's pits and an empty pit are ignored, and Back asks first."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Mancala: each seeded board shows at iPhone SE and Pro Max sizes with a count on every pit; against Bot a finger shows the stones' path, a sowing lands a stone at a time and Bot replies, Bot's pits and an empty pit are ignored, and Back asks first.");

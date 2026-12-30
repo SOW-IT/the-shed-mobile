@@ -9,19 +9,13 @@
 // It takes its screenshots of the Leaderboard and the arcade before it checks
 // anything, so a run against the base (verify --before) leaves the same
 // pictures of how they looked.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-leaderboard-hub";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-leaderboard-hub");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const SIZES = [
@@ -29,13 +23,11 @@ const SIZES = [
   { name: "pro-max", viewport: { width: 440, height: 956 } },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
 const signIn = async (page) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 // Ready for a screenshot: the fonts are in and what just changed has been drawn.
@@ -279,10 +271,4 @@ for (const size of SIZES) {
 }
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Leaderboard hub, at iPhone SE and Pro Max sizes: the hub's rows (leader, your place, coins waiting), a row to its board, swipes and steps between games, back to the hub; the same inside the World's arcade panel, which fits the screen with the World behind; and signed out."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Leaderboard hub, at iPhone SE and Pro Max sizes: the hub's rows (leader, your place, coins waiting), a row to its board, swipes and steps between games, back to the hub; the same inside the World's arcade panel, which fits the screen with the World behind; and signed out.");

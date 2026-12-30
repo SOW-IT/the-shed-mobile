@@ -10,62 +10,23 @@
 // above them does), so a click lands at a target's middle, as a finger would.
 // The checks before this one share the backend and accounts, so everyone
 // walks to the Garden first and steps away from the arcade.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
+import { clickMiddle, inGarden, settled, worldNameOf } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-arcade-crowd";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-arcade-crowd");
+const seed = readSeed();
 // Left of the fountain, above the notices board below it.
 const BY_THE_BIRDBATH = 0.47;
 const TIMEOUT_MS = 60_000;
-// Long enough to walk from anywhere in the Garden to the arcade.
-const WALK_MS = 30_000;
 // Two people's names apart on screen: more than a finger's slop.
 const APART_PX = 24;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const shot = (page, name) => page.screenshot({ path: `${OUT}/arcade-crowd-${name}.png` });
-// How the World names a seeded account: "sweep.staff@…" is "Sweep Staff",
-// shown as "Sweep S." (accountName and shortName in shared/names.ts).
-const worldNameOf = (email) => {
-  const words = email.split("@")[0].split(/[._]/).map((word) => word[0].toUpperCase() + word.slice(1));
-  return words.length > 1 ? `${words[0]} ${words.at(-1)[0]}.` : words[0];
-};
-const clickMiddle = async (page, locator) => {
-  const box = await locator.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-};
-const inGarden = (page) =>
-  page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 2000 }).then(
-    () => true,
-    () => false
-  );
-// Everyone in sight (and you) has stood still a moment: nobody is walking.
-const settled = (page) =>
-  page.waitForFunction(
-    () => {
-      const at = [...document.querySelectorAll('[role="button"][aria-label], [data-testid="world-me"]')].map((e) => {
-        const r = e.getBoundingClientRect();
-        return `${e.getAttribute("aria-label")}:${Math.round(r.x)},${Math.round(r.y)}`;
-      });
-      const now = at.join("|");
-      const last = window.__settled;
-      window.__settled = { now, still: last?.now === now ? last.still + 1 : 0 };
-      return window.__settled.still >= 4;
-    },
-    null,
-    { polling: 300, timeout: WALK_MS }
-  );
 const toGarden = async (page) => {
   await settled(page);
   if (await inGarden(page)) return;
@@ -86,8 +47,7 @@ const toGarden = async (page) => {
 const signedIn = async (email, step) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -205,6 +165,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Arcade: three people who open it stand apart beside it, each can be tapped, and it still opens for a fourth, on a spot of their own." : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Arcade: three people who open it stand apart beside it, each can be tapped, and it still opens for a fourth, on a spot of their own.");

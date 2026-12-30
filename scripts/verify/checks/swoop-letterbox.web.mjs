@@ -4,20 +4,14 @@
 // ground stops at the board instead of running down to the bottom edge
 // (since #557 it did, which left only a black band above). A normal desktop
 // window is inside the shapes, and the scene fills it to every edge.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { PNG } from "pngjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-swoop-letterbox";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-swoop-letterbox");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // The letterbox is #000000; anti-aliasing at the board's edge may tint a row.
 const BLACK = 12;
@@ -27,7 +21,6 @@ const WINDOWS = [
   { name: "desktop", width: 1440, height: 900, bordered: false },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -51,8 +44,7 @@ try {
     const page = await browser.newPage({ ...PINNED, viewport: { width, height } });
     page.setDefaultTimeout(TIMEOUT_MS);
     try {
-      await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-      await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+      await signInAs(page, seed.people.admin);
       await page.goto(`${BASE}/games/glider`);
       const area = page.getByTestId("game-play-area").first();
       await area.waitFor();
@@ -89,10 +81,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Swoop's borders: a tall window shows even black borders above and below the board, and a 1440x900 window is filled edge to edge."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Swoop's borders: a tall window shows even black borders above and below the board, and a 1440x900 window is filled edge to edge.");

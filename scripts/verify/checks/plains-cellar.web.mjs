@@ -1,24 +1,16 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { CELLAR_FRIEND, CELLAR_LEADER, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-cellar";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-cellar");
 const TIMEOUT_MS = 60_000;
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 const LANDED_MS = 20_000;
 const TAP_TRIES = 5;
-
-mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 const failures = [];
@@ -74,8 +66,7 @@ const signIn = async (who) => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   if (!(await shows(page.getByTestId("plains-minimap"), LANDED_MS))) {
     if (await inRoom(page, "Café", 3000)) {
@@ -182,6 +173,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains cellar: a party made on The Plains 1 walks to The Café, starts a run from Josh Quek, goes down together, meets the first room at its average level, and leaves for The Café." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains cellar: a party made on The Plains 1 walks to The Café, starts a run from Josh Quek, goes down together, meets the first room at its average level, and leaves for The Café.");

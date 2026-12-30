@@ -6,17 +6,12 @@
 // Sky Shooter, an arrow key let go while the leave dialog is up doesn't keep
 // flying the plane after Continue. And a Slicer run is saved once when it
 // ends (on a slow phone, a last frame saved it again).
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-game-interrupts";
+const OUT = outFolder("check-game-interrupts");
 const TIMEOUT_MS = 120_000;
 // Longer than Flap's bird takes to hit the ground and the snake to reach the hedge, left alone.
 const AWAY_MS = 5_000;
@@ -28,7 +23,6 @@ const PAUSED = [
   { game: "glider", key: " ", moving: "glider-bird" },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -180,10 +174,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Interrupted runs: Flap, Snakes and Swoop pause while the app isn't in front and go on with Continue, Doubles needs no pause, Sky Shooter forgets a key let go during the leave dialog, and Slicer saves its run once."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Interrupted runs: Flap, Snakes and Swoop pause while the app isn't in front and go on with Continue, Doubles needs no pause, Sky Shooter forgets a key let go during the leave dialog, and Slicer saves its run once.");

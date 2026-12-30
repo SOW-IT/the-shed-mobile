@@ -12,28 +12,22 @@
 // websocket's frames. The World's accessible targets don't take clicks
 // themselves (the stage above them does), so a click lands at a target's
 // middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { restoreHome } from "../../lib/sweepHome.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-home-furniture";
+const OUT = outFolder("check-home-furniture");
 const SEED = resolve(arg("seed") ?? "sweep-seed.json");
 const seed = JSON.parse(readFileSync(SEED, "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 20_000;
 const SEATS = ["Sofa", "Chair", "Beanbag", "Bed"];
 
-mkdirSync(OUT, { recursive: true });
 // The run's own local backend: its env file sits beside the seed.
 restoreHome(seed.people.admin, { envFile: join(dirname(SEED), "env"), cwd: resolve(dirname(fileURLToPath(import.meta.url)), "../../..") });
 const browser = await chromium.launch();
@@ -77,8 +71,7 @@ const drag = async (from, to, name) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await me().waitFor({ state: "attached" });
@@ -173,10 +166,4 @@ try {
 }
 
 console.log(`Sent: ${sent.join(", ")}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Home: a chair, beanbag, sofa and bed each seat you and a floor tap stands you up; decorating, taps by the beanbag don't; a dragged sofa sends one moveItem when let go, and a chair from the tray one placeItem when put down."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Home: a chair, beanbag, sofa and bed each seat you and a floor tap stands you up; decorating, taps by the beanbag don't; a dragged sofa sends one moveItem when let go, and a chair from the tray one placeItem when put down.");

@@ -4,21 +4,16 @@
 // sizes, then plays: picks Bot, checks every game is offered, plays a
 // legal square and waits for the reply, shows a square that flips nothing
 // does nothing, and that Back mid-game asks first.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-reversi";
+const OUT = outFolder("check-cafe-reversi");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -26,7 +21,6 @@ const SIZES = [
 ];
 const PREVIEWS = ["reversi", "reversi-pass", "reversi-end"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -51,8 +45,7 @@ const run = async (page, work) => {
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 try {
@@ -117,10 +110,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Reversi: each seeded board shows at iPhone SE and Pro Max sizes; against Bot every game is offered, a legal square plays and Bot replies, a square that flips nothing is ignored, and Back asks first."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Reversi: each seeded board shows at iPhone SE and Pro Max sizes; against Bot every game is offered, a legal square plays and Bot replies, a square that flips nothing is ignored, and Back asks first.");

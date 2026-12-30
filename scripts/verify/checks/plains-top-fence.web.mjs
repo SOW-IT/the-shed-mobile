@@ -1,18 +1,12 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FENCE_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-top-fence";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-top-fence");
 const TIMEOUT_MS = 60_000;
 const STILL_FRAMES = 60;
 const MOST_FRAMES = 2400;
@@ -27,18 +21,12 @@ const MAPS = [
   { map: "beach2", title: "The Beach 2" },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const email = person(FENCE_PERSON).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // The fighter is Lv. 15, like The Beach 2's monsters, and one can beat them on the walk up: #931's CI met a pig on the
 // path and stopped 524 px short of the fence, defeated. So a map whose walk ends in defeat is walked again, from the
@@ -171,8 +159,7 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 
   for (const { map, title } of MAPS) {
     await page.setViewportSize(ROOMY);
@@ -211,6 +198,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains top fence: The Plains 1, The Forest 3 and The Beach 2 have a fence along the top instead of trees, and walking up stops you just in front of it, out of the sky, at 900x700 and 667x375." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains top fence: The Plains 1, The Forest 3 and The Beach 2 have a fence along the top instead of trees, and walking up stops you just in front of it, out of the sky, at 900x700 and 667x375.");

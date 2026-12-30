@@ -4,26 +4,19 @@
 // fails, as on a bad network. Once requests get through again, a department
 // added elsewhere shows up without a reload. In a second browser the session
 // was ended elsewhere, so the refresh is answered with a no: that one signs out.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { failureLine } from "../../lib/checkError.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { BASE, SECRET, finish, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-failed-token-refresh";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-failed-token-refresh");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 /** The auth library asks twice, then gives up (RETRY_BACKOFF in its client). */
 const LIBRARY_TRIES = 2;
 /** Its own name each run, in case one that failed part-way left its department. */
 const DEPARTMENT = `Reconnect ${Date.now().toString(36)}`;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -133,10 +126,4 @@ await Promise.all([
 
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "After a refused token and a failed refresh, the app shows a department added elsewhere without a reload, still signed in. When the session has really ended, it signs out."
-    : `${failures.length} check(s) failed.`,
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "After a refused token and a failed refresh, the app shows a department added elsewhere without a reload, still signed in. When the session has really ended, it signs out.");

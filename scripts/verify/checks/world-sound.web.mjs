@@ -15,19 +15,13 @@
 //   reader: aria-valuenow) and the music's gain.
 // - Letting go of the Effects slider plays its sample once, not looping.
 // - The settings are still there after a reload.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-sound";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-sound");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // The Plains theme renders to 45.7 s; any loop over 20 s is area music, not an effect.
 const MUSIC_MIN_SECONDS = 20;
@@ -80,7 +74,6 @@ const watchAudio = () => {
   };
 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const context = await browser.newContext({ ...PINNED, viewport: { width: 1280, height: 800 } });
@@ -110,8 +103,7 @@ const closeSettings = async () => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -189,10 +181,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "World sound: no sound before a press, then the area music loops at Music 60% (gain 0.36); Settings' Sound switch pauses and restores it, the Music slider drags, says its level to a screen reader and sets the gain, the Effects slider plays its sample, and the settings survive a reload."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "World sound: no sound before a press, then the area music loops at Music 60% (gain 0.36); Settings' Sound switch pauses and restores it, the Music slider drags, says its level to a screen reader and sets the gain, the Effects slider plays its sample, and the settings survive a reload.");

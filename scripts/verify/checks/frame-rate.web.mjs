@@ -1,19 +1,12 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, REACH_PEOPLE } from "../../lib/sweepSeedData.mjs";
+import { BASE, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-frame-rate";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-frame-rate");
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
 const page = await context.newPage();
@@ -40,8 +33,7 @@ const switchTo = async (id, on) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(REACH_PEOPLE.rogue).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(REACH_PEOPLE.rogue).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").waitFor({ state: "attached" });
   expect("nothing shows until it is turned on", (await page.getByTestId("frame-rate").count()) === 0);

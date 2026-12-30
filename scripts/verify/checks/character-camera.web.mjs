@@ -4,19 +4,13 @@
 // whole body, the outfit from the mouth down to the shoes, and the head down
 // to the waist for the extras. A screenshot of the preview on each tab, and each
 // tab's framing must differ from the others'.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-character-camera";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-character-camera");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 /** Longer than the preview's glide (PREVIEW_GLIDE_MS) and its turn to the front. */
 const SETTLE_MS = 1_500;
@@ -24,7 +18,6 @@ const TABS = ["face", "eyes", "brows", "mouth", "hair", "body", "outfit", "extra
 /** The seeded character has no brows, mouth or extra; pick one so the shot shows it. Never saved. */
 const PICKS = { brows: "world-editor-brows-3", mouth: "world-editor-mouth-1", extras: "world-editor-extra-6" };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);

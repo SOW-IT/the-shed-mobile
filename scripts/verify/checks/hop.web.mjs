@@ -9,25 +9,18 @@
 // phone and a wide desktop window, and the one-bounce platforms' and tracks'
 // contrast with the page from day through dusk to night. The run that ends plays itself
 // (?autoplay=, test builds only), a practice run that isn't saved.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { freshGamesEachLoad } from "../../lib/freshGames.mjs";
+import { BASE, drawn, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-hop";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-hop");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const BEST = 160;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -46,12 +39,7 @@ const run = async (label, viewport, steps, options = {}) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 
@@ -62,18 +50,6 @@ const id = (page, testId) => page.getByTestId(testId).first();
 // fixed wait or a count of real frames was anything up to six times the play
 // it meant, and the screen could still show a state from frames before.
 const FRAME_MS = 16;
-/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
-const drawn = (page) =>
-  page.evaluate(() => new Promise((done) => {
-    const post = (left) => {
-      if (left === 0) return done();
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => post(left - 1);
-      channel.port2.postMessage(0);
-    };
-    // Twice: a render can queue its effects behind it.
-    post(2);
-  }));
 /**
  * The same platforms every run: Math.random seeded (mulberry32), so a run's
  * seed (newSeed) and so its layout are the same each time. With the clock
@@ -498,8 +474,7 @@ await run("propeller", { width: 390, height: 844 }, async (page) => {
 // Hop v2's leaderboard: two tabs, named as players know them, the new board first.
 await run("leaderboard-tabs", { width: 390, height: 844 }, async (page) => {
   // The boards need an account.
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/games/leaderboard?game=hop`);
   const current = page.getByLabel("Hop v2 leaderboard", { exact: true }).first();
   const legacy = page.getByLabel("Hop v1 (legacy) leaderboard", { exact: true }).first();
@@ -601,10 +576,4 @@ for (const [size, viewport] of [["se", { width: 375, height: 667 }], ["promax", 
 
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; one-bounce platforms drawn as before #688 and moving platforms' tracks stand out at every height from day through dusk to night, on a small and a big phone; Hop's leaderboard has v2 and v1 (legacy) tabs."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Hop: the picker keeps its arrow keys; ←/→/A/D and either half of the board steer, the last pressed wins over one still held (keys and fingers), a lost focus lets go; a tap moves you within three frames, each side and A/D hold and stop dead when let go, quick reversals go the way pressed; the leave dialog pauses; a run climbs past the BEST line (noted once), falls off and ends; Space waits out the mash; the leaderboard comes back to the card; tall phone and wide desktop; the propeller hat for each character; the climb at 1k, 5k, 10k and 15k and the aurora; one-bounce platforms drawn as before #688 and moving platforms' tracks stand out at every height from day through dusk to night, on a small and a big phone; Hop's leaderboard has v2 and v1 (legacy) tabs.");

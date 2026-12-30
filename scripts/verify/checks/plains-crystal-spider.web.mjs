@@ -7,11 +7,7 @@
 // (scripts/lib/plainsBossCheck.mjs, HOLD_AT).
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { CRYSTAL_SPIDER_FIGHTER } from "../../lib/sweepSeedData.mjs";
-
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
+import { arg, finish } from "../../lib/webCheck.mjs";
 
 const failures = await meetBoss({
   base: (arg("base") ?? "http://localhost:8082").replace(/\/+$/, ""),
@@ -26,6 +22,4 @@ const failures = await meetBoss({
   moves: ["stomp", "web", "charge", "lights-out", "drop"],
   farMoves: ["web"],
 });
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Crystal Spider: it came to The Caverns 4 with its banner and made its moves from up close and from further off." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Crystal Spider: it came to The Caverns 4 with its banner and made its moves from up close and from further off.");

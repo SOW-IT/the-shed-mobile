@@ -1,20 +1,13 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-beat";
+const OUT = outFolder("check-beat");
 const TIMEOUT_MS = 60_000;
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const seed = readSeed();
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--disable-audio-output"] });
 const failures = [];
 const pageErrors = [];
@@ -33,12 +26,7 @@ const run = async (label, viewport, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 const ready = (page) => id(page, "beat-song-garden").waitFor({ timeout: 120_000 });
@@ -513,8 +501,7 @@ const tabIsOpen = (page, song) =>
   );
 
 await run("boards", { width: 390, height: 844 }, async (page) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/games/leaderboard?game=beat&song=metro`);
   await expect(page, "a link to Night Metro opens its tab", tabIsOpen(page, "metro"));
   const tabs = page.getByTestId("leaderboard-page-beat").getByTestId("leaderboard-songs");
@@ -544,10 +531,4 @@ await run("small", { width: 375, height: 667 }, async (page) => {
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, the speed changes only how fast notes come down, every tap lights its lane without changing what counts, and it plays without sound."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, the speed changes only how fast notes come down, every tap lights its lane without changing what counts, and it plays without sound.");

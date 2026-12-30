@@ -5,24 +5,17 @@
 // until it reaches its top. Three times: each brings in the next 25 earlier
 // lines (75 in all, from the seed's history), and the line at the top stays
 // where it was when they arrive. On a CPU slowed down six times.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-chat-paging";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-chat-paging");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const PAGE = 25;
 const SCROLLS = 3;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -130,12 +123,10 @@ const speaker = await (await browser.newContext({ ...PINNED, viewport: { width: 
 speaker.setDefaultTimeout(TIMEOUT_MS);
 
 try {
-  await speaker.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.finance)}&secret=${encodeURIComponent(SECRET)}`);
-  await speaker.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(speaker, seed.people.finance);
   await speaker.goto(`${BASE}/world`);
   await speaker.getByTestId("world-chat-input").waitFor();
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.staff)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.staff);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-chat-log").waitFor();
@@ -215,6 +206,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `World chat: each of ${SCROLLS} scrolls to the top brought in ${PAGE} earlier lines, and the line being read stayed put.` : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `World chat: each of ${SCROLLS} scrolls to the top brought in ${PAGE} earlier lines, and the line being read stayed put.`);
