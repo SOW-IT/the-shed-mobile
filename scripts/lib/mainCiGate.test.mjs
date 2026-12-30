@@ -88,24 +88,22 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("each check runs after a failed one, so one run reports them all", () => {
-    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit"]) {
-      expect(jobs.checks).toContain(command);
-    }
-    // Lint, Expo versions, knip and typecheck start in the background, the
+    expect(jobs.checks).toContain("run: node scripts/ci-units.mjs lint\n");
+    for (const command of ["npx expo install --check", "npx knip", "npx tsc --noEmit"]) expect(jobs["unit-tests"]).toContain(command);
+    // Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
     const steps = (id) => jobs[id].match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g);
-    expect(steps("checks")).toHaveLength(3);
-    expect(steps("unit-tests")).toHaveLength(1);
+    expect(steps("checks")).toHaveLength(1);
+    expect(steps("unit-tests")).toHaveLength(3);
     expect(steps("backend-tests")).toHaveLength(2);
     // This one runs unless the plan says it can't matter: with no plan, it runs.
     expect(jobs["backend-tests"]).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
-    const start = jobs.checks.indexOf("node scripts/ci-alongside.mjs start");
-    const lint = jobs.checks.indexOf("run: node scripts/ci-units.mjs lint\n");
-    const wait = jobs.checks.indexOf("node scripts/ci-alongside.mjs wait");
+    const start = jobs["unit-tests"].indexOf("node scripts/ci-alongside.mjs start");
+    const uncovered = jobs["unit-tests"].indexOf("run: node scripts/ci-units.mjs test\n");
+    const wait = jobs["unit-tests"].indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < lint && lint < wait).toBe(true);
-    expect(jobs["unit-tests"]).toContain("run: node scripts/ci-units.mjs test\n");
+    expect(start < uncovered && uncovered < wait).toBe(true);
     const games = jobs["backend-tests"].indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
     expect(games).toBeGreaterThan(jobs["backend-tests"].indexOf("npx vitest run --coverage"));
     // Tests outside what coverage measures run without it, in a step of their own, which leaves out only what the

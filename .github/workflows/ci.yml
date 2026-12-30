@@ -78,7 +78,7 @@ jobs:
   # A PR's next run waits for the one it replaces to end, so this stops with it. Under always() it went on, or waited
   # for a machine first: 90 of 400 PR runs were replaced, and held the next one up 7 min on average (25 Dec 2026).
   checks:
-    name: Lint and types
+    name: Lint
     needs: [main-gate]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -120,30 +120,13 @@ jobs:
         with:
           path: node_modules
           key: ${{ steps.packages.outputs.key }}
-      # Lint (warnings fail), the Expo versions against the SDK,
-      # knip (no unused files, exports or dependencies) and the typecheck run
-      # side by side (scripts/ci-alongside.mjs):
-      # the runner has four cores, and one after another they made `ci` the
-      # slowest check on small PRs. Their output is printed by the last step,
-      # one group each.
-      - name: Start Expo versions, knip and typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: >-
-          node scripts/ci-alongside.mjs start
-          "EXPO_OFFLINE=1 npx expo install --check"
-          "npx knip"
-          "npx tsc --noEmit"
       - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-units.mjs lint
         timeout-minutes: 10
-      - name: Expo versions, knip and typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-alongside.mjs wait
-        timeout-minutes: 10
 
   unit-tests:
-    name: Unit tests, without coverage
+    name: Types, unused code and the unit tests without coverage
     needs: [main-gate]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -178,6 +161,19 @@ jobs:
           RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
         run: '[ "$RESTORED" = true ] || npm ci'
         timeout-minutes: 4
+      # The Expo versions against the SDK,
+      # knip (no unused files, exports or dependencies) and the typecheck run
+      # in the background while the unit tests run (scripts/ci-alongside.mjs):
+      # the runner has four cores, and one after another they made `ci` the
+      # slowest check on small PRs. Their output is printed by the step after
+      # the tests, one group each.
+      - name: Start Expo versions, knip and typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: >-
+          node scripts/ci-alongside.mjs start
+          "EXPO_OFFLINE=1 npx expo install --check"
+          "npx knip"
+          "npx tsc --noEmit"
       # Coverage only measures convex/ and shared/, but V8's counters slow down
       # every file they run in (Mini Golf's simulations about 4 times), so the
       # tests in src/ and scripts/ run in a step of their own without it. Each
@@ -194,6 +190,10 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-units.mjs test
         timeout-minutes: 5
+      - name: Expo versions, knip and typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-alongside.mjs wait
+        timeout-minutes: 10
 
   backend-tests:
     name: Backend tests with the coverage thresholds, and the simulated games
