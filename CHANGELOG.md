@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.395] - 2026-12-31
+
+### Changed
+- **Phones on an older store build get each release sooner.** Its test run on a simulator starts with the release instead of after it, and runs once more by itself when GitHub had no Mac free.
+
 ## [2.17.394] - 2026-12-31
 
 ### Changed
