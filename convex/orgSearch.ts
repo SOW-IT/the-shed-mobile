@@ -21,6 +21,8 @@ import {
   optionalProfile,
   roleTitlesForYear,
   staffLinkId,
+  userByEmail,
+  directoryUserByEmail,
 } from "./model";
 import { photoUrl } from "./photo";
 import { publicStaffYear } from "./staffYear";
@@ -38,14 +40,8 @@ export const orgChartProfiles = (ctx: Ctx, year: number) =>
     .take(ORG_CHART_PROFILES);
 
 async function accountsOf(ctx: Ctx, email: string) {
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
-  const dir = await ctx.db
-    .query("directoryUsers")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .first();
+  const user = await userByEmail(ctx, email);
+  const dir = await directoryUserByEmail(ctx, email);
   return { user, dir };
 }
 

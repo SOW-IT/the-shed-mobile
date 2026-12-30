@@ -23,8 +23,8 @@ import { BACKYARD, FARMER, NPC } from "../shared/world";
 import { ensureWallet } from "./coins";
 import { animalsOf, ensureFarm, farmOf, noteWaterer } from "./farmData";
 import { animalNudge, animalNudgeText, goodsList } from "../shared/animals";
-import { type Ctx, optionalEmail, requireEmail } from "./model";
-import { blockedEither, memberByEmail, nameFor, ownerOf, placeOf, requireMe } from "./world";
+import { type Ctx, optionalEmail, requireEmail, nameFor } from "./model";
+import { blockedEither, memberByEmail, ownerOf, placeOf, requireMe } from "./world";
 
 const REMIND_BATCH = 50;
 export const JOSH = FARMER.name.split(" ")[0];

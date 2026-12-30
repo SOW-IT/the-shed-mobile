@@ -348,6 +348,16 @@ export function SongDetailsSheet({
   );
 }
 
+export const RequestNote = ({ text }: { text?: string }) => {
+  const t = useAppTheme();
+  return text?.trim() ? (
+    <View style={{ gap: 5, marginTop: spacing.sm }}>
+      <Text style={{ color: t.faint, fontSize: 11, fontWeight: "700", letterSpacing: 0.6 }}>REQUEST NOTE</Text>
+      <Text style={{ color: t.text, fontSize: 14, lineHeight: 21 }}>{text}</Text>
+    </View>
+  ) : null;
+};
+
 export function MyRequestCard({
   request,
   actions,
@@ -394,34 +404,7 @@ export function MyRequestCard({
             {request.reviewerName ?? request.reviewedByEmail}
           </DetailLine>
         ) : null}
-        {request.requestComment?.trim() ? (
-          <View
-            style={{
-              gap: 5,
-              marginTop: spacing.sm,
-            }}
-          >
-            <Text
-              style={{
-                color: t.faint,
-                fontSize: 11,
-                fontWeight: "700",
-                letterSpacing: 0.6,
-              }}
-            >
-              REQUEST NOTE
-            </Text>
-            <Text
-              style={{
-                color: t.text,
-                fontSize: 14,
-                lineHeight: 21,
-              }}
-            >
-              {request.requestComment}
-            </Text>
-          </View>
-        ) : null}
+        <RequestNote text={request.requestComment} />
         {request.status === "DECLINED" && request.declineComment ? (
           <View
             style={[styles.commentBox, { backgroundColor: t.inputBackground }]}

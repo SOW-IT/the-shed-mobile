@@ -8,6 +8,71 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.404] - 2026-12-31
+
+### Added
+- **Developers: two checks for code that shouldn't be written.** One fails when a function is copied instead of imported, the other when something ships that only its own tests call. `docs/retros/2026-12-30-slop.md` says what they came from. Nothing changes in the app.
+
+## [2.17.403] - 2026-12-31
+
+### Changed
+- **The games and the World work just as they did before.** For developers: loading a game's drawing, asking before you leave a game, the arrow keys, and the farmer's two offers are now written once, and a place in the World lists only what it has.
+
+## [2.17.402] - 2026-12-31
+
+### Changed
+- **Developers: staff screens and the backend share code they had each copied.** Picking a staff member, choosing how much of a devotional to share, a request's row, finding an account by email and marking notifications read are now written once. Nothing changes in the app.
+
+## [2.17.401] - 2026-12-31
+
+### Changed
+- **Developers: the backend's tests share their helpers, and tests that repeated each other are tables.** Each game's new board, the Plains quests paid at a signpost, and the places opened later are one table each. Nothing changes in the app.
+
+## [2.17.400] - 2026-12-31
+
+### Changed
+- **Developers: The Plains' area tests share one set of helpers, and the rules every map keeps are tested once for every map.** Trees clear of gates, quests in order and boss kills had a copy in each area's file. Nothing changes in the app.
+
+## [2.17.399] - 2026-12-31
+
+### Changed
+- **Developers: the tests for the 21 monsters added to fill level gaps are one table.** Six files repeated the same tests for their own monsters; each monster is now a row in `shared/plainsNewMonsters.test.ts`. Nothing changes in the app.
+
+## [2.17.398] - 2026-12-31
+
+### Removed
+- **Developers: code the app no longer used is gone.** Fourteen functions were only called by their own tests, and thirteen others had a setting that every caller left alone. Nothing changes in the app.
+
+## [2.17.397] - 2026-12-31
+
+### Changed
+- **Developers: the checks on a pull request finish about a minute sooner.** The jobs that open the app in a browser share the work evenly again, from how long each check takes now.
+
+## [2.17.396] - 2026-12-31
+
+### Changed
+- **Developers: `ci` takes about half as long, so a release starts sooner after a merge.** Lint, the typecheck and the unit tests run in three jobs side by side.
+
+## [2.17.395] - 2026-12-31
+
+### Changed
+- **Phones on an older store build get each release sooner.** Its test run on a simulator starts with the release instead of after it, and runs once more by itself when GitHub had no Mac free.
+
+## [2.17.394] - 2026-12-31
+
+### Changed
+- **Garden Dash runs a little lighter at top speed.** Each corner of the scene is worked out once a frame, not two or three times. The course, its looks and its difficulty are the same.
+
+## [2.17.393] - 2026-12-30
+
+### Changed
+- **Characters take less work to draw, in the World and The Plains.** Each part of a person goes straight to the phone's own view, which leaves more room in a big party's fight. Nothing looks different.
+
+## [2.17.392] - 2026-12-30
+
+### Changed
+- **Big fights in The Plains take less work each frame.** Where every monster and player stands is sent to the screen in one go, not one at a time. Nothing looks different.
+
 ## [2.17.391] - 2026-12-30
 
 ### Changed

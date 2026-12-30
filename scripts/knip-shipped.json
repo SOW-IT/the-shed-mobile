@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "entry": [
+    "src/app/**/*.{ts,tsx}!",
+    "src/**/*.{native,web}.tsx!",
+    "src/**/*.ios.ts!",
+    "convex/*.ts!",
+    "plains-server/src/index.ts!",
+    "scripts/**/*.{mjs,ts}!",
+    "!**/*.test.{ts,tsx,mjs}!"
+  ],
+  "project": ["{src,shared,convex,plains-server}/**/*.{ts,tsx}!", "!**/*.test.{ts,tsx}!", "!**/_generated/**!"]
+}

@@ -11,7 +11,6 @@ import {
   isSnakesPreview,
   newSnakes,
   nextStepAt,
-  paceStep,
   previewSnakes,
   previewTrail,
   reachable,
@@ -263,8 +262,6 @@ describe("harder as you go", () => {
       expect(at(step * SNAKES.pace.every) / at((step - 1) * SNAKES.pace.every)).toBeLessThan(0.92);
     }
     expect(at(1000)).toBe(SNAKES.pace.fastest);
-    expect(paceStep(0)).toBe(0);
-    expect(paceStep(1000)).toBe(paceStep(10_000));
   });
 
   test("obstacles come later on, never next to the head or in its path, and leave the garden all one piece", () => {

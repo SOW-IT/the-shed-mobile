@@ -1,4 +1,3 @@
-import type { GameId } from "./games";
 import { isValidLook, NPC, type Look } from "./world";
 
 export const CHARACTER_GAMES = ["runner", "flappy", "glider", "hop", "chase", "crossing", "snakes"] as const;
@@ -10,9 +9,6 @@ export type Character = (typeof CHARACTERS)[number];
 export type CharacterChoices = Record<CharacterGame, Character>;
 
 export const DEFAULT_CHARACTERS: CharacterChoices = { runner: "mine", flappy: "mine", glider: "mine", hop: "mine", chase: "mine", crossing: "mine", snakes: "mine" };
-
-export const isCharacterGame = (game: GameId): game is CharacterGame =>
-  (CHARACTER_GAMES as readonly string[]).includes(game);
 
 const isCharacter = (value: unknown): value is Character =>
   typeof value === "string" && (CHARACTERS as readonly string[]).includes(value);

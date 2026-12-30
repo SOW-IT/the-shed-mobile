@@ -326,6 +326,69 @@ export const Days = ({ n }: { n: number }) => (
   </View>
 );
 
+const useBuying = (open: boolean, onBuy: () => Promise<string | null>) => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError(null);
+  }
+  const buy = async () => {
+    setBusy(true);
+    setError(null);
+    const problem = await onBuy();
+    setBusy(false);
+    if (problem) setError(problem);
+  };
+  return { busy, error, buy };
+};
+
+const OfferPanel = ({ open, top, testID, balance, onClose, children }: { open: boolean; top: number; testID: string; balance: number; onClose: () => void; children: ReactNode }) => (
+  <Panel
+    open={open}
+    top={top}
+    testID={testID}
+    closeLabel="Close the offer"
+    onClose={onClose}
+    items={3}
+    head={(style) => (
+      <Animated.View style={[styles.header, style]}>
+        <Bust look={FARMER.look} size={40} />
+        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+          {FARMER.name}
+        </Text>
+        <View style={styles.grow} />
+        <View style={styles.balance} accessibilityLabel={`${balance} coins`}>
+          <GoldCoin size={18} />
+          <Text style={styles.balanceText}>{balance}</Text>
+        </View>
+        <Close onPress={onClose} />
+      </Animated.View>
+    )}
+  >
+    {(overlay) => <Animated.View style={[styles.offer, itemStyle(overlay, 1)]}>{children}</Animated.View>}
+  </Panel>
+);
+
+const BuyButton = ({ price, balance, busy, label, testID, onPress }: { price: number; balance: number; busy: boolean; label: string; testID: string; onPress: () => void }) => {
+  const short = balance < price;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy || short}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
+    >
+      {short ? null : <Text style={styles.buyText}>Buy</Text>}
+      <GoldCoin size={18} />
+      <Text style={styles.buyText}>{price}</Text>
+    </Pressable>
+  );
+};
+
 export const PlotOffer = ({
   open,
   top,
@@ -343,72 +406,22 @@ export const PlotOffer = ({
   onBuy: () => Promise<string | null>;
   onClose: () => void;
 }) => {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setError(null);
-  }
-  const short = price !== null && balance < price;
-  const buy = async () => {
-    setBusy(true);
-    setError(null);
-    const problem = await onBuy();
-    setBusy(false);
-    if (problem) setError(problem);
-  };
+  const { busy, error, buy } = useBuying(open, onBuy);
   return (
-    <Panel
-      open={open}
-      top={top}
-      testID="world-plot-offer"
-      closeLabel="Close the offer"
-      onClose={onClose}
-      items={3}
-      head={(style) => (
-        <Animated.View style={[styles.header, style]}>
-          <Bust look={FARMER.look} size={40} />
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-            {FARMER.name}
-          </Text>
-          <View style={styles.grow} />
-          <View style={styles.balance} accessibilityLabel={`${balance} coins`}>
-            <GoldCoin size={18} />
-            <Text style={styles.balanceText}>{balance}</Text>
+    <OfferPanel open={open} top={top} testID="world-plot-offer" balance={balance} onClose={onClose}>
+      {price === null ? (
+        <Text style={styles.offerTitle}>Every plot is yours</Text>
+      ) : (
+        <>
+          <View style={styles.plotPicture}>
+            <View style={styles.plotSoil} />
+            <Text style={styles.plotNumber}>{plot + 1}</Text>
           </View>
-          <Close onPress={onClose} />
-        </Animated.View>
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <BuyButton price={price} balance={balance} busy={busy} label={`Buy plot ${plot + 1} for ${price} coins`} testID="world-plot-buy" onPress={() => void buy()} />
+        </>
       )}
-    >
-      {(overlay) => (
-        <Animated.View style={[styles.offer, itemStyle(overlay, 1)]}>
-          {price === null ? (
-            <Text style={styles.offerTitle}>Every plot is yours</Text>
-          ) : (
-            <>
-                <View style={styles.plotPicture}>
-                  <View style={styles.plotSoil} />
-                  <Text style={styles.plotNumber}>{plot + 1}</Text>
-                </View>
-                {error ? <Text style={styles.error}>{error}</Text> : null}
-                <Pressable
-                  onPress={() => void buy()}
-                  disabled={busy || short}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Buy plot ${plot + 1} for ${price} coins`}
-                  testID="world-plot-buy"
-                  style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
-                >
-                  {short ? null : <Text style={styles.buyText}>Buy</Text>}
-                  <GoldCoin size={18} />
-                  <Text style={styles.buyText}>{price}</Text>
-                </Pressable>
-            </>
-          )}
-        </Animated.View>
-      )}
-    </Panel>
+    </OfferPanel>
   );
 };
 
@@ -427,75 +440,32 @@ export const BuildingOffer = ({
 }) => {
   const [shown, setShown] = useState<BuildingId>(kind ?? "coop");
   if (kind !== null && kind !== shown) setShown(kind);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [wasOpen, setWasOpen] = useState(kind !== null);
-  if ((kind !== null) !== wasOpen) {
-    setWasOpen(kind !== null);
-    if (kind !== null) setError(null);
-  }
+  const { busy, error, buy } = useBuying(kind !== null, () => onBuy(shown));
   const building = BUILDINGS[shown];
   const animal = ANIMALS[building.animal];
-  const short = balance < building.price;
-  const buy = async () => {
-    setBusy(true);
-    setError(null);
-    const problem = await onBuy(shown);
-    setBusy(false);
-    if (problem) setError(problem);
-  };
   return (
-    <Panel
-      open={kind !== null}
-      top={top}
-      testID="world-building-offer"
-      closeLabel="Close the offer"
-      onClose={onClose}
-      items={3}
-      head={(style) => (
-        <Animated.View style={[styles.header, style]}>
-          <Bust look={FARMER.look} size={40} />
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-            {FARMER.name}
-          </Text>
-          <View style={styles.grow} />
-          <View style={styles.balance} accessibilityLabel={`${balance} coins`}>
-            <GoldCoin size={18} />
-            <Text style={styles.balanceText}>{balance}</Text>
-          </View>
-          <Close onPress={onClose} />
-        </Animated.View>
-      )}
-    >
-      {(overlay) => (
-        <Animated.View style={[styles.offer, itemStyle(overlay, 1)]}>
-          <Text style={styles.offerTitle}>{building.label}</Text>
-          <View style={styles.herd} accessibilityLabel={`Holds ${building.capacity} ${animal.label.toLowerCase()}s`}>
-            {Array.from({ length: building.capacity }, (_, i) => (
-              <AnimalThumb key={i} kind={building.animal} stage={2} size={building.animal === "cow" ? 64 : 44} />
-            ))}
-          </View>
-          <View style={styles.facts}>
-            <Fact icon="add-circle-outline" text={animal.stages[0]} coins={animal.price} />
-            <Fact icon="time-outline" text={`${animal.growDays}d`} />
-            <Fact icon="cash-outline" text={GOODS[animal.product].label} coins={animal.sells} />
-          </View>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable
-            onPress={() => void buy()}
-            disabled={busy || short}
-            accessibilityRole="button"
-            accessibilityLabel={`Buy the ${building.short.toLowerCase()} for ${building.price} coins`}
-            testID="world-building-buy"
-            style={({ pressed }) => [styles.buy, (busy || short) && styles.buyOff, pressed && styles.pressed]}
-          >
-            {short ? null : <Text style={styles.buyText}>Buy</Text>}
-            <GoldCoin size={18} />
-            <Text style={styles.buyText}>{building.price}</Text>
-          </Pressable>
-        </Animated.View>
-      )}
-    </Panel>
+    <OfferPanel open={kind !== null} top={top} testID="world-building-offer" balance={balance} onClose={onClose}>
+      <Text style={styles.offerTitle}>{building.label}</Text>
+      <View style={styles.herd} accessibilityLabel={`Holds ${building.capacity} ${animal.label.toLowerCase()}s`}>
+        {Array.from({ length: building.capacity }, (_, i) => (
+          <AnimalThumb key={i} kind={building.animal} stage={2} size={building.animal === "cow" ? 64 : 44} />
+        ))}
+      </View>
+      <View style={styles.facts}>
+        <Fact icon="add-circle-outline" text={animal.stages[0]} coins={animal.price} />
+        <Fact icon="time-outline" text={`${animal.growDays}d`} />
+        <Fact icon="cash-outline" text={GOODS[animal.product].label} coins={animal.sells} />
+      </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <BuyButton
+        price={building.price}
+        balance={balance}
+        busy={busy}
+        label={`Buy the ${building.short.toLowerCase()} for ${building.price} coins`}
+        testID="world-building-buy"
+        onPress={() => void buy()}
+      />
+    </OfferPanel>
   );
 };
 

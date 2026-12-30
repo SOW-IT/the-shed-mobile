@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isComplete, isThirteenOrphans, readings, shanten, waitsOf } from "./hand";
+import { isComplete, isThirteenOrphans, readings, shanten } from "./hand";
 import { counts, kinds, seeded, tilesOf } from "./testTiles";
-import { allTiles, countsOf, kindOf, shuffled, sortTiles, tileFace, tileName } from "./tiles";
+import { allTiles, countsOf, kindOf, shuffled, sortTiles, tileName } from "./tiles";
 
 describe("tiles", () => {
   it("has 136 tiles, four of each of the 34 kinds, and no flowers or seasons", () => {
@@ -10,15 +10,12 @@ describe("tiles", () => {
     expect(countsOf(allTiles()).every((n) => n === 4)).toBe(true);
   });
 
-  it("names and draws every kind", () => {
+  it("names every kind", () => {
     expect(tileName(4)).toBe("5 Dots");
     expect(tileName(9)).toBe("1 Bamboo");
     expect(tileName(26)).toBe("9 Characters");
     expect(tileName(27)).toBe("East Wind");
     expect(tileName(31)).toBe("Red Dragon");
-    expect(tileFace(18)).toEqual({ top: "1", bottom: "萬" });
-    expect(tileFace(28)).toEqual({ top: "南" });
-    expect(tileFace(32)).toEqual({ top: "發" });
     expect(kindOf(135)).toBe(33);
   });
 
@@ -66,11 +63,5 @@ describe("winning hands", () => {
     expect(shanten(counts("147p 258s 369m ESW"), 0)).toBeGreaterThan(3);
     expect(shanten(counts("19p 19s 19m ESWN RG"), 0)).toBe(1);
     expect(shanten(counts("45s E"), 3)).toBe(1);
-  });
-
-  it("lists the waits", () => {
-    expect(waitsOf(counts("123p 456s 789m RRR E"), 0)).toEqual(kinds("E"));
-    expect(waitsOf(counts("123p 456s 789m RR 23s"), 0)).toEqual(kinds("147s"));
-    expect(waitsOf(counts("1111p"), 3)).toEqual([]);
   });
 });

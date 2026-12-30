@@ -20,13 +20,11 @@ import {
   HEIGHT_SCALES,
   withHeight,
   BUCKETS,
-  canHear,
   cleanLine,
   clampTarget,
   fullBucket,
   halfWidthAt,
   hash,
-  HEAR_RADIUS,
   EMOTE_IDS,
   EMOTE_TRAY,
   isEmote,
@@ -140,11 +138,6 @@ describe("posAt", () => {
     expect(posAt({ fromX: 1, fromZ: 1, toX: 1, toZ: 1, startedAt: 0, heading: west }, 5).heading).toBe(west);
     expect(posAt({ fromX: 1, fromZ: 1, toX: 1, toZ: 1, startedAt: 0, path: [{ x: 1, z: 1 }], heading: west }, 5).heading).toBe(west);
   });
-});
-
-test("canHear stops at the hearing radius", () => {
-  expect(canHear({ x: 0, z: 0 }, { x: HEAR_RADIUS, z: 0 })).toBe(true);
-  expect(canHear({ x: 0, z: 0 }, { x: HEAR_RADIUS + 0.01, z: 0 })).toBe(false);
 });
 
 describe("clampTarget", () => {

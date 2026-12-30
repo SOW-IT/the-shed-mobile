@@ -95,12 +95,6 @@ export const stepSeconds = (state: Pick<SnakesState, "bites" | "time" | "slowUnt
   return state.time < state.slowUntil ? base * SNAKES.snail.slowBy : base;
 };
 
-/** Which step of the pace the snake is on: 0 at the start. */
-export const paceStep = (bites: number): number => {
-  const { first, faster, every, fastest } = SNAKES.pace;
-  return Math.min(Math.floor(bites / every), Math.ceil((first - fastest) / faster - 1e-9));
-};
-
 /** When the next step is due. */
 export const nextStepAt = (state: SnakesState) => state.time + stepSeconds(state);
 

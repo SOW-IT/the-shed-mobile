@@ -196,16 +196,3 @@ export const shanten = (counts: readonly number[], melds: number) => {
   }
   return best;
 };
-
-/** The kinds that would complete a hand of 13 (less 3 a meld). */
-export const waitsOf = (counts: readonly number[], melds: number) => {
-  const waits: number[] = [];
-  const c = [...counts];
-  for (let kind = 0; kind < KINDS; kind++) {
-    if (c[kind] >= 4) continue;
-    c[kind]++;
-    if (isComplete(c, melds)) waits.push(kind);
-    c[kind]--;
-  }
-  return waits;
-};

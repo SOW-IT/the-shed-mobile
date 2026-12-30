@@ -234,6 +234,4 @@ export const GUESS_DECKS = [
 
 type GuessDeckId = (typeof GUESS_DECKS)[number]["id"];
 
-export const isGuessDeckId = (value: unknown): value is GuessDeckId => GUESS_DECKS.some((deck) => deck.id === value);
-
 export const guessDeck = (id: GuessDeckId): GuessDeck => GUESS_DECKS.find((deck) => deck.id === id) ?? GUESS_DECKS[0];

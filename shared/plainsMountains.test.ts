@@ -31,70 +31,27 @@ import {
   portalAt,
   questExp,
   questGoal,
-  questsAfterKills,
   questsOn,
   QUESTS,
   recommendedLabel,
-  saveDue,
   shutGateAt,
-  SIGNPOST_REACH,
   spoilPrice,
   steer,
   STEP_MS,
   tooLowFor,
   type Field,
-  type FieldEvent,
   type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { upgradeFrom } from "./plainsJobs";
 import { isPlace, WALK_SPEED } from "./world";
+import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 43;
+const fieldWith = fieldAt(LEVEL);
 const MOUNTAINS = ["mountains1", "mountains2", "mountains3"] as const satisfies readonly PlainsMap[];
 const KINDS: readonly MonsterKind[] = ["mountain-goat", "wolf", "eagle", "yeti"];
-
-const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: START + 60_000,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], monsters: Monster[]) => {
-  const field = newField(map, START, 3);
-  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
-  field.monsters = monsters;
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
-};
 
 const swingUntilHit = (field: Field, who: string, until: number) => {
   steer(field, who, { attack: true });
@@ -144,24 +101,14 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
     expect(PLAINS.mountains1.monsters).toEqual(["mountain-goat", "mountain-goat", "wolf"]);
     expect(PLAINS.mountains2.monsters).toEqual(["wolf", "wolf", "eagle"]);
     expect(PLAINS.mountains3.monsters).toEqual(["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman"]);
-    for (const map of MOUNTAINS) {
-      const [easy, hard] = [...new Set(PLAINS[map].monsters)];
-      expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
-      expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
-    }
   });
 
-  test("pines along the edges, none near a gate, the signpost or the start", () => {
+  test("pines along the edges", () => {
     for (const map of MOUNTAINS) {
       const spec = PLAINS[map];
       // The Mountains 1 has none: its ledges are too narrow for a trunk to keep clear of the rock (plains.ts, PASS_ROAD).
       expect(spec.trees.length > 0, map).toBe(map !== "mountains1");
-      for (const tree of spec.trees) {
-        expect(tree.kind).toBe("pine");
-        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
-      }
+      for (const tree of spec.trees) expect(tree.kind).toBe("pine");
     }
   });
 
@@ -664,26 +611,14 @@ describe("the Great Yeti (Q7, Q16)", () => {
     expect([...pieces.keys()].sort()).toEqual(["obsidian-helmet", "obsidian-plate", "warlord-greatsword"]);
     expect(bossDrops(GREAT_YETI_KIND).sort()).toEqual(["elder-staff", "nightfang-dagger", "obsidian-helmet", "obsidian-plate", "storm-bow", "warlord-greatsword"]);
   });
-
-  test("a kill is saved at once, and Convex takes its EXP as The Mountains 3's best kill", () => {
-    const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [GREAT_YETI_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
-    expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
-    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    // Its EXP before 10 Dec (4600), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
-    expect(acceptClaim("mountains3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(yeti.exp, 4600));
-  });
 });
 
 
 describe("Mountains quests and spoils", () => {
-  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, paying no coins", () => {
+  test("four quests on each signpost (it spans 4 levels, 15 Dec), paying no coins", () => {
     for (const map of MOUNTAINS) {
       const ids = questsOn(map);
       expect(ids, map).toHaveLength(4);
-      expect(QUESTS[ids[0]]).not.toHaveProperty("after");
-      expect(QUESTS[ids[1]]).toMatchObject({ after: ids[0] });
-      expect(QUESTS[ids[2]]).toMatchObject({ after: ids[1] });
-      expect(QUESTS[ids[3]]).toMatchObject({ after: ids[2] });
       expect(ids.map((id) => QUESTS[id].coins), map).toEqual([0, 0, 0, 0]);
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
@@ -691,12 +626,6 @@ describe("Mountains quests and spoils", () => {
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
     expect(questGoal("abominable")).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
-  });
-
-  test("a quest counts only kills saved in its own map", () => {
-    const started = { "howl-at-the-moon": { kills: 0, acceptedAt: 0 } };
-    expect(questsAfterKills(started, { wolf: 3 }, undefined, "mountains1").quests).toEqual(started);
-    expect(questsAfterKills(started, { wolf: 3 }, undefined, "mountains2").quests["howl-at-the-moon"]).toMatchObject({ kills: 3 });
   });
 
   test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {

@@ -49,5 +49,5 @@ export const useTableClock = (serverNow: () => number, on: boolean, fast: boolea
   return now;
 };
 
-/** The server's time every TICK_MS while `on`: for the one thing that shows it (the turn timer), so nothing else renders. */
-export const useTicking = (serverNow: () => number, on = true) => useTableClock(serverNow, on, true, []);
+/** The server's time every TICK_MS for the one thing that shows it (the turn timer), so nothing else renders. */
+export const useTicking = (serverNow: () => number) => useTableClock(serverNow, true, true, []);

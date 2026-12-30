@@ -15,6 +15,7 @@ import {
   pinClock,
   seeded,
   notificationsFor,
+  clearOutbox,
 } from "../test/convexFixture";
 
 pinClock();
@@ -75,17 +76,6 @@ const pushesTo = (t: T, email: string) =>
       (f) => f.name === "push:send" && (f.args[0] as { to: string }).to === email
     )
   );
-
-const clearOutbox = (t: T) =>
-  t.run(async (ctx) => {
-    for (const n of await ctx.db.query("notifications").collect()) {
-      await ctx.db.delete("notifications", n._id);
-    }
-    // Only pending jobs: cancelling one convex-test has already started fails it.
-    for (const f of await ctx.db.system.query("_scheduled_functions").collect()) {
-      if (f.state.kind === "pending") await ctx.scheduler.cancel(f._id);
-    }
-  });
 
 describe("submitting", () => {
   test("anyone signed out can raise one; they're emailed and the team gets a push", async () => {

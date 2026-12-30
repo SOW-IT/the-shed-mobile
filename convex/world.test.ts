@@ -2535,11 +2535,18 @@ describe("path waypoints and devotional presence", () => {
   });
 });
 
-describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, open", (map) => {
+describe.each([
+  { map: "terraces1", knows: { terraces: true }, older: {} },
+  { map: "terraces2", knows: { terraces: true }, older: {} },
+  { map: "terraces3", knows: { terraces: true }, older: {} },
+  { map: "terraces4", knows: { terraces: true }, older: {} },
+  { map: "cloudtop2", knows: { cloudtops: true }, older: { backyard: true, terraces: true } },
+  { map: "cloudtop3", knows: { cloudtops: true }, older: { backyard: true, terraces: true } },
+] as const)("$map, open", ({ map, knows, older }) => {
   const arrived = async (level: number) => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
-    const { memberId } = await anna.mutation(api.world.join, {});
+    const { memberId } = await anna.mutation(api.world.join, knows);
     await reachLevel(t, ANNA, level);
     return { t, anna, memberId };
   };
@@ -2559,7 +2566,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
     expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
     await anna.mutation(api.world.leave, {});
-    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+    expect((await anna.mutation(api.world.join, knows)).place).toBe(map);
   });
 
   test("an app that doesn't say it knows it opens on the Garden: coming back there, still in there, or poked from there", async () => {
@@ -2567,15 +2574,15 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     await walkTo(t, anna, memberId, map);
     const pokeId = await t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
     const ben = asUser(t, BEN);
-    expect((await ben.mutation(api.world.join, { poke: pokeId })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: pokeId, ...older })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
-    expect((await ben.mutation(api.world.join, { poke: pokeId, terraces: true })).place).toBe(map);
+    expect((await ben.mutation(api.world.join, { poke: pokeId, ...knows })).place).toBe(map);
     await anna.mutation(api.world.leave, {});
-    const back = await anna.mutation(api.world.join, {});
+    const back = await anna.mutation(api.world.join, older);
     expect(back.place).toBe("garden");
     await walkTo(t, anna, back.memberId, map);
-    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
-    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect((await anna.mutation(api.world.join, knows)).place).toBe(map);
+    expect((await anna.mutation(api.world.join, older)).place).toBe("garden");
     expect(await placeNow(t, back.memberId)).toBe("garden");
   });
 
@@ -2585,7 +2592,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     await t.run((ctx) => ctx.db.insert("worldVisitors", { email: BEN, name: "ben", lastSeenAt: Date.now(), lastPlace: "outpost", lastX: 0, lastZ: 0 }));
     const poke = () => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
     const ben = asUser(t, BEN);
-    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poke(), ...older })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
     await anna.mutation(api.world.leave, {});
     await t.run(async (ctx) => {
@@ -2593,7 +2600,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
       if (!row) throw new Error("no visit to change");
       await ctx.db.patch("worldVisitors", row._id, { lastPlace: "outpost", lastX: 0, lastZ: 0 });
     });
-    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poke(), ...older })).place).toBe("garden");
   });
 
   test("an app that doesn't say it knows it, in there with an invite to a home: the home, or the Garden when that is full", async () => {
@@ -2604,7 +2611,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
         await ctx.db.insert("worldRooms", { place: "home", instance: 1, memberCount: full ? HOME_CAP : 0, owner: BEN });
         return await ctx.db.insert("worldInvites", { owner: BEN, ownerName: "Ben", guest: ANNA, at: Date.now(), expiresAt: Date.now() + 60_000 });
       });
-      const joined = await anna.mutation(api.world.join, { invite });
+      const joined = await anna.mutation(api.world.join, { invite, ...older });
       expect(joined.place).toBe(full ? "garden" : "home");
       expect(await placeNow(t, memberId)).toBe(joined.place);
     }
@@ -2617,51 +2624,6 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
       expect(await anna.mutation(api.world.travel, { to }), to).toMatchObject({ ok: true, place: to });
       expect(await placeNow(t, memberId), to).toBe(to);
     }
-  });
-});
-
-describe.each(["cloudtop2", "cloudtop3"] as const)("%s, new beyond The Cloudtop 1", (map) => {
-  const arrived = async (level: number) => {
-    const t = newConvex();
-    const anna = asUser(t, ANNA);
-    const { memberId } = await anna.mutation(api.world.join, { cloudtops: true });
-    await reachLevel(t, ANNA, level);
-    return { t, anna, memberId };
-  };
-
-  test("a teleport takes anyone at its level, and nobody below it", async () => {
-    const ready = await arrived(levelToEnter(map));
-    expect(await ready.anna.mutation(api.world.travel, { to: map, teleport: true })).toMatchObject({ ok: true, place: map });
-    const low = await arrived(levelToEnter(map) - 1);
-    await expect(low.anna.mutation(api.world.travel, { to: map, teleport: true })).rejects.toThrow();
-    expect(await placeNow(low.t, low.memberId)).toBe("garden");
-  });
-
-  test("its gates take a new player who walks in, the room admits them, and the app brings them back there next time", async () => {
-    const { t, anna, memberId } = await arrived(1);
-    await walkTo(t, anna, memberId, map);
-    expect(await placeNow(t, memberId)).toBe(map);
-    const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
-    expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
-    await anna.mutation(api.world.leave, {});
-    expect((await anna.mutation(api.world.join, { cloudtops: true })).place).toBe(map);
-  });
-
-  test("an app that doesn't say it knows it opens on the Garden: coming back there, still in there, or poked from there", async () => {
-    const { t, anna, memberId } = await arrived(1);
-    await walkTo(t, anna, memberId, map);
-    const pokeId = await t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
-    const ben = asUser(t, BEN);
-    expect((await ben.mutation(api.world.join, { poke: pokeId, backyard: true, terraces: true })).place).toBe("garden");
-    await ben.mutation(api.world.leave, {});
-    expect((await ben.mutation(api.world.join, { poke: pokeId, cloudtops: true })).place).toBe(map);
-    await anna.mutation(api.world.leave, {});
-    const back = await anna.mutation(api.world.join, { backyard: true, terraces: true });
-    expect(back.place).toBe("garden");
-    await walkTo(t, anna, back.memberId, map);
-    expect((await anna.mutation(api.world.join, { cloudtops: true })).place).toBe(map);
-    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe("garden");
-    expect(await placeNow(t, back.memberId)).toBe("garden");
   });
 });
 

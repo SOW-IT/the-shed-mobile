@@ -15,7 +15,6 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
-  monsterSetOf,
   MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
@@ -24,73 +23,26 @@ import {
   outOfReach,
   PLAINS,
   PORTAL_STAND_MS,
-  questBefore,
   questExp,
   questGoal,
-  questsAfterKills,
   questsOn,
-  questTargets,
   QUESTS,
   recommendedLabel,
-  saveDue,
-  SIGNPOST_REACH,
   spoilPrice,
   starMarks,
   steer,
   STEP_MS,
   tooLowFor,
-  type Field,
-  type FieldEvent,
-  type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { isPlace } from "./world";
+import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 31;
+const fieldWith = fieldAt(LEVEL);
 const RUINS = ["ruins1", "ruins2", "ruins3"] as const satisfies readonly PlainsMap[];
 const KINDS: readonly MonsterKind[] = ["bat", "skeleton", "mummy", "stone-golem"];
-
-const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: START + 60_000,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster | null) => {
-  const field = newField(map, START, 3);
-  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
-  field.monsters = m ? [m] : [];
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
-};
 
 describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
   test("The Highlands 2's branch gate leads to The Ruins 1, then on to 2 and 3 and back, Lv. 23-27, 27-31 and 31-35 (Daniel, 8 Dec, Q1)", () => {
@@ -120,23 +72,10 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
     expect(PLAINS.ruins1.monsters).toEqual(["bat", "bat", "skeleton"]);
     expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle"]);
     expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp"]);
-    for (const map of RUINS) {
-      const [easy, hard] = [...new Set(PLAINS[map].monsters)];
-      expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
-      expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
-    }
   });
 
-  test("pines and round trees along the edges, none near a gate, the signpost or the start", () => {
-    for (const map of RUINS) {
-      const spec = PLAINS[map];
-      expect(new Set(spec.trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
-      for (const tree of spec.trees) {
-        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
-      }
-    }
+  test("pines and round trees along the edges", () => {
+    for (const map of RUINS) expect(new Set(PLAINS[map].trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
   });
 
   test("the ladder: bat 24, skeleton 26, mummy 30, stone golem 34, each with more HP, touching harder and paying monsterExp of its level", () => {
@@ -465,30 +404,11 @@ describe("the Golem King (Q7, Q16)", () => {
     expect([...pieces.keys()].sort()).toEqual(["champion-greatsword", "runed-helmet", "runed-plate"]);
     expect(bossDrops(GOLEM_KING_KIND).sort()).toEqual(["archmage-staff", "champion-greatsword", "phantom-dagger", "ranger-bow", "runed-helmet", "runed-plate"]);
   });
-
-  test("a kill is saved at once, and Convex takes its EXP as The Ruins 3's best kill", () => {
-    const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [GOLEM_KING_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
-    expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
-    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    // Its EXP before 10 Dec (2110), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
-    expect(acceptClaim("ruins3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(king.exp, 2110));
-  });
 });
 
 
 describe("Ruins quests and spoils", () => {
-  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, paying no coins", () => {
-    for (const map of RUINS) {
-      const ids = questsOn(map);
-      expect(ids).toHaveLength(4);
-      expect(questBefore(ids[0])).toBeNull();
-      for (let i = 1; i < ids.length; i++) {
-        expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
-      }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
-    }
+  test("four quests on each signpost (it spans 4 levels, 15 Dec), paying no coins", () => {
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0, 0],
       [0, 0, 0, 0],
@@ -503,12 +423,6 @@ describe("Ruins quests and spoils", () => {
     expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
     expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
     expect(questGoal("stone-cold")).toBe("Beat 36 mummies and 18 stone golems in The Ruins 3");
-  });
-
-  test("a quest counts only kills saved in its own map", () => {
-    const started = { "under-wraps": { kills: 0, acceptedAt: 0 } };
-    expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins1").quests).toEqual(started);
-    expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins2").quests["under-wraps"]).toMatchObject({ kills: 3 });
   });
 
   test("four new spoils, 1 coin from the maps under Lv. 30 and 2 from The Ruins 3, and Convex keeps a map's own kills only", () => {

@@ -295,6 +295,22 @@ const MusicRequestSheetContent = ({
     clearSong();
     setRequestComment("");
   };
+  const addPlaylist = (playlist: { songs: SpotifySong[]; limited: boolean }, from: string, edits: number) => {
+    const existing = new Set(songs.map((song) => songLinkKey(song.link)));
+    const available = Math.max(0, 50 - songs.length);
+    const fresh = playlist.songs.filter((song) => {
+      const key = songLinkKey(song.link);
+      if (existing.has(key)) return false;
+      existing.add(key);
+      return true;
+    });
+    const toAdd = fresh.slice(0, available);
+    setSongs((current) => [...current, ...toAdd]);
+    if (edits === musicLinkEdits.current) setSpotifyLink("");
+    setInfo(
+      `${songCount(toAdd.length)} added from ${from}.${playlist.limited ? " Only the first 50 playlist entries were fetched." : ""}${fresh.length > available ? " You can submit up to 50 songs at once." : ""} Songs already requested are skipped when you submit.`,
+    );
+  };
   const importPlaylist = async () => {
     if (importingPlaylist || submitting) return;
     setError(null);
@@ -307,20 +323,7 @@ const MusicRequestSheetContent = ({
     const edits = musicLinkEdits.current;
     try {
       const result = await spotifyPlaylist.importPlaylist(musicLink);
-      const existing = new Set(songs.map((song) => songLinkKey(song.link)));
-      const available = Math.max(0, 50 - songs.length);
-      const fresh = result.songs.filter((song: SpotifySong) => {
-        const key = songLinkKey(song.link);
-        if (existing.has(key)) return false;
-        existing.add(key);
-        return true;
-      });
-      const toAdd = fresh.slice(0, available);
-      setSongs((current) => [...current, ...toAdd]);
-      if (edits === musicLinkEdits.current) setSpotifyLink("");
-      setInfo(
-        `${songCount(toAdd.length)} added from ${result.name}.${result.limited ? " Only the first 50 playlist entries were fetched." : ""}${fresh.length > available ? " You can submit up to 50 songs at once." : ""} Songs already requested are skipped when you submit.`,
-      );
+      addPlaylist(result, result.name, edits);
     } catch (error) {
       const message = errorMessage(error);
 
@@ -359,35 +362,7 @@ const MusicRequestSheetContent = ({
         link: playlistUrl,
       });
 
-      const existing = new Set(songs.map((song) => songLinkKey(song.link)));
-
-      const available = Math.max(0, 50 - songs.length);
-
-      const fresh = result.songs.filter((song) => {
-        const key = songLinkKey(song.link);
-
-        if (existing.has(key)) return false;
-
-        existing.add(key);
-        return true;
-      });
-
-      const toAdd = fresh.slice(0, available);
-
-      setSongs((current) => [...current, ...toAdd]);
-      if (edits === musicLinkEdits.current) setSpotifyLink("");
-
-      setInfo(
-        `${songCount(toAdd.length)} added from the YouTube playlist.${
-          result.limited
-            ? " Only the first 50 playlist entries were fetched."
-            : ""
-        }${
-          fresh.length > available
-            ? " You can submit up to 50 songs at once."
-            : ""
-        } Songs already requested are skipped when you submit.`,
-      );
+      addPlaylist(result, "the YouTube playlist", edits);
     } catch (error) {
       setSpotifyError(errorMessage(error));
     } finally {

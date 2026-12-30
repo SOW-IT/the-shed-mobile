@@ -21,8 +21,8 @@ import { PAYOUT_MIN_ENTRIES, payoutMinEntries, PLACE_COINS } from "../shared/coi
 import { awardPlace, awardRewin, paidForRun, type RunPayout } from "./coins";
 import { scoreGameIdValidator } from "./gameScoreData";
 import { beatenInTop, beatenPush } from "../shared/leaderboard";
-import { accountName, fullName } from "../shared/names";
-import { Ctx, currentStaffYear, isSignedIn, optionalEmail, requireEmail, resolveName } from "./model";
+import { fullName } from "../shared/names";
+import { Ctx, isSignedIn, optionalEmail, requireEmail, nameFor } from "./model";
 
 export const LEADERBOARD_SIZE = 10;
 /** The most rows one page of the full leaderboard may ask for. */
@@ -178,16 +178,6 @@ const podiumOf = async (ctx: Ctx, game: ScoreGameId, version: GameVersion, score
     .withIndex("by_game_and_version_and_score", (q) => q.eq("game", game).eq("version", storedVersion(version)).gte("score", lowest))
     .order("desc")
     .take(PODIUM_LIMIT);
-};
-
-export const nameFor = async (ctx: Ctx, email: string): Promise<string> => {
-  const resolved = await resolveName(ctx, email, currentStaffYear());
-  if (resolved) return resolved;
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
-  return accountName(user?.name, email);
 };
 
 const meValidator = v.union(v.null(), v.object({ score: v.number(), rank: v.union(v.number(), v.null()) }));

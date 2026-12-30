@@ -364,7 +364,7 @@ describe("music request indexed duplicates", () => {
     expect(duplicate?.kind).toBe("possible");
   });
 
-  test("returns null for unrelated songs", async () => {
+  test.each(["https://example.com/another-song", "not-a-valid-url"])("returns null for an unrelated song at %s", async (link) => {
     const t = await setup();
     const user = asUser(t, STAFF);
 
@@ -375,7 +375,7 @@ describe("music request indexed duplicates", () => {
       song({
         title: "Unrelated Song",
         artist: "Another Artist",
-        link: "https://example.com/another-song",
+        link,
       }),
     );
 
@@ -1120,23 +1120,6 @@ describe("Praise Manager directory recognition", () => {
       expect.objectContaining({ email: STAFF }),
     ]);
   });
-});
-test("handles malformed URLs during duplicate checking", async () => {
-  const t = await setup();
-  const user = asUser(t, STAFF);
-
-  await user.mutation(api.musicRequests.submit, song());
-
-  const duplicate = await user.query(
-    api.musicRequests.checkDuplicate,
-    song({
-      title: "Another Song",
-      artist: "Another Artist",
-      link: "not-a-valid-url",
-    }),
-  );
-
-  expect(duplicate).toBeNull();
 });
 describe("Praise Manager staff profile cleanup", () => {
   test("removing a staff profile also removes Praise Manager access", async () => {

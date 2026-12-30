@@ -1,10 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { api } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
 import { buildAttendanceCsv, buildAttendanceMatrixCsv } from "../src/lib/attendanceCsv";
 import { EVENT_GUEST_NAME_MAX } from "../shared/eventGuests";
 import {
-  type T,
   ADMIN,
   DAY,
   HOUR,
@@ -16,6 +14,8 @@ import {
   createEvent,
   pinClock,
   seeded,
+  storedCount,
+  listedCount,
 } from "../test/convexFixture";
 
 pinClock();
@@ -28,22 +28,6 @@ async function setup() {
   const ann = await t.run((ctx) => ctx.db.insert("attendanceMembers", { name: "Ann" }));
   return { t, admin, eventId, ann };
 }
-
-const storedCount = (t: T, eventId: Id<"events">) =>
-  t.run(
-    async (ctx) =>
-      (
-        await ctx.db
-          .query("eventAttendanceCounts")
-          .withIndex("by_eventId", (q) => q.eq("eventId", eventId))
-          .unique()
-      )?.count ?? null
-  );
-
-const listedCount = async (t: T, eventId: Id<"events">) => {
-  const list = await asUser(t, ADMIN).query(api.events.listBySubgroup, { subgroup: USYD });
-  return list.events.find((e) => e._id === eventId)?.attendanceCount;
-};
 
 describe("event guests", () => {
   test("a guest counts toward the event but is never saved as a member", async () => {

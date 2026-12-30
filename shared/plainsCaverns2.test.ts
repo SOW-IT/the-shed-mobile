@@ -23,7 +23,6 @@ import {
   STEP_MS,
   TOUCH_RANGE,
   type Field,
-  type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
@@ -31,12 +30,10 @@ import { isBlocked } from "./plainsGround";
 import { upgradeFrom } from "./plainsJobs";
 import { RAGE } from "./plainsUltimates";
 import { seenMonster } from "./plainsRoom";
+import { distance, monster as resting, START } from "../test/plainsField";
 
-const START = 50_000;
 const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
-
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** A spot on a map drawn as in docs/plains/plans/caverns/layouts.mjs: x right and z down from its top-left corner. */
 const on = (map: PlainsMap, x: number, z: number) => ({ x: PLAINS[map].layout.edges.minX + x, z: PLAINS[map].layout.edges.minZ + z });
@@ -47,25 +44,6 @@ const quiet = (map: PlainsMap) => {
   field.respawns = [];
   return field;
 };
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, heading = 0, id = 7): Monster => ({
-  id,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing: null,
-  farSince: null,
-  wanderTo: null,
-  restUntil: Number.POSITIVE_INFINITY,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-});
 
 /** A fighter who doesn't go down while a test runs: their HP topped up before each step. */
 const sturdy = (field: Field, id: string, at: { x: number; z: number }, heading = EAST) => {
@@ -89,6 +67,8 @@ const swing = (field: Field, id = "me") => {
   field.fighters[id].input.attack = false;
   return events.filter((e): e is Extract<FieldEvent, { kind: "hit" }> => e.kind === "hit");
 };
+
+const monster = (kind: MonsterKind, at: { x: number; z: number }, heading = 0, id = 7) => resting(kind, at, null, { heading, id, restUntil: Infinity });
 
 describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", () => {
   test("gates: The Caverns 1's west to The Lantern Camp and on to The Caverns 2's east (14 Dec), its west to The Caverns 3's east, and its roof up to The Desert 2's sinkhole, each with a way back", () => {

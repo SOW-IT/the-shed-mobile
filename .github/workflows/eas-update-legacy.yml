@@ -7,11 +7,10 @@ name: EAS Update (older builds)
 # job here is skipped and EAS Update publishes for main's own runtime only,
 # as before.
 #
-# This runs once EAS Update has finished for a merge (not cancelled or
-# skipped), and publishes only when that run published main's own update,
+# This runs beside EAS Update for each release, and publishes only once
+# that has published main's own update,
 # which it does only after prod Convex has deployed the same commit. So older
-# builds never get code before prod has its functions, and an EAS Update run
-# that stood aside (superseded, or already published) starts nothing here. For each older runtime it finds the build EAS made
+# builds never get code before prod has its functions. For each older runtime it finds the build EAS made
 # with it (platform, profile, commit), then:
 #   1. Native imports: every use of a native package that build doesn't
 #      link goes through requireOptionalNativeModule.
@@ -27,7 +26,7 @@ name: EAS Update (older builds)
 # branch). From a branch other than main it must name a test channel.
 on:
   workflow_run:
-    workflows: ["EAS Update"]
+    workflows: ["Release version"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -45,10 +44,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: eas-update-legacy-${{ github.event_name }}
-  cancel-in-progress: false
-
 env:
   DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
   LEGACY_RUNTIME_VERSIONS: ${{ inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS }}
@@ -60,8 +55,9 @@ jobs:
     if: >-
       ${{ (inputs.runtime_versions || vars.LEGACY_RUNTIME_VERSIONS) != '' &&
       (github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'workflow_run' &&
-      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion))) }}
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_sha == github.sha)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -83,7 +79,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
-          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
         run: |
           if [ -n "$TEST_CHANNEL" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -98,19 +93,6 @@ jobs:
           if [ "$main_sha" != "$DEPLOYED_SHA" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the run for main's tip publishes for the older builds."
-          elif [ "$EVENT" != "workflow_run" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          # Held back unless GitHub confirms EAS Update published: a failed
-          # query is not a yes, since the older builds must never get code
-          # before prod Convex has it.
-          elif ! published="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${UPSTREAM_RUN}/jobs?filter=all&per_page=100" \
-            --jq '[.jobs[].steps[]? | select(.name == "Publish to the production channel" and .conclusion == "success")] | length')" \
-            || ! [[ "$published" =~ ^[0-9]+$ ]]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=Older builds held back::Couldn't confirm that EAS Update run ${UPSTREAM_RUN} published ${DEPLOYED_SHA}, so the older builds don't get it. Run this workflow from main once it has."
-          elif [ "$published" -eq 0 ]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::EAS Update run ${UPSTREAM_RUN} didn't publish ${DEPLOYED_SHA} (prod Convex didn't deploy it, or an earlier run already published it), so the older builds don't get it from this run."
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
@@ -444,16 +426,15 @@ jobs:
             convex-dev.log
           retention-days: 14
 
-  publish:
-    name: Publish for the older builds
+  released:
+    name: Wait for main's own update
     needs: [plan, imports, smoke]
-    # The gate's jobs may fail; this still runs to say so, and publishes
-    # nothing then.
     if: ${{ always() && needs.plan.outputs.any == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    timeout-minutes: 75
+    outputs:
+      gate: ${{ steps.gate.outputs.result }}
+      outcome: ${{ steps.update.outputs.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -474,6 +455,35 @@ jobs:
             echo "::warning::No older iOS build to smoke run on, so only the native import check gates this publish."
           fi
           echo "result=$result" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until EAS Update has published this commit
+        id: update
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_RESULT: ${{ steps.gate.outputs.result }}
+        run: node scripts/legacy-wait-update.mjs
+
+  publish:
+    name: Publish for the older builds
+    needs: [plan, released]
+    # The gate's jobs may fail; this still runs to say so, and publishes
+    # nothing then.
+    if: >-
+      ${{ !cancelled() && needs.released.result == 'success' &&
+      (github.event_name != 'workflow_run' || contains(fromJSON('["published", "gate-failed"]'), needs.released.outputs.outcome)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: eas-update-legacy-${{ github.event_name }}
+      cancel-in-progress: false
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
 
       # The gate took a while; a newer merge since then publishes instead.
       - name: Skip a commit a newer merge has replaced
@@ -512,7 +522,7 @@ jobs:
         if: steps.current.outputs.publish == 'true'
         env:
           TARGETS: ${{ needs.plan.outputs.targets }}
-          GATE_RESULT: ${{ steps.gate.outputs.result }}
+          GATE_RESULT: ${{ needs.released.outputs.gate }}
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

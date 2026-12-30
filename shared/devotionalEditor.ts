@@ -31,12 +31,6 @@ export const devotionalContentChanged = (
   return !sameDevotionalContent(localDraft, remote ?? EMPTY_DEVOTIONAL);
 };
 
-export const devotionalEditorDirty = (input: {
-  localDraft: LocalDevotionalDraft | undefined;
-  remote: DevotionalContent | null | undefined;
-  pendingSharing: DevotionalSharingLevel | null;
-}): boolean => input.pendingSharing !== null || devotionalContentChanged(input.localDraft, input.remote);
-
 export type DevotionalSaveOutcome =
   | { kind: "saved" }
   | { kind: "unchanged" }

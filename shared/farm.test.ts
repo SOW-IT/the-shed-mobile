@@ -19,7 +19,6 @@ import {
   pushSentence,
   parseStack,
   plantCard,
-  plotAt,
   plotPrice,
   plotStand,
   PLOTS,
@@ -283,11 +282,8 @@ describe("the plots", () => {
     expect(PLOTS[4].z).toBeLessThan(PLOTS[0].z);
   });
 
-  test("a spot is in a plot or not, and you stand in front of one", () => {
-    expect(plotAt(PLOTS[5])).toBe(5);
-    expect(plotAt({ x: 0, z: 6 })).toBeNull();
+  test("you stand in front of a plot", () => {
     expect(plotStand(0).z).toBeGreaterThan(PLOTS[0].z);
-    expect(plotAt(plotStand(4))).toBeNull();
   });
 });
 

@@ -35,8 +35,10 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from "r
 import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { hapticSelect } from "@/components/ui";
 import { ControlsChoice } from "./ControlsChoice";
+import { DIRECTION_KEYS } from "./directionKeys";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useUpright } from "./landscape";
+import { lazyStage, useLazyStage, type LazyStage } from "./lazyStage";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
@@ -49,21 +51,6 @@ const CLEAN_CUE_SECONDS = 0.9;
 const CLEAN_FLASH_SECONDS = 0.3;
 /** The corner drill's course (test builds only): its first corner turns right. */
 const CORNER_DRILL_SEED = 1;
-
-const KEYS: Record<string, Swipe> = {
-  ArrowLeft: "left",
-  a: "left",
-  A: "left",
-  ArrowRight: "right",
-  d: "right",
-  D: "right",
-  ArrowUp: "up",
-  w: "up",
-  W: "up",
-  ArrowDown: "down",
-  s: "down",
-  S: "down",
-};
 
 const CHASERS: readonly { name: string; look: Look }[] = [
   { name: "Josh K.", look: FARMER.look },
@@ -169,58 +156,12 @@ const HowTo = ({ tilting }: { tilting: boolean }) => (
 type StageProps = { state: ChaseState; width: number; height: number; look: Look; calm?: boolean };
 type Stage = ComponentType<StageProps>;
 
+const viewsStage = lazyStage<Stage>(() => import("@/world/ChaseStage").then(({ ChaseStage }) => ChaseStage));
 /** Each renderer's stage, loaded once (chaseRenderer.ts says which one draws). */
-const stageLoads: { views: Promise<Stage> | null; skia: Promise<Stage> | null } = { views: null, skia: null };
-const loadedStages: { views: Stage | null; skia: Stage | null } = { views: null, skia: null };
-
-const stageKind = (renderer: StageKind | undefined): StageKind => chaseStageKind(renderer, hasSkia());
-
-const importStage = (kind: StageKind): Promise<Stage> =>
-  kind === "skia"
-    ? // If Skia's stage won't load, the views draw the run instead.
-      import("@/world/ChaseSkiaStage").then(({ ChaseSkiaStage }) => ChaseSkiaStage, () => loadStage("views"))
-    : import("@/world/ChaseStage").then(({ ChaseStage }) => ChaseStage);
-
-const loadStage = (kind: StageKind): Promise<Stage> =>
-  (stageLoads[kind] ??= importStage(kind).then(
-    (stage) => (loadedStages[kind] = stage),
-    (error: unknown) => {
-      stageLoads[kind] = null;
-      throw error;
-    }
-  ));
-
-
-/**
- * The scene's drawing, loaded on first use. A failed load can be tried
- * again (`retry`); one that worked is kept for every later visit.
- */
-const useStageLoad = (renderer: StageKind | undefined) => {
-  const kind = stageKind(renderer);
-  const [loaded, setLoaded] = useState<{ kind: StageKind; stage: Stage } | null>(() => {
-    const stage = loadedStages[kind];
-    return stage ? { kind, stage } : null;
-  });
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  // A test build switching between Skia and the views loads the other.
-  const stage = loaded?.kind === kind ? loaded.stage : null;
-  useEffect(() => {
-    if (stage) return;
-    let live = true;
-    loadStage(kind).then(
-      (next) => live && setLoaded({ kind, stage: next }),
-      () => live && setFailed(true)
-    );
-    return () => {
-      live = false;
-    };
-  }, [stage, attempt, kind]);
-  const retry = useCallback(() => {
-    setFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
-  return { stage, failed, retry };
+const STAGES: Record<StageKind, LazyStage<Stage>> = {
+  views: viewsStage,
+  // If Skia's stage won't load, the views draw the run instead.
+  skia: lazyStage<Stage>(() => import("@/world/ChaseSkiaStage").then(({ ChaseSkiaStage }) => ChaseSkiaStage, () => viewsStage.load())),
 };
 
 /** The stage once it's loaded: the sky until then. */
@@ -291,7 +232,7 @@ export const ChaseGame = ({
   const picked = useGameLook("chase");
   const look = picked ?? ORIGINAL_RUNNER;
   const art = useAvatarArt(true);
-  const { stage, failed: stageFailed, retry: retryStage } = useStageLoad(chaseRenderer);
+  const { stage, failed: stageFailed, retry: retryStage } = useLazyStage(STAGES[chaseStageKind(chaseRenderer, hasSkia())]);
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
@@ -407,7 +348,7 @@ export const ChaseGame = ({
         else move("up");
         return;
       }
-      const way = KEYS[key];
+      const way = DIRECTION_KEYS[key];
       if (!way || current.phase === "over") return;
       event.preventDefault();
       if (!down || event.repeat) return;

@@ -7,8 +7,8 @@ import { jobOf } from "../shared/plainsJobs";
 import { PARTY_RECONNECT_MS, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "../shared/plainsParty";
 import { ROOM_CAP, WORLD_PLACE } from "../shared/world";
 import { shortName } from "../shared/names";
-import { optionalEmail, optionalUser, requireEmail, type Ctx } from "./model";
-import { memberByEmail, nameFor } from "./world";
+import { optionalEmail, optionalUser, requireEmail, type Ctx, nameFor } from "./model";
+import { memberByEmail } from "./world";
 import { profileOf } from "./plainsRest";
 
 const refusal = v.union(v.literal("full"), v.literal("busy"), v.literal("same"), v.literal("gone"), v.literal("declined"), v.literal("timeout"), v.literal("unsupported"), v.literal("asked"));

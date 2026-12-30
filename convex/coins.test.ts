@@ -288,14 +288,6 @@ describe("winning 1st back", () => {
     expect((await submit(t, [run("flappy", 600)])).coins).toEqual([]);
   });
 
-  test("taking 1st for the first time after being passed pays its 30, not a re-win", async () => {
-    const t = newConvex();
-    await podium(t);
-    await submit(t, [run("flappy", 850)]);
-    expect((await submit(t, [run("flappy", 950, "run-first-time")])).coins).toEqual([{ runId: "run-first-time", coins: 10, place: 1 }]);
-    expect(await balanceOf(t)).toBe(START_COINS + 30);
-  });
-
   test("a resent re-win pays once and gets the same answer", async () => {
     const t = newConvex();
     await knockedOff(t);

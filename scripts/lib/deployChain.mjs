@@ -1,6 +1,7 @@
 // The deploy chain's decisions, kept here so they can be tested:
 //   Release version → Convex Deploy (dev) → EAS Update (prod Convex, then the
-//   publish) and Deploy web (dev) → EAS Update (older builds).
+//   publish) and Deploy web (dev). EAS Update (older builds) starts beside them
+//   and waits for the publish.
 //
 // A workflow_run-triggered run's own head_sha (github.sha) is main's tip when
 // it was created, not the commit of the run that triggered it
@@ -103,3 +104,15 @@ export const heldForTests = (jobs) => {
 // while that run is being rerun (its new attempt's steps have no result yet,
 // and dev isn't deployed), or null when it doesn't stand in the way.
 export const upstreamVerdict = (run, jobs) => (run.status !== "completed" ? "waiting" : heldForTests(jobs) ? "held" : null);
+
+export const updateVerdict = ({ runs, jobsByRun, sha, mainSha, step }) =>
+  mainSha !== sha ? "superseded" : earlierDone({ runs, jobsByRun, sha, step }) ? "published" : "waiting";
+
+const gotNoRunner = (job) => job.conclusion === "cancelled" && !job.runner_id && (job.steps ?? []).length === 0;
+
+export const retriesUnstarted = ({ run, jobs, mainSha }) =>
+  run.conclusion === "failure" &&
+  run.run_attempt === 1 &&
+  run.head_sha === mainSha &&
+  jobs.some(gotNoRunner) &&
+  jobs.every((job) => gotNoRunner(job) || ["success", "skipped"].includes(job.conclusion));

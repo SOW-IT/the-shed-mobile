@@ -22,10 +22,12 @@ import type { Size } from "@/lib/games/fit";
 import { fixedColours, fonts, radius, spacing } from "@/theme";
 import { worldColours } from "@/worldColours";
 import type { Look } from "@shared/world";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View } from "react-native";
+import { DIRECTION_KEYS } from "./directionKeys";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
+import { lazyStage, useLazyStage } from "./lazyStage";
 import { Preload } from "./Sprite";
 import { CROSSING_PIECES } from "./crossingArt";
 
@@ -33,22 +35,6 @@ const c = worldColours.crossing;
 const PHONE_BOARD = { width: GAME_VIEWS.crossing.size, height: 700 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_CROSSING = () => newCrossing(1);
-
-const KEYS: Record<string, Move> = {
-  ArrowLeft: "left",
-  a: "left",
-  A: "left",
-  ArrowRight: "right",
-  d: "right",
-  D: "right",
-  ArrowUp: "up",
-  w: "up",
-  W: "up",
-  " ": "up",
-  ArrowDown: "down",
-  s: "down",
-  S: "down",
-};
 
 const VEHICLE_NAMES = { tractor: "a tractor", excavator: "an excavator", ute: "the garden ute", cart: "a barrow cart", mower: "a ride-on mower" } as const;
 
@@ -73,51 +59,13 @@ const endLine = (state: CrossingState, end: CrossingEnd | null) => {
   }
 };
 
-type StageModule = typeof import("@/world/CrossingStage");
-type Stage = StageModule["CrossingStage"];
-
-let stageLoad: Promise<Stage> | null = null;
-let loadedStage: Stage | null = null;
-
-const loadStage = () =>
-  (stageLoad ??= import("@/world/CrossingStage").then(
-    ({ CrossingStage }) => (loadedStage = CrossingStage),
-    (error: unknown) => {
-      stageLoad = null;
-      throw error;
-    }
-  ));
+const stageLoad = lazyStage(() => import("@/world/CrossingStage").then(({ CrossingStage }) => CrossingStage));
+type Stage = (typeof stageLoad)["loaded"];
 
 type StageProps = { state: CrossingState; width: number; height: number; look: Look };
 
-/**
- * The garden's drawing, loaded on first use. A failed load can be tried
- * again (`retry`); one that worked is kept for every later visit.
- */
-const useStageLoad = () => {
-  const [stage, setStage] = useState<Stage | null>(() => loadedStage);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (stage) return;
-    let live = true;
-    loadStage().then(
-      (loaded) => live && setStage(() => loaded),
-      () => live && setFailed(true)
-    );
-    return () => {
-      live = false;
-    };
-  }, [stage, attempt]);
-  const retry = useCallback(() => {
-    setFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
-  return { stage, failed, retry };
-};
-
 /** The stage once it's loaded: the lawn until then. */
-const StageSlot = ({ stage: LoadedStage, ...props }: StageProps & { stage: Stage | null }) =>
+const StageSlot = ({ stage: LoadedStage, ...props }: StageProps & { stage: Stage }) =>
   LoadedStage ? <LoadedStage {...props} /> : <View style={[styles.loadingBoard, { width: props.width, height: props.height }]} />;
 
 const Pills = ({ state }: { state: CrossingState }) => (
@@ -155,7 +103,7 @@ export const CrossingGame = ({
   const picked = useGameLook("crossing");
   const look = picked ?? ORIGINAL_GARDENER;
   const art = useAvatarArt(true);
-  const { stage, failed: stageFailed, retry: retryStage } = useStageLoad();
+  const { stage, failed: stageFailed, retry: retryStage } = useLazyStage(stageLoad);
   const { run, setRun, phase, begin } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
@@ -219,7 +167,7 @@ export const CrossingGame = ({
   useWebKeys(
     (key, down, event) => {
       const current = latest.current.session;
-      const way = KEYS[key];
+      const way = key === " " ? "up" : DIRECTION_KEYS[key];
       if (!way) return;
       event.preventDefault();
       if (!down || event.repeat) return;

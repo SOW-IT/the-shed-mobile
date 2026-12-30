@@ -4,6 +4,7 @@ import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { CROPS, DAY_MS, farmWindow, FREE_PLOTS, MAX_SEED_BUY, MAX_SEEDS_EACH, PLOT_COUNT, PLOT_PRICES, STARTER_SEEDS, sellPrice, stackKey } from "../shared/farm";
 import { BACK_DOOR } from "../shared/home";
 import { HOME_ARRIVAL, posAt } from "../shared/world";
+import { balanceOf, farmRow, give, go, intoBackyard, later, ledger, memberOf, setFarm, visit } from "../test/worldPlayers";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -17,61 +18,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
-
-const go = async (t: T, email: string, to: string, extra: { door?: boolean; invite?: string } = {}) => {
-  const reply = await asUser(t, email).mutation(api.world.travel, { to, ...extra });
-  later(5000);
-  return reply;
-};
-
-const intoBackyard = async (t: T, email: string) => {
-  await asUser(t, email).mutation(api.world.join, { backyard: true });
-  await go(t, email, "home");
-  return await go(t, email, "backyard", { door: true });
-};
-
-const visit = async (t: T, owner: string, guest: string) => {
-  const { memberId } = await asUser(t, guest).mutation(api.world.join, { backyard: true });
-  await asUser(t, owner).mutation(api.world.invite, { memberId });
-  later(5000);
-  const [card] = await asUser(t, guest).query(api.world.invites, {});
-  await go(t, guest, "home", { invite: card.id });
-  return await go(t, guest, "backyard", { door: true });
-};
-
-const memberOf = (t: T, email: string) =>
-  t.run(async (ctx) => {
-    const member = await ctx.db
-      .query("worldMembers")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
-    const room = member && (await ctx.db.get("worldRooms", member.roomId));
-    const state = member && (await ctx.db.query("worldState").withIndex("by_memberId", (q) => q.eq("memberId", member._id)).unique());
-    return { member, room, state };
-  });
-
-const farmRow = (t: T, owner: string) => t.run((ctx) => ctx.db.query("worldFarms").withIndex("by_owner", (q) => q.eq("owner", owner)).unique());
-
-const setFarm = (t: T, owner: string, fields: { seeds?: Record<string, number>; crops?: Record<string, number>; plots?: number }) =>
-  t.run(async (ctx) => {
-    const row = await ctx.db.query("worldFarms").withIndex("by_owner", (q) => q.eq("owner", owner)).unique();
-    if (row) await ctx.db.patch("worldFarms", row._id, fields);
-    else await ctx.db.insert("worldFarms", { owner, plots: FREE_PLOTS, seeds: {}, crops: {}, ...fields });
-  });
-
-const give = (t: T, email: string, coins: number) =>
-  t.run(async (ctx) => {
-    const row = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", email)).unique();
-    if (row) await ctx.db.patch("worldWallets", row._id, { balance: coins });
-    else await ctx.db.insert("worldWallets", { email, balance: coins, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] });
-  });
-
-const balanceOf = (t: T, email: string) => t.run(async (ctx) => (await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", email)).unique())?.balance);
-
-const ledger = (t: T, email: string) =>
-  t.run((ctx) => ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).collect());
 
 const pushes = (t: T) => t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
 

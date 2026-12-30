@@ -16,6 +16,7 @@ import {
   pinClock,
   seeded,
   createEvent,
+  eventWindow,
 } from "../test/convexFixture";
 
 pinClock();
@@ -77,11 +78,6 @@ const weeklyIndex = (
     nextCompareAt: Number.MAX_SAFE_INTEGER,
   });
 
-const window = (offsetDays = 0) => {
-  const dateStart = Date.now() - offsetDays * DAY;
-  return { dateStart, dateEnd: dateStart + 2 * 60 * 60 * 1000 };
-};
-
 describe("attendanceMetrics", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -110,8 +106,8 @@ describe("attendanceMetrics", () => {
     const { t, leader } = await setup();
     expect(await snapshotOf(t, USYD, 4)).toBeNull();
 
-    const e1 = await createEvent(leader, { name: "Meeting 1", ...window(3) });
-    const e2 = await createEvent(leader, { name: "Meeting 2", ...window(1) });
+    const e1 = await createEvent(leader, { name: "Meeting 1", ...eventWindow(3) });
+    const e2 = await createEvent(leader, { name: "Meeting 2", ...eventWindow(1) });
     await leader.mutation(api.attendance.signIn, { eventId: e1, email: LEADER });
     await leader.mutation(api.attendance.signIn, { eventId: e1, email: STAFF });
     await leader.mutation(api.attendance.signIn, { eventId: e2, email: LEADER });
@@ -130,7 +126,7 @@ describe("attendanceMetrics", () => {
 
   test("recompute writes every range + collaborative variant", async () => {
     const { t, leader } = await setup();
-    const e = await createEvent(leader, { name: "Meeting", ...window(2) });
+    const e = await createEvent(leader, { name: "Meeting", ...eventWindow(2) });
     await leader.mutation(api.attendance.signIn, { eventId: e, email: LEADER });
     await leader.action(internal.attendanceMetrics.recomputeSubgroup, {
       subgroup: USYD,
@@ -264,7 +260,7 @@ describe("attendanceMetrics", () => {
     const memberId = await t.run((ctx) =>
       ctx.db.insert("attendanceMembers", { name: "Pat Member" })
     );
-    const e = await createEvent(leader, { name: "Members welcome", ...window(2) });
+    const e = await createEvent(leader, { name: "Members welcome", ...eventWindow(2) });
     await leader.mutation(api.attendance.signIn, { eventId: e, memberId });
     await leader.action(internal.attendanceMetrics.recomputeSubgroup, {
       subgroup: USYD,
@@ -309,7 +305,7 @@ describe("attendanceMetrics", () => {
       metadata: { [roleField._id]: slOptionId },
     });
 
-    const e = await createEvent(leader, { name: "Campus night", ...window(2) });
+    const e = await createEvent(leader, { name: "Campus night", ...eventWindow(2) });
     for (const email of [LEADER, "visitor@sow.org.au", "director@sow.org.au"]) {
       await leader.mutation(api.attendance.signIn, { eventId: e, email });
     }
@@ -339,7 +335,7 @@ describe("attendanceMetrics", () => {
 
   test("a member whose only staff profile is outside the window is a Member", async () => {
     const { t, leader } = await setup();
-    const e = await createEvent(leader, { name: "Guest visit", ...window(2) });
+    const e = await createEvent(leader, { name: "Guest visit", ...eventWindow(2) });
     const ghost = await t.run(async (ctx) => {
       const memberId = await ctx.db.insert("attendanceMembers", { name: "Ghost Member" });
       await ctx.db.insert("staffProfiles", {
@@ -420,7 +416,7 @@ describe("attendanceMetrics", () => {
       });
       return memberId;
     });
-    const e = await createEvent(leader, { name: "Gathering", ...window(2) });
+    const e = await createEvent(leader, { name: "Gathering", ...eventWindow(2) });
     await leader.mutation(api.attendance.signIn, { eventId: e, memberId: former });
     await leader.action(internal.attendanceMetrics.recomputeSubgroup, {
       subgroup: USYD,
@@ -434,7 +430,7 @@ describe("attendanceMetrics", () => {
     const { t, leader } = await setup();
     const e = await t.run(async (ctx) => {
       const tagId = await ctx.db.insert("attendanceTags", { name: "Weeklies" });
-      return ctx.db.insert("events", { name: "Weekly Meeting", ...window(2), subgroups: [USYD], tagIds: [tagId] });
+      return ctx.db.insert("events", { name: "Weekly Meeting", ...eventWindow(2), subgroups: [USYD], tagIds: [tagId] });
     });
     await leader.mutation(api.attendance.signIn, { eventId: e, email: LEADER });
     await leader.action(internal.attendanceMetrics.recomputeSubgroup, {
@@ -447,7 +443,7 @@ describe("attendanceMetrics", () => {
 
   test("detects events marked as a weekly", async () => {
     const { t, leader } = await setup();
-    const at = window(2);
+    const at = eventWindow(2);
     const e = await leader.mutation(api.events.create, {
       name: "Weekly Meeting",
       ...at,
@@ -465,7 +461,7 @@ describe("attendanceMetrics", () => {
 
   test("re-running recompute patches the existing snapshot in place", async () => {
     const { t, leader } = await setup();
-    const e = await createEvent(leader, { name: "Once", ...window(2) });
+    const e = await createEvent(leader, { name: "Once", ...eventWindow(2) });
     await leader.mutation(api.attendance.signIn, { eventId: e, email: LEADER });
     await leader.action(internal.attendanceMetrics.recomputeSubgroup, {
       subgroup: USYD,
