@@ -4296,6 +4296,8 @@ Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible f
   pond is painted too. The hedges are the same quads with `leaves.png` over their colour (flat on Android).
 - **Everyone's shadow in the World** is `sun-shade.png` turned round (`GroundShade.tsx`). A walk moves it and doesn't draw it
   again.
+- **The Backyard** is painted the same way (`OUTDOORS`, 30 Dec, `feat/backyard-light`), with the same trees. The coop's and the
+  barn's shadows are drawn, as not everyone has them.
 
 ## Shadows as built (30 Dec 2026, `feat/plains-shadows`)
 
