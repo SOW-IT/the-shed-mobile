@@ -36,7 +36,7 @@ A burn or a splash carries none of the skill's own bonuses, and sets off no othe
 | Class | Layer 3 | One | The other |
 | --- | --- | --- | --- |
 | Mage | Claw Barrage | **Ember Claws**: burn | **Rending Claws**: the wounded |
-| Mage | Pyroblast | **Wildfire**: splash | **White Flame**: a monster alone |
+| Mage | Pyroblast | **Wildfire**: crowds | **White Flame**: a monster alone |
 | Mage | Singularity | **Event Horizon**: marks it for everyone | **Crushing Gravity**: crowds |
 | Mage | Shock Step | **Static Shell**: shield on cast | **Thunderclap**: crowds |
 | Mage | Hallowed Ground | **Healing Light**: heal on cast | **Judgement**: the wounded |

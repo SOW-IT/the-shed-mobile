@@ -176,6 +176,19 @@ describe("what it does in the room", () => {
     expect(field.fighters.me.embers).toEqual([]);
   });
 
+  test("a burn carries no nail's or mark's bonus, and a skill with a splash hits only one monster", () => {
+    const field = at("deepwound", 5);
+    Object.assign(field.monsters[0], { nailed: { by: "me", until: Infinity, more: 0.5 }, spotted: { by: "me", until: Infinity, more: 0.5 }, exposed: { until: Infinity, more: 0.5 } });
+    field.fighters.me.embers = [{ monster: 100, next: T0, left: 1, damage: 100 }];
+    expect(hits(advance(field, T0 + 500)).map((e) => e.damage)).toEqual([100]);
+    for (const id of MASTERY_IDS.filter((one) => masteryRow(one).perks.includes("splash"))) {
+      const crowd = at(id, 0);
+      beside(crowd, 200, 1);
+      beside(crowd, 201, -1);
+      expect(new Set(hits(cast(crowd, id)).map((e) => e.monster)), id).toEqual(new Set([100]));
+    }
+  });
+
   test("a burn and a splash neither fill the ultimate meter nor tear a barb out", () => {
     const field = at("shrapnel", 5);
     const near = beside(field, 200, 2);

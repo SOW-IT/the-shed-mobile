@@ -5750,14 +5750,14 @@ const blessAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered 
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
+  const echo = burn && skill === undefined;
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
-  const nail = target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
+  const nail = !echo && target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
   const mastered = masteredOf(f.jobSkills, skill);
   const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind), beside: monstersBeside(field, target).length }))) : struck;
   const nailedHit = nail > 0 ? Math.max(1, Math.round(own * (1 + nail))) : own;
   // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
-  const spot = (target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0) + exposedMore(target, field.now);
-  const echo = burn && skill === undefined;
+  const spot = echo ? 0 : (target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0) + exposedMore(target, field.now);
   const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
   const shelled = shell ? Math.max(1, Math.round(spottedHit * (1 - SHELL_TAKES))) : spottedHit;
   // The Runaway Engine running takes a quarter, standing all, dazed at a buffer twice (`engineTakes`); drawn as a shell's while it runs.

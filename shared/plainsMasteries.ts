@@ -38,7 +38,7 @@ const perks = (...kinds: PerkKind[]): readonly PerkKind[] => kinds;
 export const MASTERIES = {
   emberclaws: { job: "mage", from: "clawbarrage", name: "Ember Claws", blurb: "Every claw leaves a burn.", perks: perks("power", "burn") },
   rendingclaws: { job: "mage", from: "clawbarrage", name: "Rending Claws", blurb: "Tear into the wounded.", perks: perks("power", "finish") },
-  wildfire: { job: "mage", from: "pyroblast", name: "Wildfire", blurb: "The blast spreads to monsters beside it.", perks: perks("power", "splash") },
+  wildfire: { job: "mage", from: "pyroblast", name: "Wildfire", blurb: "The more it catches, the hotter it burns.", perks: perks("power", "pack") },
   whiteflame: { job: "mage", from: "pyroblast", name: "White Flame", blurb: "Hottest on a monster alone.", perks: perks("power", "lone") },
   eventhorizon: { job: "mage", from: "singularity", name: "Event Horizon", blurb: "What it pulls in takes more from everyone.", perks: perks("power", "expose") },
   crushinggravity: { job: "mage", from: "singularity", name: "Crushing Gravity", blurb: "The more it holds, the harder it crushes.", perks: perks("power", "pack") },
