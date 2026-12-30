@@ -8,6 +8,51 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.391] - 2026-12-30
+
+### Changed
+- **The Plains leaves more room for 120 frames a second.** On a phone with a 120 Hz screen, everyone and everything still moves at the screen's full rate, while arms, legs and spells are drawn again 60 times a second. Spells and numbers now slide with the ground as you walk.
+
+## [2.17.390] - 2026-12-30
+
+### Changed
+- **The Backyard matches the Garden.** It has the same sky, hills and line of trees behind it, painted trees, and patches of sun on the grass. The trees, the back fence, the barrel, the plots, the coop and the barn throw shadows the same way.
+
+## [2.17.389] - 2026-12-30
+
+### Changed
+- **The Garden looks more like a place outdoors.** Behind it are a line of trees, hills that pale with distance, and a sky with clouds, where there were two flat green shapes. The trees are painted as in The Plains, and the hedges have leaves.
+- **The Garden's light comes from one side.** Trees, hedges, boards, the table and the stones throw soft shadows the same way, joined to their feet. The pond is deep in the middle and shaded by its bank, and the grass has patches of sun.
+- **Everyone in the World has a softer shadow** that is darkest at their feet.
+
+## [2.17.388] - 2026-12-30
+
+### Changed
+- **The Plains: the ground looks like grass, sand and snow.** The straight stripes across every outdoor map are gone. In their place are patches in warmer and cooler light, blades of grass, ripples in the sand and drifts in the snow.
+- **The Plains: far things fade into the air** at the back of each map, in the colour of its sky, instead of ending at a hard line.
+- **The Plains: water has depth.** The ponds on The Plains 2, The Beach 1 and The Desert 1 lie in the shade of their bank, are lighter where they show the sky, and glint. So does the sea behind The Beach. The Beach's sky no longer has torn grey patches.
+
+## [2.17.387] - 2026-12-30
+
+### Changed
+- **Garden Dash and the World draw their shapes with less work.** Each flat shape goes straight to the phone's own view. Nothing looks different.
+
+## [2.17.386] - 2026-12-30
+
+### Fixed
+- **The Plains no longer crawls on Android.** On maps with snow, pollen or petals in the air, the phone sent two very large pictures to the screen again on every frame. They are now made of small tiles. Flakes on Android are the same size as on iPhone.
+
+## [2.17.385] - 2026-12-30
+
+### Changed
+- **The Plains: everything casts a shadow away from the sun.** A tree's falls from its trunk to its crown: leaves with specks of sun between them, a pine's branches or a palm's fronds. Walls, hedges, cliffs and ruins throw one too. They are longer in the evening and short on the beach at noon. In The Caverns, The Metro and the dungeons the floor darkens along the walls instead.
+- **You, the shopkeepers, the signposts and the monsters stand on the ground.** Each has a dark spot where they touch it and a soft shadow on the side the trees' shadows fall. Yours used to fall on the wrong side. When a Warrior leaps, it stays on the ground and shrinks.
+
+## [2.17.384] - 2026-12-30
+
+### Changed
+- **The Plains: the last layer of the skill tree is now a choice.** Each third-layer skill at its top rank opens two masteries, 64 in all, and you pick one: burn or finish off the wounded, hit crowds or a monster alone, heal your party or shield it. Tap the tile under the skill to compare the two. The old masteries are gone, and every point in them has come back to spend again. Wilfred can still switch one for 50 coins.
+
 ## [2.17.383] - 2026-12-30
 
 ### Added

@@ -4,6 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installTrailArt, trailSites } from "./trailArt.mjs";
 import { installAreaArt } from "./areaArt.mjs";
+import { GROUNDS, installGroundArt, PONDS } from "./groundArt.mjs";
+import { installShadowArt, shadowsOn } from "./shadowArt.mjs";
 import { PNG } from "pngjs";
 import { runnerImport } from "vite";
 
@@ -34,13 +36,19 @@ async function fieldHashes(page) {
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
+  const { TREE_HALF } = await load("src/world/plains/treeSize.ts");
+  const silhouette = (kind) => {
+    const name = { lantern: "stone-lantern.png", stalagmite: "dark-stalagmite.png" }[kind] ?? `tree-${kind}.png`;
+    const { width, height } = PNG.sync.read(readFileSync(asset(name)));
+    return { half: TREE_HALF[kind], tall: (2 * TREE_HALF[kind] * height) / width, src: url(name) };
+  };
   for (const [map, field] of Object.entries(PLAINS)) {
     const region = map.replace(/\d+$/, "");
     const name = "field-" + (map === "cavecamp" ? "cave-camp" : map.replace(/(\d+)$/, "-$1")) + ".jpg";
     const grade = grades[region];
     const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot", metro4: "terminus" })[map];
     const art = field.layout.art;
-    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && plantGrows(map, p)) : [];
+    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && plantGrows(map, p) && p.z > field.layout.edges.minZ - 0.6) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
@@ -54,6 +62,8 @@ async function fieldHashes(page) {
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
+      shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
+      ground: GROUNDS[region], horizonZ: field.layout.edges.minZ - 0.8, pond: PONDS.includes(map),
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
@@ -79,7 +89,7 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs", "shadowArt.mjs", "groundArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
     sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
@@ -106,6 +116,8 @@ function warmStone() {
 export async function bake(page) {
   await page.evaluate(installAreaArt);
   await page.evaluate(installTrailArt);
+  await page.evaluate(installShadowArt);
+  await page.evaluate(installGroundArt);
   mkdirSync(asset("lit"), { recursive: true });
   warmStone();
   for (const name of sprites) {
@@ -118,7 +130,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, horizonZ, pond, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -131,9 +143,13 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   const h = canvas.height = ground.height;
   const c = canvas.getContext("2d");
   c.drawImage(ground, 0, 0);
-  if (light) c.drawImage(await image(light), 0, 0, w, h);
   const x = (v) => (v - art.minX) * w / (art.maxX - art.minX);
   const y = (v) => (v - art.minZ) * h / (art.maxZ - art.minZ);
+  const unit = w / (art.maxX - art.minX);
+  const deep = h / (art.maxZ - art.minZ);
+  const place = [...map].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+  if (soil) globalThis.paintGround({ c, w, h, ground: soil, blocks: shadows.blocks, horizon: y(horizonZ), x, y, unit, deep, seed: place });
+  if (light) c.drawImage(await image(light), 0, 0, w, h);
   let seed = map.length * 7919 + map.charCodeAt(map.length - 1);
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const oval = (a, b, rx, ry, fill, angle = 0) => {
@@ -152,16 +168,14 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     for (let i = 0; i < data.length; i += 4) {
       const t = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
       // Keep the lagoon turquoise and the dry sand warm.
-      if (region === "beach" && data[i + 2] > data[i] + 12) {
-        data[i] *= 0.57;
-        data[i + 1] *= 1.08;
-        continue;
-      }
+      const wet = region === "beach" ? Math.min(1, Math.max(0, (data[i + 2] - data[i] + 6) / 60)) : 0;
+      const sea = [data[i] * (1 - 0.43 * wet), Math.min(255, data[i + 1] * (1 + 0.08 * wet)), data[i + 2]];
       const shade = Math.min(1, (1 - t) ** 2 * 1.65);
       const mix = region === "forest" ? 0.42 : 0.25;
       for (let j = 0; j < 3; j++) {
         const pigment = low[j] * shade + high[j] * (1 - shade);
-        data[i + j] = data[i + j] * (1 - mix) + pigment * mix + (t - 0.64) * 66;
+        const sand = data[i + j] * (1 - mix) + pigment * mix + (t - 0.64) * 66;
+        data[i + j] = sand + (sea[j] - sand) * Math.min(1, wet * 2);
       }
     }
     c.putImageData(pixels, 0, 0);
@@ -191,8 +205,6 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       c.restore();
     }
   }
-  const unit = w / (art.maxX - art.minX);
-  const deep = h / (art.maxZ - art.minZ);
   const pool = (a, b, rx, ry, colour, angle = 0) => {
     c.save();
     c.translate(a, b);
@@ -326,20 +338,9 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   }
   if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
-  for (const tree of trees) {
-    const a = x(tree.x);
-    const b = y(tree.z);
-    if (tree.kind === "lantern") {
-      pool(a + unit * 0.2, b + deep * 0.15, unit * 0.6, deep * 0.4, "#22376270", 0.43);
-      continue;
-    }
-    const size = tree.kind === "pine" ? 1.6 : 1.15;
-    pool(a + unit * 0.62, b + deep * 0.52, unit * size, deep * 1.07, "#22376270", 0.43);
-    pool(a, b, unit * 0.97, deep * 0.48, "#0e343b9c");
-    for (let i = 0; i < 12; i++) {
-      pool(a + unit * (0.6 + random()), b + deep * random(), unit * 0.42, deep * 0.35, "#27346517");
-    }
-  }
+  if (region === "beach") globalThis.paintSea({ c, w, shore: y(horizonZ), deep, unit, seed: place });
+  if (pond) globalThis.paintPonds({ c, blocks: shadows.blocks, x, y, unit, deep, seed: place });
+  await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows });
   for (const patch of snow) {
     // Clip to the precise ellipse the room uses to slow a walker.
     c.save();

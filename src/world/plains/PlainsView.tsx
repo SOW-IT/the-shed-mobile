@@ -76,7 +76,7 @@ import { ultimateOf } from "@shared/plainsUltimates";
 import { ArcaneBeam, GaleArrowFx, LaneAim, ORB_LANE, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
-import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
+import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useEveryFrame, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
@@ -91,7 +91,7 @@ import { api } from "../../../convex/_generated/api";
 
 import { GrandFx } from "./GrandFx";
 import { shakeOf } from "./grand";
-import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
@@ -115,6 +115,7 @@ import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
+import { PersonShade } from "./FootShade";
 import { KEEPER_TAP, KeeperArt } from "./KeeperArt";
 import { FountainHeal, FountainHp } from "./FountainHp";
 import { HEALING_SPOTS, healingSpotAt } from "@shared/plainsFountain";
@@ -1416,8 +1417,11 @@ type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number;
 
 const CALM_STEP_MS = 1000 / 30;
 
+const cameOrWent = (shown: FieldView, next: FieldView) =>
+  shown.monsters.length !== next.monsters.length || shown.others.length !== next.others.length || shown.effects.length !== next.effects.length || shown.effects.at(-1)?.id !== next.effects.at(-1)?.id;
+
 export const FieldStage = memo(function FieldStage({ frames: all, covered, mood = null, watchPace = true, ...rest }: FieldProps & { covered: boolean }) {
-  const field = useMemo(() => gatedFrames(all), [all]);
+  const field = useMemo(() => gatedFrames(all, cameOrWent), [all]);
   const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
   return (
@@ -1466,7 +1470,7 @@ const FieldRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldVie
 };
 
 const LiveRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap }) => {
-  const view = useFrame(frames, (frame) => frame);
+  const view = useEveryFrame(frames, (frame) => frame);
   const now = view?.now ?? 0;
   const clock = useCallback(() => now, [now]);
   const cam = camFor(size, view, bottomClear);
@@ -1495,10 +1499,21 @@ const FieldEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Fiel
 };
 
 const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
+  const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
+  const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
+  const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects frames={frames} stage={size} bottomClear={bottomClear} cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
+  const corner = shiftOf(cam);
+  return (
+    <>
+      <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, sliding]}>
+        <Effects frames={frames} cam={flat} view={view} bagAt={{ x: bagX - corner.x, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 - corner.y }} />
+      </Reanimated.View>
+      <ExpGains cam={cam} view={view} />
+    </>
+  );
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -1597,7 +1612,7 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   const board = { width: Math.max(1.5 * k, title.length * fontSize * 0.62 + 12), height: 0.42 * k };
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(sign.z) }]} testID={`plains-signpost-${sign.quests}`}>
-      <Image source={FOOT_SHADE} resizeMode="stretch" style={{ position: "absolute", left: foot.x - 0.58 * k, top: foot.y - 0.14 * k, width: 1.1 * k, height: 0.28 * k }} />
+      <PersonShade k={k} x={foot.x} y={foot.y} share={0.8} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
         <Text style={[styles.signText, { fontSize }]} numberOfLines={1}>
@@ -1824,7 +1839,7 @@ const FieldShutGate = ({ frames, size, bottomClear, flat, map, buttons }: { fram
 };
 
 const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; buttons: ButtonRow }) => {
-  const spot = useFrame(
+  const spot = useEveryFrame(
     frames,
     (view) => {
       const cam = camFor(size, view, bottomClear);
@@ -1867,7 +1882,7 @@ const FieldTree = ({ frames, flat, tree, dark }: { frames: Frames<FieldView>; fl
 };
 
 const FieldTooLow = ({ frames, size, bottomClear, map, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; buttons: ButtonRow }) => {
-  const spot = useFrame(
+  const spot = useEveryFrame(
     frames,
     (view) => {
       const cam = camFor(size, view, bottomClear);
@@ -2551,7 +2566,7 @@ const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
-type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: number; k: number; hit: Extract<Effect, { kind: "damage" }> };
+type DamageProps = { frames: Frames<FieldView>; cam: PlainsCamera; hit: Extract<Effect, { kind: "damage" }> };
 
 /**
  * A hit's number, rising and fading. It is drawn once, and only the small view round it moves: iOS draws a text's
@@ -2559,10 +2574,9 @@ type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: numbe
  * each frame off the UI thread.
  */
 const DamageNumber = memo(
-  function DamageNumber({ frames, stage, bottomClear, k, hit }: DamageProps) {
+  function DamageNumber({ frames, cam, hit }: DamageProps) {
     const place = useDrawn(frames, (view) => {
-      const cam = camFor(stage, view, bottomClear);
-      if (!cam || !view) return NO_NUMBER;
+      if (!view) return NO_NUMBER;
       const age = view.now - hit.at;
       const through = Math.min(1, Math.max(0, age / DAMAGE_MS));
       const at = cam.project([hit.x, 1.1, hit.z]);
@@ -2572,7 +2586,7 @@ const DamageNumber = memo(
     if (hit.crit)
       return (
         <Reanimated.View pointerEvents="none" style={[styles.origin, rising]} testID="plains-crit">
-          <CritFlash size={0.9 * k} place={place} />
+          <CritFlash size={0.9 * cam.k} place={place} />
           {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
           <Text style={[styles.damage, styles.damageCrit, hit.shell ? styles.damageShell : null, styles.critAt]}>{hit.text}</Text>
         </Reanimated.View>
@@ -2583,7 +2597,7 @@ const DamageNumber = memo(
       </Reanimated.View>
     );
   },
-  (a, b) => a.frames === b.frames && a.stage === b.stage && a.bottomClear === b.bottomClear && a.k === b.k && sameEntries(a.hit, b.hit)
+  (a, b) => a.frames === b.frames && a.cam === b.cam && sameEntries(a.hit, b.hit)
 );
 
 const NO_NUMBER = { x: 0, y: 0, opacity: 0, spark: 1 };
@@ -2614,11 +2628,17 @@ const Drifting = ({ x, y, opacity, words, look, testID }: Wording & { x: number;
   </View>
 );
 
-const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
+const ExpGains = ({ cam, view }: { cam: PlainsCamera; view: FieldView }) =>
+  view.effects
+    .flatMap((e) => (e.kind === "exp" && view.now - e.at <= EXP_FEED_MS ? [{ ...e, through: (view.now - e.at) / EXP_FEED_MS }] : []))
+    .map(({ id, amount, through }, row) => (
+      <Drifting key={id} x={cam.width - 18} y={cam.height * 0.42 - row * 18 - through * 10} opacity={Math.min(1, 3 * (1 - through))} words={`+${amount} EXP`} look={LABELS.expGain} testID="plains-exp-gain" />
+    ));
+
+const Effects = ({ frames, cam, view, bagAt }: { frames: Frames<FieldView>; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
   const { now, effects, me } = view;
   const head = cam.project([me.x, 1.55, me.z]);
   let labels = 0;
-  let gains = 0;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {[me, ...view.others].map((f) =>
@@ -2669,13 +2689,8 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
         }
         if (e.kind === "exp") {
           if (age > EXP_FEED_MS) return null;
-          const row = gains++;
           const over = cam.project([e.x, 1.2, e.z]);
-          const fade = Math.min(1, 3 * (1 - age / EXP_FEED_MS));
-          return [
-            <Drifting key={`${e.id}-over`} x={over.x} y={over.y - 20 - (age / EXP_FEED_MS) * 26} opacity={fade} words={`+${e.amount} EXP`} look={LABELS.expOver} testID="plains-exp-over" />,
-            <Drifting key={e.id} x={cam.width - 18} y={cam.height * 0.42 - row * 18 - (age / EXP_FEED_MS) * 10} opacity={fade} words={`+${e.amount} EXP`} look={LABELS.expGain} testID="plains-exp-gain" />,
-          ];
+          return <Drifting key={e.id} x={over.x} y={over.y - 20 - (age / EXP_FEED_MS) * 26} opacity={Math.min(1, 3 * (1 - age / EXP_FEED_MS))} words={`+${e.amount} EXP`} look={LABELS.expOver} testID="plains-exp-over" />;
         }
         if (e.kind === "heal") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
@@ -2689,7 +2704,7 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
             </View>
           );
         }
-        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} stage={stage} bottomClear={bottomClear} k={cam.k} hit={e} />;
+        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} cam={cam} hit={e} />;
         if (e.kind === "label") {
           if (age > LABEL_MS) return null;
           const row = labels++;

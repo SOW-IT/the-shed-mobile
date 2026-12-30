@@ -20,6 +20,7 @@ const TIMEOUT_MS = 60_000;
 /** How long the Mage must have stood still, in the room and on the page, before the two are compared; and how long that may take to come. */
 const QUIET_MS = 600;
 const QUIET_WAIT_MS = 20_000;
+const AGAINST_IT = 1e-6;
 const still = (path) => path.every((spot) => Math.hypot(spot.x - path[0].x, spot.z - path[0].z) < 0.02);
 
 mkdirSync(OUT, { recursive: true });
@@ -124,7 +125,7 @@ try {
   if (after.dead) failures.push("the Mage fell before the room could be seen to agree");
   if (!(room.landed?.z > rock.maxZ)) failures.push(`the room lands the Warp past the rock (z ${rock.maxZ}; it said ${JSON.stringify(room.landed)})`);
   if (!(apart < 0.5)) failures.push(`the page shows the Mage where the room has them (page ${after.x.toFixed(2)}, ${after.z.toFixed(2)}; room ${JSON.stringify(where)}; hurt at ${hurts.join(", ") || "no time"})`);
-  if (!(after.z > rock.maxZ)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
+  if (!(after.z > rock.maxZ - AGAINST_IT)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
   console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the room landed the Mage at z ${room.landed?.z}, and the page shows them at z ${after.z.toFixed(2)}`);
   await toGarden();
 

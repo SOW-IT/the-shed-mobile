@@ -135,42 +135,51 @@ describe("the masteries", () => {
   test("one is learned well before Lv. 70 over a layer 3 at its top rank, for a class point", async () => {
     const { t, learn } = await aMaster(38);
     const before = jobPointsLeft(38, READY);
-    await learn("endlessclaws");
-    await learn("endlessclaws");
+    await learn("emberclaws");
+    await learn("emberclaws");
     const learned = await learnedNow(t);
-    expect(learned).toContainEqual({ id: "endlessclaws", level: 2 });
+    expect(learned).toContainEqual({ id: "emberclaws", level: 2 });
     expect(jobPointsLeft(38, learned)).toBe(before - 2);
   });
 
   test("it is refused, saying why", async () => {
     const { learn } = await aMaster(70);
-    await expect(learn("perfectaim")).rejects.toThrow("Perfect Aim is an Archer skill.");
-    await expect(learn("sunfire")).rejects.toThrow("Sunfire is on the path you didn't take.");
-    await expect(learn("blackhole")).rejects.toThrow("Black Hole unlocks when Singularity reaches rank 5.");
-    const top = await aMaster(75, [...READY, { id: "endlessclaws", level: 5 }]);
-    await expect(top.learn("endlessclaws")).rejects.toThrow("Endless Claws is already at its top rank.");
+    await expect(learn("heartseeker")).rejects.toThrow("Heartseeker is an Archer skill.");
+    await expect(learn("wildfire")).rejects.toThrow("Wildfire is on the path you didn't take.");
+    await expect(learn("eventhorizon")).rejects.toThrow("Event Horizon unlocks when Singularity reaches rank 5.");
+    const top = await aMaster(75, [...READY, { id: "emberclaws", level: 5 }]);
+    await expect(top.learn("emberclaws")).rejects.toThrow("Ember Claws is already at its top rank.");
+    await expect(top.learn("rendingclaws")).rejects.toThrow("Rending Claws is on the path you didn't take.");
+    await expect(top.learn("endlessclaws")).rejects.toThrow("There's no such class skill.");
   });
 
   test("it is refused with no class points left", async () => {
     const SPENT = ["twinclaw", "blink", "groupheal", "arcaneorb", "tripleclaw", "clawbarrage", "warp", "singularity", "guardianlight", "lifeward", "meteororb", "meteorshower"].map((id) => ({ id, level: 5 }));
-    const { learn } = await aMaster(75, [...SPENT, { id: "endlessclaws", level: 5 }, { id: "blackhole", level: jobPointsLeft(75, SPENT) - 5 }]);
-    await expect(learn("guardianangel")).rejects.toThrow("You have no class points left. You get one each level.");
+    const { learn } = await aMaster(75, [...SPENT, { id: "emberclaws", level: 5 }, { id: "eventhorizon", level: jobPointsLeft(75, SPENT) - 5 }]);
+    await expect(learn("secondbreath")).rejects.toThrow("You have no class points left. You get one each level.");
   });
 
   test("Wilfred takes back a mastery alone, or with the layer 3 above it", async () => {
-    const MASTER = [...READY, { id: "endlessclaws", level: 3 }];
+    const MASTER = [...READY, { id: "emberclaws", level: 3 }];
     const alone = await aMaster(75, MASTER);
-    expect(await alone.anna.mutation(api.plains.resetPath, { skill: "endlessclaws", showsMasteries: true })).toEqual({ balance: 450, coins: -PATH_RESET_COINS });
+    expect(await alone.anna.mutation(api.plains.resetPath, { skill: "emberclaws", showsChoices: true })).toEqual({ balance: 450, coins: -PATH_RESET_COINS });
     expect(await learnedNow(alone.t)).toEqual(READY);
     const both = await aMaster(75, MASTER);
-    expect(await both.anna.mutation(api.plains.resetPath, { skill: "clawbarrage", showsMasteries: true })).toEqual({ balance: 400, coins: -2 * PATH_RESET_COINS });
+    expect(await both.anna.mutation(api.plains.resetPath, { skill: "clawbarrage", showsChoices: true })).toEqual({ balance: 400, coins: -2 * PATH_RESET_COINS });
     expect(await learnedNow(both.t)).toEqual(READY.filter((r) => r.id !== "clawbarrage"));
     const all = await aMaster(75, MASTER);
-    expect(await all.anna.mutation(api.plains.resetPath, { skill: "tripleclaw", showsMasteries: true })).toEqual({ balance: 350, coins: -3 * PATH_RESET_COINS });
+    expect(await all.anna.mutation(api.plains.resetPath, { skill: "tripleclaw", showsChoices: true })).toEqual({ balance: 350, coins: -3 * PATH_RESET_COINS });
   });
 
-  test("a phone too old to show a mastery pays the price it showed, and the mastery goes too", async () => {
-    const { t, anna } = await aMaster(75, [...READY, { id: "endlessclaws", level: 3 }], PATH_RESET_COINS);
+  test("ranks in the masteries before the choice come back as class points", async () => {
+    const { t, learn } = await aMaster(38, [...READY, { id: "endlessclaws", level: 4 }]);
+    expect(await learnedNow(t)).toEqual(READY);
+    await learn("rendingclaws");
+    expect((await profileRow(t))?.classRanks).toEqual([...READY, { id: "rendingclaws", level: 1 }]);
+  });
+
+  test("a phone too old to show the two choices pays the price it showed, and the mastery goes too", async () => {
+    const { t, anna } = await aMaster(75, [...READY, { id: "emberclaws", level: 3 }], PATH_RESET_COINS);
     expect(await anna.mutation(api.plains.resetPath, { skill: "clawbarrage" })).toEqual({ balance: 0, coins: -PATH_RESET_COINS });
     expect(await learnedNow(t)).toEqual(READY.filter((r) => r.id !== "clawbarrage"));
   });

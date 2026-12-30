@@ -12,7 +12,7 @@ import { CHASER_LOOKS, figurePose, PERSON_UNITS, type FigurePose } from "./chase
 import { buildChaseScene, type ChaseScene, type FigureId, type FigureSpot } from "./chaseScene";
 import { CHASE_FIGURE_S, ChaseFigure, chaseFigureBox, chaseFigureHeight } from "./GameAvatars";
 import { chase as cc, hud } from "./palette";
-import { Shape } from "./Shapes";
+import { drawShape } from "./Shapes";
 import { useBatterySaver } from "./settings";
 
 const CHASER_TAGS: Record<Exclude<FigureId, "player">, string> = {
@@ -166,17 +166,13 @@ export const ChaseStage = memo(function ChaseStage({
     <View pointerEvents="none" style={[styles.board, { width, height: height + below }]} testID="chase-board">
       <ChaseSky scene={scene} width={width} />
       <View style={[styles.layer, { top: Math.max(0, scene.horizon), bottom: 0, backgroundColor: scene.lawn }]} />
-      {scene.ground.map((prim) => (
-        <Shape key={prim.key} prim={prim} />
-      ))}
+      {scene.ground.map((prim) => drawShape(prim, prim.key))}
       {/* Each shape straight on the board, with no view round each thing's shapes: a frame has hundreds. */}
       {scene.items.map((item) =>
         "prims" in item ? (
           // A fragment adds no view, and keeps each thing's shapes together when the things around it come and go.
           <Fragment key={item.key}>
-            {item.prims.map((prim) => (
-              <Shape key={prim.key} prim={prim} />
-            ))}
+            {item.prims.map((prim) => drawShape(prim, prim.key))}
           </Fragment>
         ) : (
           <Placed key={item.key} testID={`chase-${item.figure}`} look={looks[item.figure]} spot={item.spot} unit={unit} pose={figurePose(state, item.figure)} />

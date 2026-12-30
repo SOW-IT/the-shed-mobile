@@ -10,11 +10,12 @@
 import { FIELD_PLACES, OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
 import { FOUNTAIN } from "../../shared/plainsFountain";
 import type { Camera, ScreenPoint, Vec3 } from "./camera";
+import { COURT, HEDGES, LILY_PADS, STEPS, TREES } from "./gardenLayout";
 import { garden, places, shade } from "./palette";
 
 type Pt = { x: number; y: number };
 export type Prim =
-  | { kind: "quad"; key: string; pts: Pt[]; fill: string; radius?: number; border?: number; borderColour?: string }
+  | { kind: "quad"; key: string; pts: Pt[]; fill: string; radius?: number; border?: number; borderColour?: string; leafy?: boolean }
   | {
       kind: "ellipse";
       key: string;
@@ -70,9 +71,12 @@ export const itemAt = (props: readonly Prop[], x: number, y: number): string | n
   return hit?.tap ? hit.tap.slice(ITEM_TAP.length) : null;
 };
 
+export type TreeSpot = { key: string; left: number; top: number; width: number; height: number };
+
 export interface Scene {
   sky: string;
   ground: Prim[];
+  trees?: TreeSpot[];
   backdrop: Prim[];
   props: Prop[];
 }
@@ -169,7 +173,7 @@ export class Builder {
    * A box: each face turned toward the camera, lit by the sun at the front
    * right, with ink round every face.
    */
-  box(cx: number, cy: number, cz: number, w: number, h: number, d: number, fill: string, ink = INK_WORLD) {
+  box(cx: number, cy: number, cz: number, w: number, h: number, d: number, fill: string, ink = INK_WORLD, leafy = false) {
     const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
     const faces: { n: Vec3; c: Vec3; pts: Vec3[]; tone: number }[] = [
       { n: [0, 1, 0], c: [cx, y1, cz], pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], tone: 0.18 },
@@ -183,7 +187,7 @@ export class Builder {
       const toEye = [eye[0] - face.c[0], eye[1] - face.c[1], eye[2] - face.c[2]];
       if (face.n[0] * toEye[0] + face.n[1] * toEye[1] + face.n[2] * toEye[2] <= 0) continue;
       const pts = face.pts.map((p) => this.cam.project(p));
-      this.prims.push({ kind: "quad", key: this.key(), pts, fill: shade(fill, face.tone) });
+      this.prims.push({ kind: "quad", key: this.key(), pts, fill: shade(fill, face.tone), leafy });
       const width = this.ink(face.c) * (ink / INK_WORLD);
       for (let i = 0; i < 4; i++) {
         this.prims.push({ kind: "line", key: this.key(), a: pts[i], b: pts[(i + 1) % 4], width, colour: garden.ink });
@@ -238,38 +242,31 @@ export const drawPads = (g: Builder, place: Place) => {
   }
 };
 
+const TREE_WIDE = 2.5;
+const TREE_ASPECT = 384 / 507;
+
+export const treeSpots = (cam: Camera, trees: readonly [number, number, number][]) =>
+  [...trees]
+    .sort((p, q) => depthOf(cam, q[0], q[1]) - depthOf(cam, p[0], p[1]))
+    .map(([x, z, s]): TreeSpot => {
+      const foot = cam.project([x, 0, z]);
+      const width = TREE_WIDE * s * foot.scale;
+      const height = width / TREE_ASPECT;
+      return { key: `tree-${x}-${z}`, left: foot.x - width / 2, top: foot.y - height * 0.98, width, height };
+    });
+
 /** Style C's courtyard, laid out as in the mockup, for this camera. */
 export const buildGarden = (cam: Camera): Scene => {
   const r = rng(21);
   const g = new Builder(cam, "g");
 
-  // Soft shadows the hedges and trees throw back and to the left.
-  const hedgeShadow = (x: number, z: number, w: number, d: number) =>
-    g.groundQuad([[x - w / 2 - 0.5, z - d / 2 - 0.5], [x + w / 2 - 0.2, z - d / 2 - 0.5], [x + w / 2 - 0.2, z + d / 2 - 0.1], [x - w / 2 - 0.5, z + d / 2 - 0.1]], garden.shadow);
-  hedgeShadow(-4.6, -6, 1.1, 8);
-  hedgeShadow(4.6, -6, 1.1, 8);
-  g.groundDisc(-0.16, -2.5, 2.85, 2.85, garden.shadow);
-  g.groundDisc(0, -2.4, 2.72, 2.72, garden.ink);
+  g.groundDisc(COURT.x, COURT.z, COURT.r, COURT.r, garden.ink);
   g.groundDisc(0, -2.4, 2.62, 2.62, garden.sandstone);
   g.groundDisc(0, -2.36, 2.52, 2.52, garden.pave);
   g.groundDisc(0, -2.36, 2.23, 2.23, garden.stone);
   g.groundDisc(0, -2.36, 2.16, 2.16, garden.pave);
-  const step = (x: number, z: number) => {
-    g.groundDisc(x - 0.04, z - 0.06, 0.44, 0.38, garden.shadow);
-    g.groundDisc(x, z, 0.42, 0.36, garden.stone);
-  };
-  for (let z = 1; z <= 9.5; z += 1.15) step(-0.2 + Math.sin(z) * 0.4, z);
-  for (let z = -5.8; z >= -11; z -= 1.15) step(Math.sin(z) * 0.3, z);
-  // The pond with lily pads, front left.
-  g.groundDisc(-2.9, 2.2, 2.16, 1.66, garden.pondRim);
-  g.groundDisc(-2.9, 2.2, 1.95, 1.5, garden.pond);
-  g.groundDisc(-2.84, 2.3, 1.82, 1.35, garden.shallows);
-  g.groundDisc(-3.08, 2.1, 1.5, 1.07, garden.pond);
-  g.groundDisc(-3.35, 1.92, 1.13, 0.76, garden.pool);
-  for (const [x, z] of [[-3.4, 1.8], [-2.3, 2.7], [-3.1, 2.9]]) {
-    g.groundDisc(x - 0.05, z - 0.06, 0.3, 0.28, garden.shadow);
-    g.groundDisc(x, z, 0.26, 0.24, garden.canopyLight);
-  }
+  for (const [x, z] of STEPS) g.groundDisc(x, z, 0.42, 0.36, garden.stone);
+  for (const [x, z] of LILY_PADS) g.groundDisc(x, z, 0.26, 0.24, garden.canopyLight);
   // The picnic blanket, front right.
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
@@ -278,30 +275,15 @@ export const buildGarden = (cam: Camera): Scene => {
       g.groundQuad([[x, z], [x + 0.5, z], [x + 0.5, z + 0.5], [x, z + 0.5]], (i + j) % 2 ? garden.blanketA : garden.blanketB, 0.01);
     }
   }
-  for (const [x, z, s] of TREES) g.groundDisc(x - 0.9 * s, z - 0.6 * s, 1.3 * s, 1.0 * s, garden.shadow);
   const arcade = OBSTACLES.find((o) => o.id === "arcade")!;
   drawPads(g, "garden");
   const ground = g.take();
 
   // Behind everyone: the trees, then the hedges and the arch.
   const b = new Builder(cam, "b");
-  const trees = [...TREES].sort((p, q) => depthOf(cam, p[0], p[1]) - depthOf(cam, q[0], q[1])).reverse();
-  for (const [x, z, s] of trees) {
-    b.cylinder(x, z, 0, 1.6 * s, 0.22 * s, 0.16 * s, garden.trunk);
-    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopy, { ink: 0.06 });
-    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopyLight, { ink: 0.05 });
-  }
-  const hedges: [number, number, number, number, number][] = [
-    [-3.2, -12, 3.6, 1.1, 1.1],
-    [3.2, -12, 3.6, 1.1, 1.1],
-    [-4.6, -6, 1.1, 8, 1.1],
-    [4.6, -6, 1.1, 8, 1.1],
-    [-5.4, 4.5, 1.1, 5, 0.9],
-    [5.4, 4.5, 1.1, 5, 0.9],
-  ];
-  const backParts: { depth: number; draw: () => void }[] = hedges.map(([x, z, w, d, h]) => ({
+  const backParts: { depth: number; draw: () => void }[] = HEDGES.map(([x, z, w, d, h]) => ({
     depth: depthOf(cam, x, z + d / 2),
-    draw: () => b.box(x, h / 2, z, w, h, d, garden.hedge, 0.05),
+    draw: () => b.box(x, h / 2, z, w, h, d, garden.hedge, 0.05, true),
   }));
   backParts.push({
     depth: depthOf(cam, 0, -11.9),
@@ -429,7 +411,6 @@ export const buildGarden = (cam: Camera): Scene => {
     notices.z,
     (p) => {
       const { x, z } = notices;
-      p.groundDisc(x + 0.25, z - 0.2, 0.75, 0.45, garden.shadow);
       p.box(x - 0.46, 0.55, z, 0.11, 1.1, 0.11, garden.trunk);
       p.box(x + 0.46, 0.55, z, 0.11, 1.1, 0.11, garden.trunk);
       p.box(x, 1.28, z, 1.24, 1.06, 0.14, garden.corkFrame);
@@ -473,7 +454,6 @@ export const buildGarden = (cam: Camera): Scene => {
     SIGNPOST.z,
     (p) => {
       const { x, z } = SIGNPOST;
-      p.groundDisc(x + 0.15, z - 0.12, 0.4, 0.25, garden.shadow);
       p.box(x, 0.6, z, 0.1, 1.2, 0.1, garden.trunk);
       p.box(x, 1.12, z, 0.86, 0.46, 0.08, garden.corkFrame);
       const frontZ = z + 0.045;
@@ -507,7 +487,6 @@ export const buildGarden = (cam: Camera): Scene => {
     arcade.z,
     (p) => {
       const { x, z } = arcade;
-      p.groundDisc(x - 0.3, z - 0.3, 0.7, 0.5, garden.shadow);
       p.box(x, 0.55, z, 0.8, 1.1, 0.6, garden.arcade);
       p.box(x, 1.25, z - 0.05, 0.8, 0.3, 0.5, garden.arcadeTrim);
       // The screen, a lit panel on the front.
@@ -534,7 +513,6 @@ export const buildGarden = (cam: Camera): Scene => {
   // own, drawn behind whoever sits there.
   const table = OBSTACLES.find((o) => o.id === "garden-table")!;
   prop("garden-table", table.x, table.z, (p) => {
-    p.groundDisc(table.x - 0.25, table.z - 0.2, 0.85, 0.65, garden.shadow);
     p.cylinder(table.x, table.z, 0, 0.06, 0.26, 0.24, garden.trunk);
     p.cylinder(table.x, table.z, 0.06, 0.58, 0.06, 0.06, garden.trunk);
     p.cylinder(table.x, table.z, 0.58, 0.64, 0.5, 0.5, garden.wood);
@@ -556,16 +534,5 @@ export const buildGarden = (cam: Camera): Scene => {
       p.box(backX, y + 0.38, backZ, w + (dx === 0 ? 0.04 : 0.02), 0.05, d + (dx === 0 ? 0.02 : 0.04), garden.chairLeg, 0.02);
     });
   }
-  return { sky: garden.sky, ground, backdrop, props };
+  return { sky: garden.sky, ground, trees: treeSpots(cam, TREES), backdrop, props };
 };
-
-/** Round trees behind the hedges: x, z, size. */
-const TREES: [number, number, number][] = [
-  [-4.2, -14, 1.5],
-  [4.6, -14.5, 1.6],
-  [-7, -9, 1.3],
-  [7.2, -8.6, 1.4],
-  [-1.4, -16, 1.3],
-  [7, -2, 1.2],
-  [-7.2, -1, 1.2],
-];

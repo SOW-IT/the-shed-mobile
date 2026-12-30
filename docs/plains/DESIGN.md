@@ -4286,3 +4286,40 @@ Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible f
   map's two kinds and mini boss, strikes a thunderhead, and walks back down. `plains-cloudtop` (iOS) photographs each map
   with its own seeded fighter. `plains-metro-3` sees the stairs, `plains-mountains` that the gate up is gone,
   `plains-light` lights the new fields and mini bosses, `plains-quest-maps` lists them from The Cloudtop 3 down.
+
+## The Garden's light as built (30 Dec 2026, `feat/garden-light`)
+
+- **One sun**, at the front right, as the props were already shaded: shadows fall to the back left. `worldGround.mjs` paints
+  them into `garden.jpg` from `gardenLayout.ts`, which the game draws the same hedges, trees and stones from.
+- **The distance** (tree line, two hills, sky) is painted by screen row, above `SKYLINE`, as the camera never sees a horizon.
+- **The trees** are The Plains' round tree, mirrored to face this sun: one picture each, where there were 13 shapes. The
+  pond is painted too. The hedges are the same quads with `leaves.png` over their colour (flat on Android).
+- **Everyone's shadow in the World** is `sun-shade.png` turned round (`GroundShade.tsx`). A walk moves it and doesn't draw it
+  again.
+- **The Backyard** is painted the same way (`OUTDOORS`, 30 Dec, `feat/backyard-light`), with the same trees. The coop's and the
+  barn's shadows are drawn, as not everyone has them.
+
+## Shadows as built (30 Dec 2026, `feat/plains-shadows`)
+
+Daniel, 30 Dec: "lighting/design to be more realistic".
+
+- **One sun.** It is in the upper left on every outdoor map, so every shadow falls to the lower right. How long, how dark
+  and what colour is `SUNS` in `scripts/lib/shadowArt.mjs`, one line a map: short on The Beach 1, long in the evening.
+- **Painted in the ground, so they cost nothing to draw.** A tree's shadow is its trunk's streak from the foot, then its
+  crown as far along as the tree is tall (`CROWNS`): clumps of leaves with gaps for the sun, a pine's tiers, a palm's
+  fronds. It is sharp by the trunk and softer further out. Walls throw one as tall as `WALLS` says; water throws none. Shadows that meet don't
+  get darker. A tree's size is in `treeSize.ts` for both the game and the bake.
+- **Indoors** (The Caverns, The Metro, the dungeons) there is no sun: the floor darkens along the walls, and people and
+  monsters keep the round shade under them (`foot-shade.png`).
+- **People, keepers, signposts and monsters** outdoors have `sun-shade.png` (`FootShade.tsx`): darkest where they touch the
+  ground, soft to the lower right. One picture each, as before. A leaping Warrior's stays on the ground.
+
+## Ground, haze and water as built (30 Dec 2026, `feat/plains-ground`)
+
+- **No stripes.** The painted fields have two flat colours in bands. `paintGround` in `scripts/lib/groundArt.mjs` finds the
+  two, brings each row to their mean, and lays warm and cool patches, a fine grain, and blades, ripples or drifts over
+  it (`GROUNDS`, one entry an area). It goes by colour: paths, walls and water keep theirs, but for a pixel that is nearly
+  the ground's own. The Cloudtop has no bands and isn't touched.
+- **Haze.** `plains-mood.mjs` thickens the air round the line where the ground ends (`veil`), in the look's own `air`.
+- **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
+- Everything is in the pictures that were there already: no new file, nothing more to draw.

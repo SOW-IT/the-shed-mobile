@@ -7,7 +7,8 @@ import { garden, hud, plains as colours } from "../palette";
 import { HurtFlush, LitBody, moodArtOf, useDusk, useMood } from "./Mood";
 import { showsPain } from "./hurtLook";
 import { warned } from "./warned";
-import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
+import { useFootShade } from "./FootShade";
+import { MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { StompBand } from "./StompBand";
@@ -192,6 +193,7 @@ const MonsterBody = ({ k, kind, level, right, hit, acting = false, hp, top, stom
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const dusk = useDusk();
+  const shade = useFootShade();
   const posed = stateArt(kind, state);
   const upright = posed === art.source;
   const lit = upright || state === "back" ? moodArtOf(mood, kind) : undefined;
@@ -239,7 +241,7 @@ const MonsterBody = ({ k, kind, level, right, hit, acting = false, hp, top, stom
         </View>
       ) : null}
       {target}
-      <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
+      <Reanimated.Image testID="plains-monster-shadow" source={shade.source} resizeMode="stretch" style={[shade.under(width), pose.shadow]} />
       {lit ? (
         <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height }, pose.frame]}>
           <LitBody art={lit} {...seen} />
@@ -291,7 +293,6 @@ const styles = StyleSheet.create({
   // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
   // which on web is no wider than its parent, and that has no width.
   bossLevel: { width: 200, fontSize: 11 },
-  shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },
   eye: { position: "absolute", backgroundColor: colours.darkEyes },

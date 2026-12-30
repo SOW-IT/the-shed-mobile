@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
-export type Frames<T> = { get: () => T | null; set: (next: T | null) => void; subscribe: (heard: () => void) => () => void };
+type Subscribe = (heard: () => void) => () => void;
+export type Frames<T> = { get: () => T | null; set: (next: T | null) => void; subscribe: Subscribe; subscribeArt?: Subscribe };
+
+const ART_GAP_MS = 10;
 
 export const newFrames = <T,>(): Frames<T> => {
   let latest: T | null = null;
@@ -20,10 +23,15 @@ export const newFrames = <T,>(): Frames<T> => {
   };
 };
 
-export const gatedFrames = <T extends { now: number }>(source: Frames<T>) => {
+const nothingNew = () => false;
+const tooSoon = (shown: { now: number }, next: { now: number }) => next.now > shown.now && next.now - shown.now < ART_GAP_MS;
+
+export const gatedFrames = <T extends { now: number }>(source: Frames<T>, hasNews: (shown: T, next: T) => boolean = nothingNew) => {
   const hearers = new Set<() => void>();
+  const artHearers = new Set<() => void>();
   let gated: number | null = null;
   let step = Number.NaN;
+  let drawn: T | null = null;
   let stop: (() => void) | null = null;
   const hear = () => {
     const frame = source.get();
@@ -33,22 +41,24 @@ export const gatedFrames = <T extends { now: number }>(source: Frames<T>) => {
       step = now;
     }
     for (const heard of [...hearers]) heard();
+    if (frame && drawn && tooSoon(drawn, frame) && !hasNews(drawn, frame)) return;
+    drawn = frame;
+    for (const heard of [...artHearers]) heard();
   };
-  const frames: Frames<T> = {
-    get: source.get,
-    set: source.set,
-    subscribe: (heard) => {
-      hearers.add(heard);
+  const listen =
+    (to: Set<() => void>): Subscribe =>
+    (heard) => {
+      to.add(heard);
       if (!stop) stop = source.subscribe(hear);
       return () => {
-        hearers.delete(heard);
-        if (hearers.size === 0 && stop) {
+        to.delete(heard);
+        if (hearers.size + artHearers.size === 0 && stop) {
           stop();
           stop = null;
         }
       };
-    },
-  };
+    };
+  const frames: Frames<T> = { get: source.get, set: source.set, subscribe: listen(hearers), subscribeArt: listen(artHearers) };
   const gate = (stepMs: number | null) => {
     if (stepMs === gated) return;
     gated = stepMs;
@@ -67,7 +77,7 @@ export const sameEntries = <T extends object>(a: T | undefined, b: T | undefined
 
 export const everyMs = (ms: number) => (a: { now: number } | null, b: { now: number } | null) => a !== null && b !== null && Math.floor(a.now / ms) === Math.floor(b.now / ms);
 
-export const useFrame = <T, S>(frames: Frames<T>, pick: (frame: T | null) => S, same: (a: S, b: S) => boolean = Object.is): S => {
+const useHeard = <T, S>(frames: Frames<T>, subscribe: Subscribe, pick: (frame: T | null) => S, same: (a: S, b: S) => boolean): S => {
   const [picked, setPicked] = useState(() => ({ value: pick(frames.get()) }));
   const shown = useRef(picked.value);
   const pickRef = useRef(pick);
@@ -84,10 +94,14 @@ export const useFrame = <T, S>(frames: Frames<T>, pick: (frame: T | null) => S, 
       setPicked({ value: next });
     };
     hear();
-    return frames.subscribe(hear);
-  }, [frames]);
+    return subscribe(hear);
+  }, [frames, subscribe]);
   return picked.value;
 };
+
+export const useFrame = <T, S>(frames: Frames<T>, pick: (frame: T | null) => S, same: (a: S, b: S) => boolean = Object.is): S => useHeard(frames, frames.subscribeArt ?? frames.subscribe, pick, same);
+
+export const useEveryFrame = <T, S>(frames: Frames<T>, pick: (frame: T | null) => S, same: (a: S, b: S) => boolean = Object.is): S => useHeard(frames, frames.subscribe, pick, same);
 
 export const sameList = <T,>(a: readonly T[], b: readonly T[]) => a === b || (a.length === b.length && a.every((item, n) => Object.is(item, b[n])));
 

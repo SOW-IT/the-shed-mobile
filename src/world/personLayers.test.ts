@@ -1,7 +1,12 @@
 import { expect, test, vi } from "vitest";
 import { LOOK_SIZES, lookFor, type Look } from "../../shared/world";
 
-vi.mock("react-native", () => ({ Animated: {}, Easing: {}, Platform: { OS: "ios" }, Pressable: "Pressable", StyleSheet: { create: (s: object) => s }, Text: "Text", View: "View" }));
+vi.hoisted(() => {
+  require.extensions[".png"] = (module) => {
+    module.exports = module.filename;
+  };
+});
+vi.mock("react-native", () => ({ Animated: {}, Image: "Image", Easing: {}, Platform: { OS: "ios" }, Pressable: "Pressable", StyleSheet: { create: (s: object) => s }, Text: "Text", View: "View" }));
 
 vi.mock("react-native-reanimated", () => ({ default: { View: "View" }, useAnimatedStyle: () => ({}), useFrameCallback: () => {}, useSharedValue: () => ({}) }));
 vi.mock("@expo/vector-icons/Ionicons", () => ({ default: "Ionicons" }));
