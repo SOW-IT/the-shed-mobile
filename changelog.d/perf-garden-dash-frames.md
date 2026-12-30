@@ -1,2 +1,2 @@
 ### Changed
-- **Garden Dash runs lighter at top speed.** Working out each frame's scene takes about a third less time. The course, its looks and its difficulty are the same.
+- **Garden Dash runs a little lighter at top speed.** Each corner of the scene is worked out once a frame, not two or three times. The course, its looks and its difficulty are the same.
