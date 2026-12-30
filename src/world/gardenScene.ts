@@ -234,6 +234,19 @@ export const drawPads = (g: Builder, place: Place) => {
   }
 };
 
+const TREE_WIDE = 2.5;
+const TREE_ASPECT = 384 / 507;
+
+export const treeSpots = (cam: Camera, trees: readonly [number, number, number][]) =>
+  [...trees]
+    .sort((p, q) => depthOf(cam, q[0], q[1]) - depthOf(cam, p[0], p[1]))
+    .map(([x, z, s]): TreeSpot => {
+      const foot = cam.project([x, 0, z]);
+      const width = TREE_WIDE * s * foot.scale;
+      const height = width / TREE_ASPECT;
+      return { key: `tree-${x}-${z}`, left: foot.x - width / 2, top: foot.y - height * 0.98, width, height };
+    });
+
 /** Style C's courtyard, laid out as in the mockup, for this camera. */
 export const buildGarden = (cam: Camera): Scene => {
   const r = rng(21);
@@ -260,14 +273,6 @@ export const buildGarden = (cam: Camera): Scene => {
 
   // Behind everyone: the trees, then the hedges and the arch.
   const b = new Builder(cam, "b");
-  const trees = [...TREES]
-    .sort((p, q) => depthOf(cam, q[0], q[1]) - depthOf(cam, p[0], p[1]))
-    .map(([x, z, s]): TreeSpot => {
-      const foot = cam.project([x, 0, z]);
-      const width = TREE_WIDE * s * foot.scale;
-      const height = width / TREE_ASPECT;
-      return { key: `tree-${x}-${z}`, left: foot.x - width / 2, top: foot.y - height * 0.98, width, height };
-    });
   const backParts: { depth: number; draw: () => void }[] = HEDGES.map(([x, z, w, d, h]) => ({
     depth: depthOf(cam, x, z + d / 2),
     draw: () => b.box(x, h / 2, z, w, h, d, garden.hedge, 0.05, true),
@@ -521,8 +526,5 @@ export const buildGarden = (cam: Camera): Scene => {
       p.box(backX, y + 0.38, backZ, w + (dx === 0 ? 0.04 : 0.02), 0.05, d + (dx === 0 ? 0.02 : 0.04), garden.chairLeg, 0.02);
     });
   }
-  return { sky: garden.sky, ground, trees, backdrop, props };
+  return { sky: garden.sky, ground, trees: treeSpots(cam, TREES), backdrop, props };
 };
-
-const TREE_WIDE = 2.5;
-const TREE_ASPECT = 384 / 507;

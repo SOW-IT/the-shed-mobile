@@ -26,3 +26,14 @@ export const STEPS: [number, number][] = [
 ];
 
 export const COURT = { x: 0, z: -2.4, r: 2.72 };
+
+export const YARD_TREES: [number, number, number][] = [
+  [-6.4, -12.5, 1.3],
+  [6.6, -11.5, 1.4],
+  [-7.2, -2, 1.1],
+  [7.4, 1, 1.2],
+];
+
+export const YARD_FENCE = { z: -11.6, half: 5.4, step: 1.2, rails: [0.35, 0.85], tall: 1.1 };
+
+export const YARD_BARREL = { x: 0, z: -10.6 };

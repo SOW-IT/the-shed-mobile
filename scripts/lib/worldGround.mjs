@@ -6,8 +6,9 @@ import { runnerImport } from "vite";
 const load = async (path) => (await runnerImport(fileURLToPath(new URL("../../" + path, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
 const { groundCamera, EXTRA_ROWS, EDGE_FADE, paintingHeight } = await load("src/world/groundFrame.ts");
 const { garden, places, floorColours } = await load("src/world/palette.ts");
+const { PLOT_SIZE, PLOTS } = await load("shared/farm.ts");
 const { PLACE_OBSTACLES, PORTAL_RADIUS, PORTALS, SIGNPOST } = await load("shared/world.ts");
-const { COURT, HEDGES, LILY_PADS, STEPS, TREES } = await load("src/world/gardenLayout.ts");
+const { COURT, HEDGES, LILY_PADS, STEPS, TREES, YARD_BARREL, YARD_FENCE, YARD_TREES } = await load("src/world/gardenLayout.ts");
 export const floors = floorColours;
 export const painting = (name) => new URL("../../assets/images/world/" + name + ".jpg", import.meta.url);
 
@@ -63,41 +64,52 @@ const SUN = { x: -0.62, z: -0.42 };
 const POND = { x: -2.9, z: 2.2, rx: 1.95, rz: 1.5 };
 const board = ({ x, z }, wide, tall) => [x, z, wide, 0.16, tall];
 const spot = (id) => PLACE_OBSTACLES.garden.find((one) => one.id === id);
-const BOXES = [...HEDGES, board(spot("notices"), 1.24, 1.8), board(SIGNPOST, 0.8, 1.35), [spot("arcade").x, spot("arcade").z, 0.8, 0.6, 1.4]].map(([x, z, wide, deep, tall]) => ({ x, z, wide: wide / 2, deep: deep / 2, tall }));
-const ROUNDS = [
-  ...TREES.map(([x, z, size]) => ({ x, z, high: 2.2 * size, r: 1.2 * size, stem: 0.17 * size, leafy: true })),
-  { x: spot("garden-table").x, z: spot("garden-table").z, high: 0.6, r: 0.52, stem: 0.1, leafy: false },
-];
+const box = ([x, z, wide, deep, tall, from = 0]) => ({ x, z, wide: wide / 2, deep: deep / 2, tall, from });
+const tree = ([x, z, size]) => ({ x, z, high: 2.2 * size, r: 1.2 * size, stem: 0.17 * size, leafy: true });
+const pads = (place) => PORTALS[place].map(({ x, z }) => ({ x, z, r: PORTAL_RADIUS + 0.05, rz: PORTAL_RADIUS + 0.05, tall: 0.11 }));
+const OUTDOORS = {
+  garden: {
+    boxes: [...HEDGES, board(spot("notices"), 1.24, 1.8), board(SIGNPOST, 0.8, 1.35), [spot("arcade").x, spot("arcade").z, 0.8, 0.6, 1.4]].map(box),
+    rounds: [...TREES.map(tree), { x: spot("garden-table").x, z: spot("garden-table").z, high: 0.6, r: 0.52, stem: 0.1, leafy: false }],
+    slabs: [{ ...COURT, rz: COURT.r, tall: 0.24 }, ...STEPS.map(([x, z]) => ({ x, z, r: 0.42, rz: 0.36, tall: 0.11 })), ...pads("garden")],
+  },
+  backyard: {
+    boxes: [
+      ...Array.from({ length: Math.round((2 * YARD_FENCE.half) / YARD_FENCE.step) + 1 }, (_, n) => [n * YARD_FENCE.step - YARD_FENCE.half, YARD_FENCE.z, 0.16, 0.16, YARD_FENCE.tall]),
+      ...YARD_FENCE.rails.map((high) => [0, YARD_FENCE.z, 11, 0.06, high + 0.07, high - 0.07]),
+      ...PLOTS.map(({ x, z }) => [x, z, PLOT_SIZE.w + 0.16, PLOT_SIZE.d + 0.16, 0.08]),
+      [YARD_BARREL.x, YARD_BARREL.z, 0.66, 0.5, 0.9],
+    ].map(box),
+    rounds: YARD_TREES.map(tree),
+    slabs: pads("backyard"),
+  },
+};
 
-const SLABS = [
-  { ...COURT, rz: COURT.r, tall: 0.24 },
-  ...STEPS.map(([x, z]) => ({ x, z, r: 0.42, rz: 0.36, tall: 0.11 })),
-  ...PORTALS.garden.map(({ x, z }) => ({ x, z, r: PORTAL_RADIUS + 0.05, rz: PORTAL_RADIUS + 0.05, tall: 0.11 })),
-];
-const slabShade = (x, z) => SLABS.reduce((most, slab) => {
+const slabShade = (slabs, x, z) => slabs.reduce((most, slab) => {
   const away = Math.hypot((x - slab.x - SUN.x * slab.tall) / slab.r, (z - slab.z - SUN.z * slab.tall) / slab.rz);
   return away > 2 ? most : Math.max(most, 0.85 * (1 - smooth(1, 1 + 0.12 / slab.r, away)));
 }, 0);
 
-const boxShade = (x, z) => {
+const boxShade = (boxes, x, z) => {
   let most = 0;
-  for (const box of BOXES) {
+  for (const box of boxes) {
     const dx = x - box.x, dz = z - box.z;
     if (dx > box.wide + 0.5 || dx < -box.wide - box.tall || dz > box.deep + 0.5 || dz < -box.deep - box.tall) continue;
     for (let n = 0; n <= 8; n++) {
-      const out = (n / 8) * box.tall;
+      const out = box.from + (n / 8) * (box.tall - box.from);
       const away = Math.hypot(Math.max(0, Math.abs(dx - SUN.x * out) - box.wide), Math.max(0, Math.abs(dz - SUN.z * out) - box.deep));
       most = Math.max(most, 1 - smooth(-0.03, 0.05 + 0.1 * out, away));
     }
+    if (box.from > 0) continue;
     const near = Math.hypot(Math.max(0, Math.abs(dx) - box.wide), Math.max(0, Math.abs(dz) - box.deep));
     most = Math.max(most, 0.55 * (1 - smooth(0, 0.32, near)));
   }
   return most;
 };
 
-const roundShade = (x, z) => {
+const roundShade = (rounds, x, z) => {
   let most = 0;
-  for (const { x: at, z: to, high, r, stem, leafy } of ROUNDS) {
+  for (const { x: at, z: to, high, r, stem, leafy } of rounds) {
     const dx = x - at, dz = z - to;
     if (Math.abs(dx) > high + r * 1.5 || Math.abs(dz) > high + r * 1.5) continue;
     const ragged = leafy ? 0.16 * (noise(x * 3.1, z * 3.1) - 0.5) : 0;
@@ -184,6 +196,7 @@ export function paint(name) {
   const edgeColour = rgb(floors[name]);
   const lamps = PLACE_OBSTACLES[name].filter(({ id }) => id.startsWith("lamp") || id === "table" || id === "arcade" || id === "fire");
   const colour = [...base];
+  const outdoors = OUTDOORS[name];
   function tint(light, hex, alpha = 0) {
     if (hex && !colours.has(hex)) colours.set(hex, rgb(hex));
     const target = colours.get(hex);
@@ -202,20 +215,20 @@ export function paint(name) {
       const ripple = z * 11 + Math.sin(x * 2 + z) * 1.4;
       tint(5 * Math.sin(ripple) + 3 * Math.sin(ripple * 2), "#fff4ca", sun * 0.54);
       if (hash(i, j) < 0.014) tint(-28);
-    } else if (name === "garden") {
+    } else if (outdoors) {
       lawn(x, z, tint);
       tint(0, "#ffe789", 0.1 + 0.26 * sun);
-      if (!pond(x, z, tint)) tint(0, "#17405e", 0.46 * Math.max(boxShade(x, z), roundShade(x, z), slabShade(x, z)));
-    } else if (name === "backyard" || name === "campfire") {
+      if (name !== "garden" || !pond(x, z, tint)) tint(0, "#17405e", 0.46 * Math.max(boxShade(outdoors.boxes, x, z), roundShade(outdoors.rounds, x, z), slabShade(outdoors.slabs, x, z)));
+    } else if (name === "campfire") {
       const dapple = Math.sin(x * 2 + z) + Math.sin(z * 3 - x) + Math.sin(x * 5 + z * 4) * 0.4;
-      tint(4 * dapple, "#ffe789", (night ? 0.03 : 0.34) * sun * clamp(0.55 + dapple * 0.53));
+      tint(4 * dapple, "#ffe789", 0.03 * sun * clamp(0.55 + dapple * 0.53));
       // Short paired leaf strokes in loose clumps.
       const a = x * 4, b = z * 4;
       const seed = hash(Math.floor(a), Math.floor(b));
       if (seed < 0.14 && Math.abs(Math.abs(fract(a) - 0.5) - 0.32 * (1 - fract(b))) < 0.085 && fract(b) < 0.76) tint(seed < 0.09 ? -21 : 27);
     } else boards(name, x, z, tint);
     // Two overlapping slopes behind the arch and pines, in the distance.
-    if (name === "garden") {
+    if (outdoors) {
       tint(0, "#dcebc0", 0.4 * smooth(9, 21, -z));
       if (j < SKYLINE + 6) distance(i, j, tint);
     }
