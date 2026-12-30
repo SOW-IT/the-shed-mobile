@@ -47,8 +47,8 @@ describe("copiedFunctions", () => {
 
 describe("a function is written once", () => {
   test.each([
-    ["the app and the backend", ["src", "shared", "convex", "plains-server"], 21],
-    ["the web checks", ["scripts/verify/checks"], 447],
+    ["the app and the backend", ["src", "shared", "convex", "plains-server"], 13],
+    ["the web checks", ["scripts/verify/checks"], 76],
   ])("%s", (_, folders, most) => {
     const groups = copiedFunctions(sourcesOf(trackedCode(folders), ROOT));
     const copies = groups.reduce((sum, { at }) => sum + at.length - 1, 0);
