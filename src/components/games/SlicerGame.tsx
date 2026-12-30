@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, StyleSheet, View, type GestureResponderEvent, type NativeTouchEvent, type ViewInstance } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { Sideways, useSideways } from "./Sideways";
+import { lazyStage, useLazyStage } from "./lazyStage";
 import { Preload } from "./Sprite";
 import { SLICER_PIECES } from "./slicerArt";
 
@@ -41,43 +42,7 @@ const ENDINGS: Record<SlicerEnd, string> = {
   gnome: "Your last life went on Josh K.'s garden gnome.",
 };
 
-type StageModule = typeof import("@/world/SlicerStage");
-type Stage = StageModule["SlicerStage"];
-
-let stageLoad: Promise<Stage> | null = null;
-let loadedStage: Stage | null = null;
-
-const loadStage = () =>
-  (stageLoad ??= import("@/world/SlicerStage").then(
-    ({ SlicerStage }) => (loadedStage = SlicerStage),
-    (error: unknown) => {
-      stageLoad = null;
-      throw error;
-    }
-  ));
-
-/** The board's drawing, loaded on first use. A failed load can be tried again. */
-const useStageLoad = () => {
-  const [stage, setStage] = useState<Stage | null>(() => loadedStage);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (stage) return;
-    let live = true;
-    loadStage().then(
-      (loaded) => live && setStage(() => loaded),
-      () => live && setFailed(true)
-    );
-    return () => {
-      live = false;
-    };
-  }, [stage, attempt]);
-  const retry = useCallback(() => {
-    setFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
-  return { stage, failed, retry };
-};
+const stageLoad = lazyStage(() => import("@/world/SlicerStage").then(({ SlicerStage }) => SlicerStage));
 
 /** Seconds, on the clock touches are stamped with. */
 const touchSeconds = (touch: { timestamp?: number }, fallback: number) =>
@@ -128,7 +93,7 @@ export const SlicerGame = ({
       return { ...kept };
     },
   });
-  const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
+  const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useLazyStage(stageLoad);
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   // A run keeps the board it started on, fitted to the screen if the screen

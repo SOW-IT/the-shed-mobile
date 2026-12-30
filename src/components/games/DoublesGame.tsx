@@ -15,26 +15,12 @@ import { useReducedMotion } from "react-native-reanimated";
 import { DoublesBoard } from "./DoublesBoard";
 import { BENCH, DOUBLES_PIECES } from "./doublesArt";
 import { Preload } from "./Sprite";
+import { DIRECTION_KEYS } from "./directionKeys";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 
 const c = worldColours.doubles;
 const g = fixedColours.games;
 const PHONE_BOARD = { width: GAME_VIEWS.doubles.size, height: 640 };
-
-const KEYS: Record<string, Dir> = {
-  ArrowLeft: "left",
-  a: "left",
-  A: "left",
-  ArrowRight: "right",
-  d: "right",
-  D: "right",
-  ArrowUp: "up",
-  w: "up",
-  W: "up",
-  ArrowDown: "down",
-  s: "down",
-  S: "down",
-};
 
 const endLine = (run: DoublesState | null) => {
   if (!run?.over) return null;
@@ -170,7 +156,7 @@ export const DoublesGame = ({
         if (down && !event.repeat && current.phase === "over" && current.canRestartByKey()) current.restart();
         return;
       }
-      const dir = KEYS[key];
+      const dir = DIRECTION_KEYS[key];
       if (!dir) return;
       event.preventDefault();
       if (!down || event.repeat) return;
