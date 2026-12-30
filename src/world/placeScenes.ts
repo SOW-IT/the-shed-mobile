@@ -3,7 +3,8 @@ import { isFurniture, wallpaperOr, type FurnitureId, type Placed, type Wallpaper
 import { PLACE_OBSTACLES, type Place } from "../../shared/world";
 import type { Camera, Vec3 } from "./camera";
 import { drawFurniture, WALLPAPER_LOOKS } from "./furniture";
-import { boxOf, buildGarden, Builder, depthOf, drawPads, type Prop, type Scene } from "./gardenScene";
+import { YARD_BARREL, YARD_FENCE, YARD_TREES } from "./gardenLayout";
+import { boxOf, buildGarden, Builder, depthOf, drawPads, treeSpots, type Prop, type Scene } from "./gardenScene";
 import { garden, places, shade } from "./palette";
 
 export type HomeLook = { wallpaper: string; items: readonly Placed[] };
@@ -546,12 +547,6 @@ const wallPattern = (b: Builder, z: number, paper: (typeof WALLPAPER_LOOKS)[Wall
   }
 };
 
-const YARD_TREES: [number, number, number][] = [
-  [-6.4, -12.5, 1.3],
-  [6.6, -11.5, 1.4],
-  [-7.2, -2, 1.1],
-  [7.4, 1, 1.2],
-];
 
 type Yard = { plots: number; coop: boolean; barn: boolean };
 const NO_YARD: Yard = { plots: FREE_PLOTS, coop: false, barn: false };
@@ -611,6 +606,8 @@ const fenceAlong = (p: Builder, a: [number, number], b: [number, number], posts:
   }
 };
 
+const HOUSE_SHADOW = { x: 0.93, z: 0.63 };
+
 const buildBackyard = (cam: Camera, yard: Yard): Scene => {
   const c = places.backyard;
   const plots = yard.plots;
@@ -618,7 +615,12 @@ const buildBackyard = (cam: Camera, yard: Yard): Scene => {
   g.groundQuad([[-0.7, 2.8], [0.7, 2.8], [0.9, 8], [-0.9, 8]], c.path, 0.004);
   g.groundQuad([[-0.55, -10.4], [0.55, -10.4], [0.65, -4.2], [-0.65, -4.2]], c.path, 0.004);
   for (const z of [3.4, 1.0, -1.4, -3.95]) g.groundQuad([[-3.8, z - 0.45], [3.8, z - 0.45], [3.8, z + 0.45], [-3.8, z + 0.45]], c.path, 0.004);
-  for (const [x, z, s] of YARD_TREES) g.groundDisc(x - 0.9 * s, z - 0.6 * s, 1.3 * s, 1.0 * s, garden.shadow);
+  for (const id of BUILDING_IDS) {
+    if (!yard[id]) continue;
+    const { x, z, w, d } = PENS[id].house;
+    const left = x - w / 2;
+    g.groundQuad([[left - HOUSE_SHADOW.x, z - d / 2 - HOUSE_SHADOW.z], [left, z - d / 2], [left, z + d / 2], [left - HOUSE_SHADOW.x, z + d / 2 - HOUSE_SHADOW.z]], garden.shadow);
+  }
   const halfW = PLOT_SIZE.w / 2;
   const halfD = PLOT_SIZE.d / 2;
   for (const plot of PLOTS) {
@@ -650,22 +652,17 @@ const buildBackyard = (cam: Camera, yard: Yard): Scene => {
   const ground = g.take();
 
   const b = new Builder(cam, "b");
-  const trees = [...YARD_TREES].sort((p, q) => depthOf(cam, q[0], q[1]) - depthOf(cam, p[0], p[1]));
-  for (const [x, z, s] of trees) {
-    b.cylinder(x, z, 0, 1.6 * s, 0.22 * s, 0.16 * s, garden.trunk);
-    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopy, { ink: 0.06 });
-    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopyLight, { ink: 0.05 });
-  }
-  for (let x = -5.4; x <= 5.4; x += 1.2) b.box(x, 0.55, -11.6, 0.16, 1.1, 0.16, c.fenceDark, 0.03);
-  for (const y of [0.35, 0.85]) b.box(0, y, -11.55, 11, 0.14, 0.06, c.fence, 0.03);
+  for (let x = -YARD_FENCE.half; x <= YARD_FENCE.half; x += YARD_FENCE.step) b.box(x, YARD_FENCE.tall / 2, YARD_FENCE.z, 0.16, YARD_FENCE.tall, 0.16, c.fenceDark, 0.03);
+  for (const y of YARD_FENCE.rails) b.box(0, y, YARD_FENCE.z + 0.05, 11, 0.14, 0.06, c.fence, 0.03);
   const backdrop = b.take();
 
   const { props, add } = propsFor(cam);
-  add("barrel", 0, -10.6, (p) => {
-    p.cylinder(0, -10.6, 0, 0.9, 0.38, 0.36, c.barrel);
-    p.cylinder(0, -10.6, 0.25, 0.32, 0.39, 0.39, c.barrelBand, { ink: false });
-    p.cylinder(0, -10.6, 0.62, 0.69, 0.38, 0.38, c.barrelBand, { ink: false });
-    p.groundDisc(0, -10.6, 0.3, 0.3, c.water, { y: 0.9 });
+  add("barrel", YARD_BARREL.x, YARD_BARREL.z, (p) => {
+    const { x, z } = YARD_BARREL;
+    p.cylinder(x, z, 0, 0.9, 0.38, 0.36, c.barrel);
+    p.cylinder(x, z, 0.25, 0.32, 0.39, 0.39, c.barrelBand, { ink: false });
+    p.cylinder(x, z, 0.62, 0.69, 0.38, 0.38, c.barrelBand, { ink: false });
+    p.groundDisc(x, z, 0.3, 0.3, c.water, { y: 0.9 });
   });
   for (const id of BUILDING_IDS) {
     const pen = PENS[id];
@@ -699,7 +696,7 @@ const buildBackyard = (cam: Camera, yard: Yard): Scene => {
       }
     });
   }
-  return { sky: c.sky, ground, backdrop, props };
+  return { sky: c.sky, ground, trees: treeSpots(cam, YARD_TREES), backdrop, props };
 };
 
 const NO_HOME: HomeLook = { wallpaper: "plain", items: [] };
