@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.402] - 2026-12-31
+
+### Changed
+- **Developers: staff screens and the backend share code they had each copied.** Picking a staff member, choosing how much of a devotional to share, a request's row, finding an account by email and marking notifications read are now written once. Nothing changes in the app.
+
 ## [2.17.401] - 2026-12-31
 
 ### Changed
