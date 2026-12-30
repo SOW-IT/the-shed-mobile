@@ -5,7 +5,7 @@ import { MASTERIES } from "./plainsMasteries";
 
 const T0 = 1_000_000;
 const FLURRY: LearnedJobSkills = ["twinstab", "triplestab", "flurry"].map((id) => ({ id, level: JOB_SKILL_MAX }));
-const RAZOR: LearnedJobSkills = [...FLURRY, ...["fanofknives", "bladestorm", "cyclone"].map((id) => ({ id, level: JOB_SKILL_MAX })), { id: "razorwind", level: JOB_SKILL_MAX }];
+const RAZOR: LearnedJobSkills = [...FLURRY, ...["fanofknives", "bladestorm", "cyclone"].map((id) => ({ id, level: JOB_SKILL_MAX })), { id: "redharvest", level: JOB_SKILL_MAX }];
 
 const rogue = (learned: LearnedJobSkills, level = 75, hp = 5_000_000) => {
   const field = newField("plains1", T0, 11);
@@ -95,8 +95,8 @@ describe("the Rogue's stab line heals", () => {
     expect(heals(events)).toEqual([]);
   });
 
-  test("Razor Wind's heal and the stab line's never add up in one use: no stab lands while Cyclone spins", () => {
-    expect(MASTERIES.razorwind.perks).toHaveProperty("leech");
+  test("Red Harvest's heal and the stab line's never add up in one use: no stab lands while Cyclone spins", () => {
+    expect(MASTERIES.redharvest.perks).toContain("leech");
     const field = rogue(RAZOR);
     field.fighters.me.hp = 1;
     askCast(field, "me", "fanofknives", "cast", null);

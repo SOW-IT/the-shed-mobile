@@ -1,95 +1,126 @@
 import type { Job, JobSkillId } from "./plainsJobs";
 
-export type PerkKind = "power" | "finish" | "opener" | "bossbane" | "leech" | "haste" | "mend";
-type MasteryRow = { job: Job; from: JobSkillId; name: string; blurb: string; perks: Partial<Record<PerkKind, number>> };
+const PERKS = {
+  power: { rank: 0.03, words: (percent: string) => `${percent} more damage` },
+  finish: { rank: 0.06, words: (percent: string) => `${percent} more again below ${Math.round(FINISH_BELOW * 100)}% health` },
+  opener: { rank: 0.06, words: (percent: string) => `${percent} more again above ${Math.round(OPENER_ABOVE * 100)}% health` },
+  bossbane: { rank: 0.04, words: (percent: string) => `${percent} more again on bosses` },
+  lone: { rank: 0.04, words: (percent: string) => `${percent} more again on a monster with no other near it` },
+  pack: { rank: 0.02, words: (percent: string) => `${percent} more again for each monster beside it, up to ${PACK_MOST}` },
+  burn: { rank: 0.03, words: (percent: string) => `Burns for ${percent} of the hit over ${(EMBER_TICKS * EMBER_EVERY_MS) / 1000} s` },
+  splash: { rank: 0.06, words: (percent: string) => `Monsters beside it take ${percent} of the hit` },
+  expose: { rank: 0.016, words: (percent: string) => `It takes ${percent} more from everyone for ${EXPOSE_MS / 1000} s` },
+  leech: { rank: 0.004, words: (percent: string) => `Its hits heal you ${percent} of your full health` },
+  feast: { rank: 0.012, words: (percent: string) => `A kill heals you ${percent} of your full health` },
+  haste: { rank: 0.02, words: (percent: string) => `${percent} shorter cooldown` },
+  mend: { rank: 0.02, words: (percent: string) => `Heals you and players near you ${percent} of your full health, up to once every ${BLESS_EVERY_MS / 1000} s` },
+  shield: { rank: 0.02, words: (percent: string) => `Shields you and players near you for ${percent} of your full health for ${BLESS_MS / 1000} s` },
+  guard: { rank: 0.03, words: (percent: string) => `You and players near you take ${percent} less damage for ${BLESS_MS / 1000} s` },
+};
+export type PerkKind = keyof typeof PERKS;
+type MasteryRow = { job: Job; from: JobSkillId; name: string; blurb: string; perks: readonly PerkKind[] };
 
-export const MASTERY_SET = 14;
+export const MASTERY_SET = 15;
 const FINISH_BELOW = 0.35;
 const OPENER_ABOVE = 0.8;
+const PACK_MOST = 3;
+export const BESIDE = 2.5;
 export const LEECH_EVERY_MS = 350;
-export const MEND_EVERY_MS = 5000;
-export const MEND_RADIUS = 4;
+export const BLESS_EVERY_MS = 5000;
+export const BLESS_MS = 5000;
+export const BLESS_RADIUS = 4;
+export const EMBER_TICKS = 3;
+export const EMBER_EVERY_MS = 1000;
+export const EXPOSE_MS = 3000;
 
-const POWER = 0.03;
-const HUNT = 0.06;
-const BOSS = 0.04;
-const LEECH = 0.004;
-const HASTE = 0.02;
-const MEND = 0.02;
-
-const finisher = { power: POWER, finish: HUNT };
-const opener = { power: POWER, opener: HUNT };
-const bossbane = { power: POWER, bossbane: BOSS };
-const leech = { power: POWER, leech: LEECH };
-const haste = { power: POWER, haste: HASTE };
-const mend = { power: POWER, mend: MEND };
-const support = { haste: HASTE, mend: MEND };
+const perks = (...kinds: PerkKind[]): readonly PerkKind[] => kinds;
 
 export const MASTERIES = {
-  endlessclaws: { job: "mage", from: "clawbarrage", name: "Endless Claws", blurb: "Your claws go for the wounded.", perks: finisher },
-  sunfire: { job: "mage", from: "pyroblast", name: "Sunfire", blurb: "A burning first strike.", perks: opener },
-  blackhole: { job: "mage", from: "singularity", name: "Black Hole", blurb: "The wormhole opens more often.", perks: haste },
-  stormstep: { job: "mage", from: "shockstep", name: "Storm Step", blurb: "Blink in and heal everyone near.", perks: mend },
-  holyring: { job: "mage", from: "hallowedground", name: "Holy Ring", blurb: "Laying the circle heals at once.", perks: mend },
-  guardianangel: { job: "mage", from: "lifeward", name: "Guardian Angel", blurb: "A deeper heal, ready sooner.", perks: support },
-  cataclysm: { job: "mage", from: "meteorshower", name: "Cataclysm", blurb: "The stars finish what's hurt.", perks: finisher },
-  supernova: { job: "mage", from: "chainreaction", name: "Supernova", blurb: "The first burst is the biggest.", perks: opener },
-  perfectaim: { job: "archer", from: "deadeye", name: "Perfect Aim", blurb: "Three arrows to end a fight.", perks: finisher },
-  siegebolt: { job: "archer", from: "ballistabolt", name: "Siege Bolt", blurb: "A bolt made for bosses.", perks: bossbane },
-  ironnail: { job: "archer", from: "nailingshot", name: "Iron Nail", blurb: "Nail a fresh monster hardest.", perks: opener },
-  coveringfire: { job: "archer", from: "suppressingfire", name: "Covering Fire", blurb: "Roll back and catch your breath.", perks: mend },
-  hurricane: { job: "archer", from: "stormwall", name: "Hurricane", blurb: "Every volley gives you health.", perks: leech },
-  cometrain: { job: "archer", from: "starfall", name: "Comet Rain", blurb: "Great arrows, more often.", perks: haste },
-  stormtalon: { job: "archer", from: "skyhunter", name: "Storm Talon", blurb: "Your hawk goes for bosses.", perks: bossbane },
-  farsight: { job: "archer", from: "eagleeye", name: "Far Sight", blurb: "Your hawk comes back sooner.", perks: haste },
-  hundredcuts: { job: "rogue", from: "flurry", name: "Hundred Cuts", blurb: "Each stab bites deeper into the wounded.", perks: finisher },
-  silentend: { job: "rogue", from: "assassinate", name: "Silent End", blurb: "Deadliest on a fresh monster.", perks: opener },
-  twilight: { job: "rogue", from: "twinshadows", name: "Twilight", blurb: "Slip away sooner, and healthier.", perks: support },
-  nightfall: { job: "rogue", from: "smokescreen", name: "Nightfall", blurb: "The smoke heals everyone near.", perks: support },
-  razorwind: { job: "rogue", from: "cyclone", name: "Razor Wind", blurb: "Spin through a pack and heal.", perks: leech },
-  thornrain: { job: "rogue", from: "barbedvolley", name: "Thorn Rain", blurb: "Barbs that finish the wounded.", perks: finisher },
-  eclipse: { job: "rogue", from: "shadowdance", name: "Eclipse", blurb: "A shadow that hunts bosses.", perks: bossbane },
-  legion: { job: "rogue", from: "shadowarmy", name: "Legion", blurb: "Your shadows return sooner.", perks: haste },
-  titanbreaker: { job: "warrior", from: "staggerblow", name: "Titan Breaker", blurb: "The blow bosses remember.", perks: bossbane },
-  maelstrom: { job: "warrior", from: "tempest", name: "Maelstrom", blurb: "Keep spinning, keep healing.", perks: leech },
-  fulltilt: { job: "warrior", from: "juggernaut", name: "Full Tilt", blurb: "Crash into fresh monsters hardest.", perks: opener },
-  stampede: { job: "warrior", from: "batteringram", name: "Stampede", blurb: "Runs the wounded right over.", perks: finisher },
-  livingfortress: { job: "warrior", from: "thornwall", name: "Living Fortress", blurb: "Bracing heals everyone near.", perks: mend },
-  battlehymn: { job: "warrior", from: "rallyingcry", name: "Battle Hymn", blurb: "The shout heals, and comes sooner.", perks: support },
-  worldender: { job: "warrior", from: "aftershock", name: "World Ender", blurb: "The ground swallows the wounded.", perks: finisher },
-  neverfall: { job: "warrior", from: "laststand", name: "Never Fall", blurb: "Land beside a friend and heal them.", perks: mend },
+  emberclaws: { job: "mage", from: "clawbarrage", name: "Ember Claws", blurb: "Every claw leaves a burn.", perks: perks("power", "burn") },
+  rendingclaws: { job: "mage", from: "clawbarrage", name: "Rending Claws", blurb: "Tear into the wounded.", perks: perks("power", "finish") },
+  wildfire: { job: "mage", from: "pyroblast", name: "Wildfire", blurb: "The more it catches, the hotter it burns.", perks: perks("power", "pack") },
+  whiteflame: { job: "mage", from: "pyroblast", name: "White Flame", blurb: "Hottest on a monster alone.", perks: perks("power", "lone") },
+  eventhorizon: { job: "mage", from: "singularity", name: "Event Horizon", blurb: "What it pulls in takes more from everyone.", perks: perks("power", "expose") },
+  crushinggravity: { job: "mage", from: "singularity", name: "Crushing Gravity", blurb: "The more it holds, the harder it crushes.", perks: perks("power", "pack") },
+  staticshell: { job: "mage", from: "shockstep", name: "Static Shell", blurb: "Blink out wrapped in a shield.", perks: perks("power", "shield") },
+  thunderclap: { job: "mage", from: "shockstep", name: "Thunderclap", blurb: "Land in a crowd and let it crack.", perks: perks("power", "pack") },
+  healinglight: { job: "mage", from: "hallowedground", name: "Healing Light", blurb: "Laying the circle heals at once.", perks: perks("power", "mend") },
+  judgement: { job: "mage", from: "hallowedground", name: "Judgement", blurb: "Holy ground ends what is hurt.", perks: perks("power", "finish") },
+  secondbreath: { job: "mage", from: "lifeward", name: "Second Breath", blurb: "A deeper heal, ready sooner.", perks: perks("mend", "haste") },
+  aegis: { job: "mage", from: "lifeward", name: "Aegis", blurb: "Everyone near takes less for a while.", perks: perks("guard", "haste") },
+  fallingembers: { job: "mage", from: "meteorshower", name: "Falling Embers", blurb: "The stars leave a burn.", perks: perks("power", "burn") },
+  skybreaker: { job: "mage", from: "meteorshower", name: "Skybreaker", blurb: "Stars that fall on bosses.", perks: perks("power", "bossbane") },
+  criticalmass: { job: "mage", from: "chainreaction", name: "Critical Mass", blurb: "Packed monsters burst harder.", perks: perks("power", "pack") },
+  soulspark: { job: "mage", from: "chainreaction", name: "Soul Spark", blurb: "Each kill gives you health.", perks: perks("power", "feast") },
+  heartseeker: { job: "archer", from: "deadeye", name: "Heartseeker", blurb: "Arrows that end a fight.", perks: perks("power", "finish") },
+  huntersmark: { job: "archer", from: "deadeye", name: "Hunter's Mark", blurb: "Point it out, and everyone hits harder.", perks: perks("power", "expose") },
+  siegebreaker: { job: "archer", from: "ballistabolt", name: "Siege Breaker", blurb: "A bolt made for bosses.", perks: perks("power", "bossbane") },
+  splinterbolt: { job: "archer", from: "ballistabolt", name: "Splinter Bolt", blurb: "Splinters keep hurting after the hit.", perks: perks("power", "burn") },
+  shrapnel: { job: "archer", from: "nailingshot", name: "Shrapnel", blurb: "Pieces fly into monsters beside it.", perks: perks("power", "splash") },
+  deepwound: { job: "archer", from: "nailingshot", name: "Deep Wound", blurb: "The nail keeps hurting.", perks: perks("power", "burn") },
+  fieldcover: { job: "archer", from: "suppressingfire", name: "Field Cover", blurb: "Roll back behind a shield.", perks: perks("power", "shield") },
+  crossfire: { job: "archer", from: "suppressingfire", name: "Crossfire", blurb: "Best shot into a crowd.", perks: perks("power", "pack") },
+  lifegivingrain: { job: "archer", from: "stormwall", name: "Lifegiving Rain", blurb: "Every volley gives you health.", perks: perks("power", "leech") },
+  monsoon: { job: "archer", from: "stormwall", name: "Monsoon", blurb: "The storm comes back sooner.", perks: perks("power", "haste") },
+  burningsky: { job: "archer", from: "starfall", name: "Burning Sky", blurb: "Great arrows, still alight.", perks: perks("power", "burn") },
+  firstlight: { job: "archer", from: "starfall", name: "First Light", blurb: "Falls hardest on the unhurt.", perks: perks("power", "opener") },
+  razortalons: { job: "archer", from: "skyhunter", name: "Razor Talons", blurb: "Your hawk goes for the wounded.", perks: perks("power", "finish") },
+  apexhunter: { job: "archer", from: "skyhunter", name: "Apex Hunter", blurb: "Your hawk loves a fair duel.", perks: perks("power", "lone") },
+  watchfuleye: { job: "archer", from: "eagleeye", name: "Watchful Eye", blurb: "Your hawk comes back sooner.", perks: perks("power", "haste") },
+  kindredwings: { job: "archer", from: "eagleeye", name: "Kindred Wings", blurb: "Calling your hawk heals everyone near.", perks: perks("power", "mend") },
+  bloodletter: { job: "rogue", from: "flurry", name: "Bloodletter", blurb: "Every stab leaves a wound.", perks: perks("power", "burn") },
+  relentless: { job: "rogue", from: "flurry", name: "Relentless", blurb: "No one else near? No mercy.", perks: perks("power", "lone") },
+  coldopen: { job: "rogue", from: "assassinate", name: "Cold Open", blurb: "Deadliest on an unhurt monster.", perks: perks("power", "opener") },
+  reaper: { job: "rogue", from: "assassinate", name: "Reaper", blurb: "Each kill gives you health.", perks: perks("power", "feast") },
+  duskveil: { job: "rogue", from: "twinshadows", name: "Dusk Veil", blurb: "Step out behind a shield.", perks: perks("shield", "haste") },
+  nightbreath: { job: "rogue", from: "twinshadows", name: "Night Breath", blurb: "Slip away sooner, and healthier.", perks: perks("mend", "haste") },
+  shroud: { job: "rogue", from: "smokescreen", name: "Shroud", blurb: "Everyone in the smoke takes less.", perks: perks("guard", "haste") },
+  healingmist: { job: "rogue", from: "smokescreen", name: "Healing Mist", blurb: "The smoke heals everyone near.", perks: perks("mend", "haste") },
+  redharvest: { job: "rogue", from: "cyclone", name: "Red Harvest", blurb: "Spin through a pack and heal.", perks: perks("power", "leech") },
+  whirlingblades: { job: "rogue", from: "cyclone", name: "Whirling Blades", blurb: "The bigger the pack, the deeper the cut.", perks: perks("power", "pack") },
+  poisonbarbs: { job: "rogue", from: "barbedvolley", name: "Poison Barbs", blurb: "Barbs that keep hurting.", perks: perks("power", "burn") },
+  openwounds: { job: "rogue", from: "barbedvolley", name: "Open Wounds", blurb: "What you barb takes more from everyone.", perks: perks("power", "expose") },
+  finalact: { job: "rogue", from: "shadowdance", name: "Final Act", blurb: "Your shadow ends it.", perks: perks("power", "finish") },
+  duet: { job: "rogue", from: "shadowdance", name: "Duet", blurb: "You, your shadow, and one monster.", perks: perks("power", "lone") },
+  darkhost: { job: "rogue", from: "shadowarmy", name: "Dark Host", blurb: "Shadows that thrive in a crowd.", perks: perks("power", "pack") },
+  endlessnight: { job: "rogue", from: "shadowarmy", name: "Endless Night", blurb: "Your shadows return sooner.", perks: perks("power", "haste") },
+  giantslayer: { job: "warrior", from: "staggerblow", name: "Giant Slayer", blurb: "The blow bosses remember.", perks: perks("power", "bossbane") },
+  sunder: { job: "warrior", from: "staggerblow", name: "Sunder", blurb: "Break its guard for everyone.", perks: perks("power", "expose") },
+  bloodwhirl: { job: "warrior", from: "tempest", name: "Blood Whirl", blurb: "Keep spinning, keep healing.", perks: perks("power", "leech") },
+  wideswings: { job: "warrior", from: "tempest", name: "Wide Swings", blurb: "Made for a crowd.", perks: perks("power", "pack") },
+  unstoppable: { job: "warrior", from: "juggernaut", name: "Unstoppable", blurb: "Charge in behind a shield.", perks: perks("power", "shield") },
+  firstimpact: { job: "warrior", from: "juggernaut", name: "First Impact", blurb: "Crash into the unhurt hardest.", perks: perks("power", "opener") },
+  wreckingrun: { job: "warrior", from: "batteringram", name: "Wrecking Run", blurb: "More monsters, more wreckage.", perks: perks("power", "pack") },
+  finishline: { job: "warrior", from: "batteringram", name: "Finish Line", blurb: "Run the wounded right over.", perks: perks("power", "finish") },
+  bramble: { job: "warrior", from: "thornwall", name: "Bramble", blurb: "A crowd only hurts itself more.", perks: perks("power", "pack") },
+  ironbloom: { job: "warrior", from: "thornwall", name: "Iron Bloom", blurb: "Bracing heals everyone near.", perks: perks("power", "mend") },
+  warsong: { job: "warrior", from: "rallyingcry", name: "War Song", blurb: "The shout heals, and comes sooner.", perks: perks("mend", "haste") },
+  shieldwall: { job: "warrior", from: "rallyingcry", name: "Shield Wall", blurb: "The shout shields everyone near.", perks: perks("shield", "haste") },
+  faultline: { job: "warrior", from: "aftershock", name: "Fault Line", blurb: "The cracks keep burning.", perks: perks("power", "burn") },
+  landslide: { job: "warrior", from: "aftershock", name: "Landslide", blurb: "The more it catches, the harder it falls.", perks: perks("power", "pack") },
+  holdtheline: { job: "warrior", from: "laststand", name: "Hold the Line", blurb: "Land with a shield for everyone near.", perks: perks("power", "shield") },
+  heroiclanding: { job: "warrior", from: "laststand", name: "Heroic Landing", blurb: "Land beside a friend and heal them.", perks: perks("power", "mend") },
 } as const satisfies Record<string, MasteryRow>;
 
 export type MasteryId = keyof typeof MASTERIES;
 export const MASTERY_IDS = Object.keys(MASTERIES) as MasteryId[];
 export const isMasteryId = (id: unknown): id is MasteryId => typeof id === "string" && Object.hasOwn(MASTERIES, id);
 export const masteryRow = (id: MasteryId): MasteryRow => MASTERIES[id];
-export const masteryOver = (skill: string): MasteryId | undefined => MASTERY_IDS.find((id) => MASTERIES[id].from === skill);
-
-const perkAt = (id: MasteryId, kind: PerkKind, rank: number) => (masteryRow(id).perks[kind] ?? 0) * rank;
+export const masteriesOver = (skill: string): MasteryId[] => MASTERY_IDS.filter((id) => MASTERIES[id].from === skill);
 
 export type Mastered = { id: MasteryId; rank: number };
+export const perkOf = ({ id, rank }: Mastered, kind: PerkKind) => (masteryRow(id).perks.includes(kind) ? PERKS[kind].rank * rank : 0);
 
-export const masteryPower = ({ id, rank }: Mastered, target: { health: number; boss: boolean }) =>
+export const masteryPower = (mastered: Mastered, target: { health: number; boss: boolean; beside: number }) =>
   1 +
-  perkAt(id, "power", rank) +
-  (target.health < FINISH_BELOW ? perkAt(id, "finish", rank) : 0) +
-  (target.health > OPENER_ABOVE ? perkAt(id, "opener", rank) : 0) +
-  (target.boss ? perkAt(id, "bossbane", rank) : 0);
-export const masteryLeech = ({ id, rank }: Mastered) => perkAt(id, "leech", rank);
-export const masteryMend = ({ id, rank }: Mastered) => perkAt(id, "mend", rank);
-export const masteryCooldown = ({ id, rank }: Mastered) => 1 - perkAt(id, "haste", rank);
+  perkOf(mastered, "power") +
+  (target.health < FINISH_BELOW ? perkOf(mastered, "finish") : 0) +
+  (target.health > OPENER_ABOVE ? perkOf(mastered, "opener") : 0) +
+  (target.boss ? perkOf(mastered, "bossbane") : 0) +
+  (target.beside === 0 ? perkOf(mastered, "lone") : 0) +
+  Math.min(PACK_MOST, target.beside) * perkOf(mastered, "pack");
+export const masteryCooldown = (mastered: Mastered) => 1 - perkOf(mastered, "haste");
 
-const PERK_WORDS: Record<PerkKind, (percent: string) => string> = {
-  power: (percent) => `${percent} more damage`,
-  finish: (percent) => `${percent} more again below ${Math.round(FINISH_BELOW * 100)}% health`,
-  opener: (percent) => `${percent} more again above ${Math.round(OPENER_ABOVE * 100)}% health`,
-  bossbane: (percent) => `${percent} more again on bosses`,
-  leech: (percent) => `Its hits heal you ${percent} of your full health`,
-  haste: (percent) => `${percent} shorter cooldown`,
-  mend: (percent) => `Heals you and players near you ${percent} of your full health, up to once every ${MEND_EVERY_MS / 1000} s`,
-};
-const PERK_KINDS = Object.keys(PERK_WORDS) as PerkKind[];
-const perkPercent = (id: MasteryId, kind: PerkKind, rank: number) => `${Math.round(perkAt(id, kind, rank) * 1000) / 10}%`;
+const perkPercent = (kind: PerkKind, rank: number) => `${Math.round(PERKS[kind].rank * rank * 1000) / 10}%`;
 export const masteryLines = (id: MasteryId, rank: number, next = rank): string[] =>
-  PERK_KINDS.filter((kind) => perkAt(id, kind, 1) > 0).map((kind) => PERK_WORDS[kind](rank === 0 || next === rank ? perkPercent(id, kind, next) : `${perkPercent(id, kind, rank)} → ${perkPercent(id, kind, next)}`));
+  masteryRow(id).perks.map((kind) => PERKS[kind].words(rank === 0 || next === rank ? perkPercent(kind, next) : `${perkPercent(kind, rank)} → ${perkPercent(kind, next)}`));

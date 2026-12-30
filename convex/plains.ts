@@ -857,9 +857,9 @@ export const chooseClass = mutation({
  * layer 3 alone, goes, its ranks back as class points, for 50 coins a layer. The class and its skills stay.
  */
 export const resetPath = mutation({
-  args: { skill: v.string(), showsMasteries: v.optional(v.boolean()) },
+  args: { skill: v.string(), showsMasteries: v.optional(v.boolean()), showsChoices: v.optional(v.boolean()) },
   returns: traded,
-  handler: async (ctx, { skill, showsMasteries }) => {
+  handler: async (ctx, { skill, showsChoices }) => {
     const me = await atKeeper(ctx);
     if (!isJobSkillId(skill) && !isMasteryId(skill)) throw new ConvexError("There's no such class skill.");
     const row = await profileOf(ctx, me.email);
@@ -872,7 +872,7 @@ export const resetPath = mutation({
     if (!reset) throw new ConvexError(`You haven't learned ${spec.name}.`);
     const now = Date.now();
     const wallet = await ensureWallet(ctx, me.email, now);
-    const coins = showsMasteries || isMasteryId(skill) ? reset.coins : PATH_RESET_COINS * reset.gone.filter(isJobSkillId).length;
+    const coins = showsChoices || isMasteryId(skill) ? reset.coins : PATH_RESET_COINS * reset.gone.filter(isJobSkillId).length;
     if (wallet.balance < coins) throw new ConvexError(moreCoins(coins - wallet.balance));
     const balance = wallet.balance - coins;
     await ctx.db.patch("worldWallets", wallet._id, { balance });
