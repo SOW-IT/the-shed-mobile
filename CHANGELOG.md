@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.392] - 2026-12-30
+
+### Changed
+- **Big fights in The Plains take less work each frame.** Where every monster and player stands is sent to the screen in one go, not one at a time. Nothing looks different.
+
 ## [2.17.391] - 2026-12-30
 
 ### Changed
