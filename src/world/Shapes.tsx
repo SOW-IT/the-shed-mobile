@@ -1,5 +1,5 @@
 import { Fragment, memo } from "react";
-import { Platform, StyleSheet } from "react-native";
+import { Image, Platform, StyleSheet, type ImageSourcePropType } from "react-native";
 import { BareView } from "./BareView";
 import { QUAD_SIZE, quadMatrix } from "./camera";
 import { flatPieces, parallelogramWarp } from "./flatQuad";
@@ -18,6 +18,8 @@ export const quadTransform = (q: readonly { x: number; y: number }[]) => {
   // react-native-web reads the key; React Native's types only know `matrix`.
   return Platform.OS === "web" ? [webMatrix3d(matrix)] : [{ matrix }];
 };
+
+const LEAVES = require("../../assets/images/world/leaves.png") as ImageSourcePropType;
 
 const HIDDEN = [{ scale: 0 }];
 
@@ -55,6 +57,7 @@ export const flatQuad = (pts: readonly { x: number; y: number }[], fill: string,
 
 export const drawShape = (prim: Prim, key?: string) => {
   if (prim.kind === "quad" && Platform.OS === "android" && !prim.border) return <FlatQuad key={key} pts={prim.pts} fill={prim.fill} radius={prim.radius} />;
+  if (prim.kind === "quad" && prim.leafy) return <Image key={key} source={LEAVES} resizeMode="stretch" style={[styles.quad, { backgroundColor: prim.fill, transform: quadTransform(prim.pts) }]} />;
   if (prim.kind === "quad") {
     return (
       <BareView
