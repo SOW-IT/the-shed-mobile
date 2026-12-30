@@ -20,7 +20,7 @@ const TIMEOUT_MS = 60_000;
 /** How long the Mage must have stood still, in the room and on the page, before the two are compared; and how long that may take to come. */
 const QUIET_MS = 600;
 const QUIET_WAIT_MS = 20_000;
-const AGAINST_IT = 0.05;
+const AGAINST_IT = 1e-6;
 const still = (path) => path.every((spot) => Math.hypot(spot.x - path[0].x, spot.z - path[0].z) < 0.02);
 
 mkdirSync(OUT, { recursive: true });
