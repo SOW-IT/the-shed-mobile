@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.398] - 2026-12-31
+
+### Removed
+- **Developers: code the app no longer used is gone.** Fourteen functions were only called by their own tests, and thirteen others had a setting that every caller left alone. Nothing changes in the app.
+
 ## [2.17.397] - 2026-12-31
 
 ### Changed
