@@ -340,7 +340,7 @@ export const ClassTab = ({
               <TapBox
                 onPress={() => {
                   setConfirm(null);
-                  void run(async () => (await resetPath({ skill: switching.id, showsMasteries: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
+                  void run(async () => (await resetPath({ skill: switching.id, showsChoices: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Reset ${pathWords(switching.gone)} for ${switching.coins} coins`}
