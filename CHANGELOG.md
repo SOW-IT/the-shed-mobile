@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.396] - 2026-12-31
+
+### Changed
+- **Developers: `ci` takes about half as long, so a release starts sooner after a merge.** Lint, the typecheck and the unit tests run in three jobs side by side.
+
 ## [2.17.395] - 2026-12-31
 
 ### Changed
