@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { isMasteryId, MASTERIES, MASTERY_IDS, masteryCooldown, masteryOver, type Mastered, type MasteryId } from "./plainsMasteries";
+import { isMasteryId, MASTERIES, MASTERY_IDS, masteriesOver, masteryCooldown, type Mastered, type MasteryId } from "./plainsMasteries";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
@@ -395,7 +395,7 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
  * upgrades and layer 3s; round 11 the Archer's, Hawk Companion; round 12 the Rogue's, Shadow Clone.
  */
-export const UPGRADE_SET = 14;
+export const UPGRADE_SET = 15;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -1059,7 +1059,13 @@ export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Jo
   if (Array.isArray(rawRanks)) {
     const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES, ...JOB_MASTERIES });
     const kept = withUpgrades(all.filter((entry) => isJobSkillId(entry.id) && !isUpgradeEntry(entry)), all.filter(isUpgradeEntry), JOB_SKILL_MAX);
-    return [...kept, ...all.filter(({ id }) => isMasteryId(id) && jobSkillLevel(kept, MASTERIES[id].from) >= JOB_SKILL_MAX)];
+    const chosen = new Set<JobSkillId>();
+    const masteries = all.filter(({ id }) => {
+      if (!isMasteryId(id) || chosen.has(MASTERIES[id].from) || jobSkillLevel(kept, MASTERIES[id].from) < JOB_SKILL_MAX) return false;
+      chosen.add(MASTERIES[id].from);
+      return true;
+    });
+    return [...kept, ...masteries];
   }
   return fromOldRanks(rawSkills, rawUpgrades, job).map(({ id, level }) => ({ id, level: Math.min(JOB_SKILL_MAX, level) }));
 };
@@ -1171,10 +1177,12 @@ export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): Upgrade
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
 };
 
+export const masteryTaken = (learned: LearnedJobSkills, from: JobSkillId): MasteryId | undefined => masteriesOver(from).find((id) => jobSkillLevel(learned, id) > 0);
 export const masteryState = (learned: LearnedJobSkills, id: MasteryId): UpgradeState => {
   const { from } = MASTERIES[id];
   if (upgradeState(learned, from) === "closed") return "closed";
-  if (jobSkillLevel(learned, id) > 0) return "taken";
+  const taken = masteryTaken(learned, from);
+  if (taken !== undefined) return taken === id ? "taken" : "closed";
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
 };
 export const canRaiseMastery = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: MasteryId) => {
@@ -1206,7 +1214,7 @@ const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => 
 /** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
 const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
   const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
-  const mastery = masteryOver(id);
+  const mastery = masteryTaken(learned, id) ?? masteriesOver(id)[0];
   const above = mastery === undefined ? 0 : JOB_SKILL_MAX - jobSkillLevel(learned, mastery);
   return JOB_SKILL_MAX - jobSkillLevel(learned, id) + above + (next === undefined ? 0 : ranksLeftBelow(learned, next));
 };
@@ -1221,7 +1229,7 @@ export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSki
  */
 export const pathReset = (learned: LearnedJobSkills, id: TreeId): { learned: LearnedJobSkills; coins: number; points: number; gone: TreeId[] } | null => {
   if ((!isMasteryId(id) && upgradeFrom(id) === undefined) || jobSkillLevel(learned, id) === 0) return null;
-  const under = isMasteryId(id) ? [] : [id, ...upgradesOf(id)].flatMap((one) => masteryOver(one) ?? []);
+  const under = isMasteryId(id) ? [] : [id, ...upgradesOf(id)].flatMap(masteriesOver);
   const gone = [id, ...(isMasteryId(id) ? [] : upgradesOf(id)), ...under].filter((one) => jobSkillLevel(learned, one) > 0);
   const points = gone.reduce((sum, one) => sum + jobSkillLevel(learned, one), 0);
   return { learned: learned.filter((entry) => !gone.some((one) => one === entry.id)), coins: PATH_RESET_COINS * gone.length, points, gone };
