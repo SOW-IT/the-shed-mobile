@@ -10,15 +10,23 @@
 //  - Whirlwind: holding shows the circle, letting go sweeps all the way round.
 //  - Trample: the Warrior rushes on, as far as its reach, leaving a rush trail.
 // The Skills window shows each Warrior's three pairs: one taken, one not chosen.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
-import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden, drew, holdAndLetGo, ringKey, signIntoWorld, walkEast, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-warrior-upgrades");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-warrior-upgrades";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const WIDE = { width: 900, height: 430 };
 // Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Crushing Blow's reach, Whirlwind's circle at the longest hold,
 // War Cry's reach and Trample's run.
 const CRUSH_UNITS = 2.8;
@@ -32,9 +40,15 @@ const FULL_HOLD_MS = 1200;
 const CHARGE_AHEAD = { min: 0.7, max: 1.6 };
 const CHARGE_SIDE = 0.35;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps what each frame drew: where the Warrior and the monsters stand, every zone and trail by its id, and which test
 // ids were ever in the page (a swing is gone again in under a second).
@@ -54,7 +68,22 @@ const traceFrames = () => {
   };
 };
 
-const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
+const signIn = async (who) => {
+  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+  }
+  return page;
+};
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
 /** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
@@ -78,9 +107,42 @@ const intoPlains = async (page, map = "plains1") => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
 };
+/** Walks east, away from the map's west edge where the Garden's portal lets you in, far enough that a rush stays well clear of its pad, and stops facing east. */
+const walkEast = async (page) => {
+  const from = await page.evaluate(() => window.seen.me.x);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction((from) => window.seen.me.x - from > 7, from, { timeout: 12_000 });
+  await page.keyboard.up("ArrowRight");
+  // Standing still: two frames in the same place.
+  await page.waitForFunction(() => {
+    const was = window.stoodAt;
+    window.stoodAt = { ...window.seen.me };
+    return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
+  }, undefined, { polling: 100 });
+};
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+/** The key of the ring that holds `name`, once it is ready. */
+const ringKey = (page, name) =>
+  page.waitForFunction((label) => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
+const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
+const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 /** Waits `ms` on the room's clock from now. */
 const landed = async (page, ms) => page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + ms);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+/** Holds `key` for `ms` on the room's clock, takes a screenshot of the aim, and lets go. */
+const holdAndLetGo = async (page, key, ms, shot) => {
+  await page.keyboard.down(key);
+  await page.waitForFunction((ms) => window.seen.charging !== null && window.seen.now - window.seen.charging >= ms, ms);
+  await page.screenshot({ path: shot });
+  await page.keyboard.up(key);
+};
 /**
  * What the room tells this page about its own fighter, read off the room's socket: who it is (welcome), the casts it
  * made (cast events, with where each began and the run's end) and where the room has it, each state. The phone draws
@@ -231,4 +293,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains Warrior upgrades: a Fortress guard, a Crushing Blow, a Stunning Charge's stars, a War Cry's shout, a Whirlwind sweep and a Trample run.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Warrior upgrades: a Fortress guard, a Crushing Blow, a Stunning Charge's stars, a War Cry's shout, a Whirlwind sweep and a Trample run." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

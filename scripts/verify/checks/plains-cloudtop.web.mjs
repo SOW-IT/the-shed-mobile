@@ -1,13 +1,19 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { plainsGround, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { CLOUDTOP_PERSON, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-cloudtop");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-cloudtop";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 45_000;
 const STEP_MS = 150;
@@ -24,6 +30,7 @@ const LINE = [
 ];
 const DRINK_BELOW = 2500;
 
+mkdirSync(OUT, { recursive: true });
 const email = person(CLOUDTOP_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -41,7 +48,12 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 const seen = (page) => page.evaluate(() => window.seen);
 const inRoom = async (page, title) => {
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
@@ -86,7 +98,8 @@ try {
   await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await inRoom(page, "The Metro 3");
   await page.waitForFunction(() => window.seen.ground && window.seen.me !== null);
@@ -138,4 +151,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains cloudtop: up The Metro 3's stairs to The Cloudtop 1, on to 2 and 3, each with its own two kinds, and back down to The Metro 3.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains cloudtop: up The Metro 3's stairs to The Cloudtop 1, on to 2 and 3, each with its own two kinds, and back down to The Metro 3." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

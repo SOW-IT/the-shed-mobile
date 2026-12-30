@@ -1,22 +1,29 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { LEVEL_UP_PEOPLE, LEVEL_UP_WATCHER, person } from "../../lib/sweepSeedData.mjs";
 import { installPlainsScale } from "../../lib/plainsZoom.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { walkClearOfGate } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-others-level-up");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-others-level-up";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const FIGHT_MS = 45_000;
 const STEP_MS = 1500;
+const MAP_SPAN = 24;
+const CLEAR_OF_GATE = 4;
 const IN_REACH = 1.2;
 const CHASE = 30;
 const JOIN_FRAMES = 90;
 const NEAR_K = 1.5;
 
+mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-others-level-up-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -30,7 +37,12 @@ console.log(`run ${run + 1}: ${watcher.email} watches ${leveller.email} level up
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const traceFrames = () => {
   window.levelSeen = { me: null, others: [], monsters: [], bursts: [], levels: [] };
@@ -70,7 +82,8 @@ const intoPlains = async (email) => {
   const page = await context.newPage();
   await installPlainsScale(page);
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -82,6 +95,23 @@ const intoPlains = async (email) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.levelSeen.me !== null);
   return page;
+};
+
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
+};
+
+const walkClearOfGate = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  if (await page.evaluate(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE })) return;
+  await page.keyboard.down("d");
+  await page.waitForFunction(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE });
+  await page.keyboard.up("d");
 };
 
 const framesPass = (page, frames) =>
@@ -198,4 +228,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains level ups: another player's level up bursts over them with the new level, once, and nobody bursts for joining the room.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains level ups: another player's level up bursts over them with the new level, once, and nobody bursts for joining the room." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

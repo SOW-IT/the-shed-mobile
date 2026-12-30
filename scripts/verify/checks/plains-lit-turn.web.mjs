@@ -1,11 +1,16 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CELLS, readLitSheets } from "../../lib/litSheetsOnPage.mjs";
-import { BASE, outFolder } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-lit-turn");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-lit-turn";
 const TIMEOUT_MS = 60_000;
 const FIRST_LOAD_MS = 180_000;
 const SMALL_PHONE = { width: 667, height: 375 };
@@ -13,6 +18,7 @@ const SETTLED_FRAMES = 12;
 const TURNS_WANTED = 3;
 const WATCH_MS = 45_000;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 try {

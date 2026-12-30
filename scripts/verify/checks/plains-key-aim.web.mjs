@@ -7,13 +7,21 @@
 //  - letting go lays the Sanctuary where the ring was;
 //  - with nothing held, the right arrow walks the Mage again.
 // src/world/plains/groundAim.test.ts has the rules (speed, reach, frame rate).
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_NOVA } from "../../lib/sweepSeedData.mjs";
-import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden, intoPlains, ringKey, signIntoWorld, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-key-aim");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-key-aim";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const WIDE = { width: 900, height: 430 };
 // How far the keys walk the ring before letting go: about half Sanctuary's 4.5-unit reach.
 const WALKED_UNITS = 2;
 // Walking for as long as that takes would carry the Mage well over a unit; a snail's bump is less.
@@ -26,9 +34,15 @@ const AIM_CARRY_CLEAR_MS = 400;
 // Longer than AIM_LET_GO_MS (200), so the walk's last stick has let go before Sanctuary is held.
 const STILL_MS = 400;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps where the Mage stands, where the held skill's ring is, and every zone laid, from each frame drawn.
 const traceFrames = () => {
@@ -45,7 +59,26 @@ const traceFrames = () => {
   };
 };
 
-const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
+const signIn = async (who) => {
+  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  return page;
+};
+const intoPlains = async (page) => {
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map-spot-plains1").click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.waitForFunction(() => window.seen.me !== null);
+};
 /**
  * Waits until the Mage has stood still for STILL_MS, and gives where. A skill pressed within AIM_LET_GO_MS (200, in
  * src/world/plains/groundAim.ts) of the last step carries that step's stick into its aim, so the ring would start a whole
@@ -81,6 +114,18 @@ const walkEast = async (page, far) => {
   const releasedAt = await page.evaluate(() => window.seen.frames);
   return { walked, releasedAt };
 };
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+/** The key of the ring that holds `name`, once it is ready. */
+const ringKey = (page, name) =>
+  page.waitForFunction((label) => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
+const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 try {
@@ -129,4 +174,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains key aim: holding Sanctuary, the right arrow walks its ring east while the Mage stands still, letting go lays it there, and the arrow walks the Mage again after.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains key aim: holding Sanctuary, the right arrow walks its ring east while the Mage stands still, letting go lays it there, and the arrow walks the Mage again after." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

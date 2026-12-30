@@ -5,14 +5,23 @@
 //    fourth key calls the hawk, which circles the Archer until they hit a monster, then circles that monster, pecking it.
 //  - On the Scout Hawk path: with Eagle Eye's hawk up, each monster the Archer hits wears its gold eye.
 // Nothing is learned, so one of each serves every run.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
 import { keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { FOURTH_EAGLE, FOURTH_SKY, person } from "../../lib/sweepSeedData.mjs";
-import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden, intoHighlands, labelOf, openSkills, ringKey, signIntoWorld } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-archer-fourth");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-archer-fourth";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const WIDE = { width: 900, height: 430 };
 /** Close enough to shoot: inside the Archer's 5.5. */
 const SHOT = 4.5;
 /** Close enough to call the hawk: a step or two from a shot, with nothing hit yet. */
@@ -24,9 +33,15 @@ const HUNT_MS = 45_000;
 /** How many times the check calls a hawk in all. */
 const CALLS = 3;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps, from each frame, where the Archer is, the monsters alive, the hawk's target, and which test ids were ever drawn.
 const traceFrames = () => {
@@ -60,12 +75,57 @@ const traceFrames = () => {
   };
 };
 
-const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
+const signIn = async (who) => {
+  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  return page;
+};
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+const openSkills = async (page) => {
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  await page.getByTestId("world-menu-skills").click();
+  await page.getByTestId("plains-skill-board").waitFor();
+};
+const labelOf = async (page, skill) => {
+  const node = page.getByTestId(`plains-skill-row-${skill}`);
+  return (await node.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? node.getAttribute("aria-label") : null;
+};
+/**
+ * Into The Highlands 1: its deer and boars take a Lv. 45 Archer several arrows, where The Plains 1's snails fall to one
+ * and leave the hawk nothing alive to peck.
+ */
+const intoHighlands = async (page) => {
+  await teleport(page, "highlands1", "The Highlands 1");
+  await page.waitForFunction(() => window.seen.me !== null);
+  // The world's veil fades out as the map comes in: wait it out, so the pictures are of the field.
+  await page.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return veil === null || Number(getComputedStyle(veil).opacity) === 0;
+  }, undefined, { timeout: 10_000, polling: 50 });
+};
 /**
  * Up to a monster before calling the hawk: it stays 12 to 14 s, and with one person's 6 monsters on the map the walk to
  * the nearest can take most of that.
  */
 const upToOne = (page) => hunt(page, (near) => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= near), CALL_FROM);
+/** The key of the ring that holds `name`, once it is ready. */
+const ringKey = (page, name) =>
+  page.waitForFunction((label) => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 const drew = (page, id, timeout = 10_000) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout }).then(() => true, () => false);
 /** Holds `keys` for STEP_MS of the room's clock. */
 const hold = async (page, keys) => {
@@ -151,4 +211,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains Archer fourth skill: Sky Hunter's hawk circles its Archer, then pecks what they hit, and Eagle Eye marks it.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Archer fourth skill: Sky Hunter's hawk circles its Archer, then pecks what they hit, and Eagle Eye marks it." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

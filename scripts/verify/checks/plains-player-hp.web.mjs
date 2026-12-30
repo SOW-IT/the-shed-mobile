@@ -1,23 +1,30 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { HP_WATCHER, HURT_HP, HURT_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { hpText, walkClearOfGate } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-player-hp");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-player-hp";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const APART_PX = 140;
 const NEAR = 0.04;
 const MATCH_TRIES = 6;
 const MATCH_MS = 5000;
+const MAP_SPAN = 24;
+const CLEAR_OF_GATE = 4;
 /** The seed gives each hurt player this many red potions (HURT_PEOPLE in sweepSeedData.mjs). */
 const DRINKS = 2;
 /** The phone takes no drink within DRINK_GAP_MS (500, shared/plainsPotions.ts) of the last: past it. */
 const DRINK_READY_MS = 600;
 
+mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-player-hp-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -32,12 +39,18 @@ console.log(`run ${run + 1}: ${watcher.email} watches ${hurt.email} (${hurt.name
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const intoPlains = async (email) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -50,6 +63,12 @@ const intoPlains = async (email) => {
   return page;
 };
 
+const hpText = () => {
+  const bars = document.querySelector('[data-testid="plains-bars"]');
+  const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+  const match = /^(\d+) \/ (\d+)$/.exec(label?.textContent ?? "");
+  return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
+};
 const ownHp = (page) => page.evaluate(hpText);
 
 const barOf = (name) => {
@@ -112,6 +131,23 @@ const shareShows = (page, name, share, timeout) =>
     () => true,
     () => false
   );
+
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
+};
+
+const walkClearOfGate = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  if (await page.evaluate(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE })) return;
+  await page.keyboard.down("d");
+  await page.waitForFunction(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE });
+  await page.keyboard.up("d");
+};
 
 const matchesOwn = async (watching, hurtPage, name) => {
   for (let tries = 0; tries < MATCH_TRIES; tries++) {
@@ -199,4 +235,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains player HP: another player's bar shows their HP, grows when they drink, and goes when they leave the map; none over your own head.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains player HP: another player's bar shows their HP, grows when they drink, and goes when they leave the map; none over your own head." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

@@ -11,7 +11,7 @@
 //  - a monster it held is drawn further off by the end than when the beam first reached it.
 // It records a video of the page (plains-arcane-beam.webm). Casting spends the meter, so each run signs in as the next
 // of BEAM_PEOPLE.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -19,10 +19,14 @@ import { BEAM_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { BEAM_MS, judgeBeam, WINDOW_MS } from "../../lib/plainsBeamTape.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-arcane-beam");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-arcane-beam";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Line up well inside it, so the monster is held from the first tick.
@@ -43,6 +47,7 @@ const MOST_CLOSER = 0.55;
 // Watched this long after the beam ends: the old slide came about 300 ms after its last tick.
 const AFTER_MS = 1000;
 
+mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-arcane-beam-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -52,7 +57,12 @@ if (run >= BEAM_PEOPLE.length) {
 }
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps what each frame drew: where the Mage and the monsters stand (for lineUp), and, once `window.taping` is set,
 // every frame's Mage and monsters, on the room's clock.
@@ -74,7 +84,8 @@ const signIn = async () => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, person(BEAM_PEOPLE[run]).email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(BEAM_PEOPLE[run]).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
@@ -89,6 +100,11 @@ const intoRuins3 = async (page) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
+};
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 
 try {
@@ -133,4 +149,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains Arcane Beam: active, the monsters it holds pushed back, none drawn coming at the Mage.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Arcane Beam: active, the monsters it holds pushed back, none drawn coming at the Mage." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

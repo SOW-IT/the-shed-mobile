@@ -203,7 +203,7 @@ const traceFrames = ({ kind, starMarks, beganApartMs }) => {
   };
 };
 
-export const quiet = (page) =>
+const quiet = (page) =>
   page.evaluate(
     (frames) =>
       new Promise((done) => {

@@ -1,26 +1,39 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CHAT_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-chat-reactions");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-chat-reactions";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const REACTION = { id: "cheer", icon: "🎉" };
 
+mkdirSync(OUT, { recursive: true });
 const [watcherEmail, talkerEmail] = CHAT_PEOPLE.map((i) => person(i).email);
 const line = `plains hello ${Date.now() % 100_000}`;
 console.log(`${watcherEmail} watches ${talkerEmail} say "${line}"`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const intoPlains = async (email) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -92,4 +105,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains chat and reactions: a line and a reaction show over the fighter for both players, and Skills, Quests and Settings are tabs of one Settings card.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains chat and reactions: a line and a reaction show over the fighter for both players, and Skills, Quests and Settings are tabs of one Settings card." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

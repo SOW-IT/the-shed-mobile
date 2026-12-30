@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -8,10 +8,14 @@ import { panInto, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
 import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { centreOf, insideWindow } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-beach");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-beach";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
 // The gate walk (walkOntoPortal), on the room's clock. A step at walking speed covers about 0.3; a gate takes you
@@ -27,6 +31,7 @@ const STUCK_MOVE = 0.03;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
 
+mkdirSync(OUT, { recursive: true });
 // A fresh Warrior each run, at full HP (as plains-flyers does): the HP Forest 1's bumps take stays lost, and one Warrior
 // was felled on the ninth of ten runs.
 const RUNS = `${OUT}/.plains-beach-runs`;
@@ -41,7 +46,18 @@ console.log(`run ${run + 1}: signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
+
+const centreOf = (page, testId) =>
+  page.evaluate((id) => {
+    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+  }, testId);
 
 /** Keeps, from each frame the field draws (a dev build's `plainsTrace`), the room's clock, where the Warrior stands and the map's ground. */
 const traceFrames = () => {
@@ -158,13 +174,20 @@ const teleportFromGarden = async (page, map, title) => {
   await arriveIn(page, title);
 };
 
+const insideWindow = (page) =>
+  page.evaluate(({ width, height }) => {
+    const box = document.querySelector('[data-testid="world-map-window"]')?.getBoundingClientRect();
+    return !!box && box.top >= 0 && box.left >= 0 && box.bottom <= height && box.right <= width;
+  }, SMALL_PHONE);
+
 try {
   const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
   await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await toGarden(page);
 
   await page.getByTestId("world-map-open").click();
@@ -226,4 +249,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains beach: the World map shows The Beach on the south coast, The Forest 1's branch gate walks into The Beach 1 and its near gate back beside it, and the World map teleports a Lv. 15 player to The Beach 2.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach on the south coast, The Forest 1's branch gate walks into The Beach 1 and its near gate back beside it, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

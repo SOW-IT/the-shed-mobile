@@ -1,12 +1,17 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { MASTERY_READY_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-masteries");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-masteries";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = { landscape: { width: 844, height: 390 }, small: { width: 667, height: 375 }, portrait: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
 const BEFORE = {
@@ -16,6 +21,7 @@ const BEFORE = {
   pyroblast: /^Wildfire or White Flame, mastery, not on your path$/,
 };
 
+mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-masteries-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -57,7 +63,8 @@ try {
   const context = await browser.newContext({ ...PINNED, viewport: SIZES.landscape, deviceScaleFactor: 2 });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   for (const size of Object.keys(SIZES)) {
     await openSkills(page, size);
@@ -93,4 +100,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains masteries: two choices open under a maxed layer 3, and learning one closes the other.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains masteries: two choices open under a maxed layer 3, and learning one closes the other." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

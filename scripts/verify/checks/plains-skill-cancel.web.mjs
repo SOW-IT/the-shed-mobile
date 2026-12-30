@@ -1,11 +1,17 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_MAXED } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-skill-cancel");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-skill-cancel";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const OFF_BY = 90;
 const HOLD_MS = 900;
@@ -14,12 +20,18 @@ const AWAY_UNITS = 4;
 const SKILL_IDS = { Blink: "blink", "Group Heal": "groupheal" };
 const CANCEL_FILL = "rgba(214, 40, 40, 0.8)";
 
+mkdirSync(OUT, { recursive: true });
 const email = person(SKILLS_MAXED).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const traceFrames = () => {
   window.cancelSeen = { now: 0, charging: null, readyAt: {}, x: null };
@@ -80,7 +92,8 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await toThePlains(page);
 
@@ -157,4 +170,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains skill cancel: a ring or the attack button turns red off it, letting go there casts nothing, and a cooldown carries through the Garden.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains skill cancel: a ring or the attack button turns red off it, letting go there casts nothing, and a cooldown carries through the Garden." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

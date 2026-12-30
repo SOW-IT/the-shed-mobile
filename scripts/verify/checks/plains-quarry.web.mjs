@@ -1,14 +1,22 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, QUARRY_FRIEND, QUARRY_LEADER } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-quarry");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-quarry";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 const TAP_TRIES = 5;
+
+mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 const failures = [];
@@ -49,7 +57,8 @@ const signIn = async (who) => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await inPlace(page, "The Lantern Camp");
   if ((await page.getByTestId("plains-party").count()) > 0) {
@@ -155,4 +164,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains quarry: a party of two starts from Wilfred Teh at The Lantern Camp, goes in together, meets the first room at its average level, and leaves for The Lantern Camp.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains quarry: a party of two starts from Wilfred Teh at The Lantern Camp, goes in together, meets the first room at its average level, and leaves for The Lantern Camp." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

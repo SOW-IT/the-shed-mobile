@@ -1,11 +1,17 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CLASS_NOTICE_PERSON, CLASS_QUESTED_PERSON, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-class-notice");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-class-notice";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const TRAINERS = [
   { place: "Garden", lines: ["Archer: Josh Kim", "Rogue: Wilfred Teh"] },
@@ -25,16 +31,24 @@ const LOCKED = [
   { id: "apprentice-staff", label: "Mages only" },
 ];
 
+mkdirSync(OUT, { recursive: true });
+
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const signIn = async (who) => {
   const email = person(who).email;
   console.log(`signed in as ${email}`);
   const page = await (await browser.newContext({ ...PINNED, viewport: SCREENS[0], deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
@@ -138,4 +152,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains class notice: a Lv. 10 beginner is told where to find each trainer in the Garden and The Plains, clear of the HUD at 900x700 and 667x375; class weapons say who they're for; no notice once a quest is accepted.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains class notice: a Lv. 10 beginner is told where to find each trainer in the Garden and The Plains, clear of the HUD at 900x700 and 667x375; class weapons say who they're for; no notice once a quest is accepted." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

@@ -8,7 +8,11 @@
 // It chases only once hit: if it wanders off before the first hit lands, the Warrior walks up to it again.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_YETI_FIGHTER } from "../../lib/sweepSeedData.mjs";
-import { arg, finish } from "../../lib/webCheck.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
 
 const failures = await meetBoss({
   base: (arg("base") ?? "http://localhost:8082").replace(/\/+$/, ""),
@@ -23,4 +27,6 @@ const failures = await meetBoss({
   moves: ["stomp", "second-stomp", "breath", "avalanche", "leap"],
   farMoves: ["breath", "avalanche"],
 });
-finish(failures, "Plains Great Yeti: it came to The Mountains 3 with its banner and made its moves from up close and from further off.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Great Yeti: it came to The Mountains 3 with its banner and made its moves from up close and from further off." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

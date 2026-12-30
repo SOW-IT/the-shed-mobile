@@ -3,6 +3,7 @@
 // A seeded fighter of each class goes into The Plains 1 with nothing changed: a ring is drawn at their feet, centred
 // on them, as wide as their class's basic attack reaches (JOB_BASICS in shared/plainsJobs.ts), squashed like the
 // ground. Then the Mage turns "Attack range" off in the menu's Settings: the ring goes, and stays gone after a reload.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -10,10 +11,14 @@ import { monsterInView } from "../../lib/plainsFighter.mjs";
 import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { plainsScale } from "../../lib/plainsZoom.mjs";
 import { person, REACH_PEOPLE } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-reach-ring");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-reach-ring";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Each class's basic attack reach in units: JOB_BASICS' `reach` (src/world/plains/reachRing.test.ts pins the same four).
@@ -23,10 +28,21 @@ const TILT = 768 / 21.6 / (1376 / 24);
 // How far off a ring may be, in units: its 1.5-point edge, and the page's rounding.
 const SLACK = 0.08;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
 const inTheGarden = async (page) => {
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -37,7 +53,8 @@ const signIn = async (i) => {
   await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, person(i).email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(i).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await inTheGarden(page);
   return page;
 };
@@ -129,4 +146,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains attack range: each class's ring is its reach, round its feet, and the setting turns it off for good.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains attack range: each class's ring is its reach, round its feet, and the setting turns it off for good." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

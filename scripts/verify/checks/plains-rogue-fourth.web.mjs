@@ -6,14 +6,23 @@
 //  - On the Split Shade path: Shadow Army's three shadows stand by the Rogue, and go when their time is up. The check
 //    waits for that at the gate it came in by, having hit nothing: standing among the boars for 8 s got a Rogue killed.
 // Nothing is learned, so one of each serves every run.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
 import { drinkIfHurt, keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { FOURTH_ARMY, FOURTH_DANCE, person } from "../../lib/sweepSeedData.mjs";
-import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
-import { intoHighlands, labelOf, openSkills, ringKey, signIntoWorld } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-rogue-fourth");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-rogue-fourth";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const WIDE = { width: 900, height: 430 };
 /** Close enough to stab: inside the Rogue's reach. */
 const STAB = 1;
 /** How long, on the room's clock, each step of walking or stabbing lasts. */
@@ -23,9 +32,15 @@ const HUNT_MS = 45_000;
 /** The Rogue drinks one of the seed's Grand elixirs under this much HP while hunting: the boars felled them (CI, 18 to 21 Dec 2026). */
 const DRINK_BELOW = 200;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps, from each frame, where the Rogue is, the monsters alive, their shadows, how many shadows were drawn at most, and
 // whether a monster near them lost HP while the shadows were out.
@@ -45,7 +60,18 @@ const traceFrames = () => {
   };
 };
 
-const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
+const signIn = async (who) => {
+  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  return page;
+};
 /** Back to the Garden: through the leave menu, or the defeat card's button if a boar beat the Rogue while they hunted. */
 const backToGarden = async (page) => {
   const defeated = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
@@ -56,6 +82,35 @@ const backToGarden = async (page) => {
   }
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
+const openSkills = async (page) => {
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  await page.getByTestId("world-menu-skills").click();
+  await page.getByTestId("plains-skill-board").waitFor();
+};
+const labelOf = async (page, skill) => {
+  const node = page.getByTestId(`plains-skill-row-${skill}`);
+  return (await node.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? node.getAttribute("aria-label") : null;
+};
+/**
+ * Into The Highlands 1: its deer and boars take a Lv. 45 Rogue several stabs, where The Plains 1's snails fall to one
+ * and leave the shadows nothing to copy.
+ */
+const intoHighlands = async (page) => {
+  await teleport(page, "highlands1", "The Highlands 1");
+  await page.waitForFunction(() => window.seen.me !== null);
+  // The world's veil fades out as the map comes in: wait it out, so the pictures are of the field.
+  await page.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return veil === null || Number(getComputedStyle(veil).opacity) === 0;
+  }, undefined, { timeout: 10_000, polling: 50 });
+};
+/** The key of the ring that holds `name`, once it is ready. */
+const ringKey = (page, name) =>
+  page.waitForFunction((label) => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 /** Holds `keys` for STEP_MS of the room's clock. */
 const hold = async (page, keys) => {
   for (const key of keys) await page.keyboard.down(key);
@@ -128,4 +183,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains Rogue fourth skill: Shadow Dance's shadow and Shadow Army's three stand by their Rogue while they stab, then go.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Rogue fourth skill: Shadow Dance's shadow and Shadow Army's three stand by their Rogue while they stab, then go." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

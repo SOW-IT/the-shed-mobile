@@ -5,13 +5,18 @@
 // A phone that falls behind gives up the near air and then the spells' light, or that light first where nothing drifts.
 // A mini boss is lit as its monster is, standing, hit and dying, and the longest name fits its plate at dusk.
 // The scenes are scripted, so nothing here depends on a room.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CELLS, readLitSheets } from "../../lib/litSheetsOnPage.mjs";
-import { BASE, outFolder } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-light");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-light";
 const TIMEOUT_MS = 60_000;
 const FIRST_LOAD_MS = 180_000;
 /** A moment with a Fireball's light on the ground. */
@@ -87,6 +92,7 @@ const PAINED = ["green-snail", "blue-snail", "slime", "horned-mushroom", "cloud-
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {

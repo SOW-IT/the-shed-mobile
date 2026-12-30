@@ -1,12 +1,18 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysToward } from "../../lib/plainsWalkToGate.mjs";
 import { person, TEMPLE_FRIEND, TEMPLE_LEADER } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-temple");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-temple";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 const STEP_MS = 150;
@@ -14,6 +20,8 @@ const DRINK_BELOW_HP = 250;
 const FALL_WITHIN_MS = 90_000;
 const REVIVE_WITHIN_MS = 40_000;
 const TAP_TRIES = 5;
+
+mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();
 const failures = [];
@@ -54,7 +62,8 @@ const signIn = async (who) => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await inPlace(page, "The Outpost");
   if ((await page.getByTestId("plains-party").count()) > 0) {
@@ -207,4 +216,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains temple: a party of two starts from Daniel Kim, Not now calls it off, both ready goes in together, the friend falls, the leader gets them up, and both leave for The Outpost.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains temple: a party of two starts from Daniel Kim, Not now calls it off, both ready goes in together, the friend falls, the leader gets them up, and both leave for The Outpost." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

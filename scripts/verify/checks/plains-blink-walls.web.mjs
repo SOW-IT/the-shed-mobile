@@ -2,14 +2,20 @@
 // A Mage's Warp over a wall (Daniel, 23 Dec 2026; shared/plainsBlinkWalls.test.ts has the rules), in The Mountains 1,
 // where you arrive on the ledge above a band of rock 2 units thick. A seeded Mage walks down to the rock, which
 // stops them, and warps: they land on the ledge below it, and the room keeps them there.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { BLINK_WALLS_PERSON, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-blink-walls");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-blink-walls";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 /** How long the Mage must have stood still, in the room and on the page, before the two are compared; and how long that may take to come. */
 const QUIET_MS = 600;
@@ -17,6 +23,7 @@ const QUIET_WAIT_MS = 20_000;
 const AGAINST_IT = 1e-6;
 const still = (path) => path.every((spot) => Math.hypot(spot.x - path[0].x, spot.z - path[0].z) < 0.02);
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 try {
@@ -48,7 +55,8 @@ try {
     }),
   );
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, person(BLINK_WALLS_PERSON).email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(BLINK_WALLS_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   const toGarden = async () => {
@@ -136,4 +144,6 @@ try {
 } finally {
   await browser.close();
 }
-finish(failures, "Plains blinks over walls: a Mage stopped by rock warps over it, and the room keeps them there.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains blinks over walls: a Mage stopped by rock warps over it, and the room keeps them there." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

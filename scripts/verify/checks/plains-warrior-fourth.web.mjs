@@ -6,13 +6,22 @@
 //    Warrior is in the air, then the landing's ring and Aftershock's second.
 //  - On the Guardian Leap path: a Last Stand leaps and, landed, the Warrior stands steady (the room says until when).
 // Nothing is learned, so one of each serves every run.
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
 import { FOURTH_QUAKE, FOURTH_STAND, person } from "../../lib/sweepSeedData.mjs";
-import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
-import { intoHighlands, labelOf, openSkills, ringKey, signIntoWorld } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-warrior-fourth");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-warrior-fourth";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const WIDE = { width: 900, height: 430 };
 // Long enough past a Leap's least hold (300 ms) that letting go casts.
 const HOLD_MS = 500;
 /** A Leap's time in the air (`leapOf`): the landing's ring is drawn from then. */
@@ -24,9 +33,15 @@ const SHOCK_MS = 400;
 /** How far the Warrior must have moved to have leapt: the leap goes up to 4 units, a step far less. */
 const LEAPT = 1;
 
+mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 // Keeps, from each frame, where the Warrior is, whether they are holding a skill, every zone, until when the room says
 // they stand steady, when each frame since a zone came was drawn, and which test ids were ever in the page (a held aim is gone again once the key is up).
@@ -45,7 +60,18 @@ const traceFrames = () => {
   };
 };
 
-const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
+const signIn = async (who) => {
+  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  return page;
+};
 /** Back to the Garden: through the leave menu, or the defeat card's button if a boar beat the Warrior. */
 const backToGarden = async (page) => {
   if ((await page.getByTestId("plains-defeated").count()) > 0) await page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true }).click();
@@ -55,6 +81,31 @@ const backToGarden = async (page) => {
   }
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
+const openSkills = async (page) => {
+  await page.getByTestId("world-title").click();
+  await page.getByTestId("world-menu").waitFor();
+  await page.getByTestId("world-menu-skills").click();
+  await page.getByTestId("plains-skill-board").waitFor();
+};
+const labelOf = async (page, skill) => {
+  const node = page.getByTestId(`plains-skill-row-${skill}`);
+  return (await node.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? node.getAttribute("aria-label") : null;
+};
+const intoHighlands = async (page) => {
+  await teleport(page, "highlands1", "The Highlands 1");
+  await page.waitForFunction(() => window.seen.me !== null);
+  // The world's veil fades out as the map comes in: wait it out, so the pictures are of the field.
+  await page.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return veil === null || Number(getComputedStyle(veil).opacity) === 0;
+  }, undefined, { timeout: 10_000, polling: 50 });
+};
+/** The key of the ring that holds `name`, once it is ready. */
+const ringKey = (page, name) =>
+  page.waitForFunction((label) => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 const drew = (page, id) => page.waitForFunction((testId) => window.seen.ids[testId] === true, id, { timeout: 5_000 }).then(() => true, () => false);
 /** The zone `skill` cast, once the room's word of it is in. */
 const zoneOf = (page, skill) =>
@@ -137,4 +188,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains Warrior fourth skill: Aftershock's aim, leap, landing and second ring, and Last Stand's steadiness, in The Highlands 1.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Warrior fourth skill: Aftershock's aim, leap, landing and second ring, and Last Stand's steadiness, in The Highlands 1." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

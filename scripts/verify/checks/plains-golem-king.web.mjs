@@ -8,7 +8,11 @@
 // (plainsBossCheck.mjs, HOLD_AT).
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_GOLEM_FIGHTER } from "../../lib/sweepSeedData.mjs";
-import { arg, finish } from "../../lib/webCheck.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
 
 const failures = await meetBoss({
   base: (arg("base") ?? "http://localhost:8082").replace(/\/+$/, ""),
@@ -24,4 +28,6 @@ const failures = await meetBoss({
   farMoves: ["barrage", "star"],
   starMarks: 8,
 });
-finish(failures, "Plains Golem King: it came to The Ruins 3 with its banner and drew the marks of its moves.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Golem King: it came to The Ruins 3 with its banner and drew the marks of its moves." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

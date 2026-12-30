@@ -1,20 +1,32 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { PARTY_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-party");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-party";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const [LEADER, INVITED, ASKER] = PARTY_PEOPLE;
 // How far each fighter steps off The Plains 1's arrival spot, away from the Garden gate (intoPlains).
 const OFF_THE_GATE = 3;
 
+mkdirSync(OUT, { recursive: true });
+
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const traceFrames = () => {
   window.partySeen = { me: null, others: [] };
@@ -23,12 +35,19 @@ const traceFrames = () => {
   };
 };
 
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+
 const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   // Always from the Garden: CI runs this check three times on one backend, and a fighter picked up where the run
@@ -187,4 +206,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains party: an invite and an ask to join both make a party, the leader kicks, and leaving a party of two disbands it.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains party: an invite and an ask to join both make a party, the leader kicks, and leaving a party of two disbands it." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

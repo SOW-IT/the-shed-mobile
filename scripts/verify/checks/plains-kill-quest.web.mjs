@@ -1,12 +1,17 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, QUEST_KILLER, QUEST_KILLER_QUESTS } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { gateCleared } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-kill-quest");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-kill-quest";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const FIGHT_MS = 45_000;
 const STEP_MS = 1500;
@@ -16,10 +21,16 @@ const IN_REACH = 1.2;
 const COUNTED = "snail-trouble";
 const OTHERS = Object.keys(QUEST_KILLER_QUESTS).filter((id) => id !== COUNTED);
 
+mkdirSync(OUT, { recursive: true });
 const fighter = person(QUEST_KILLER);
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const traceFrames = () => {
   window.questSeen = { me: null, monsters: [] };
@@ -46,6 +57,15 @@ const traceFrames = () => {
     }
     return best;
   };
+};
+
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
 };
 
 const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
@@ -80,7 +100,8 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, fighter.email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -116,4 +137,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains quest tracker: a kill shows the quest it counts toward and none of the others accepted.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains quest tracker: a kill shows the quest it counts toward and none of the others accepted." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

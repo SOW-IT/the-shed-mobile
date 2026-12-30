@@ -1,20 +1,32 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-skill-ready");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-skill-ready";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const RING = "plains-skill-q";
 
+mkdirSync(OUT, { recursive: true });
 const email = person(CLASSED_PERSON).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const ringState = (ring) => {
   const box = document.querySelector(`[data-testid="${ring}"]`);
@@ -35,7 +47,8 @@ const ringState = (ring) => {
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -96,7 +109,8 @@ try {
 
   const still = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: "reduce" })).newPage();
   still.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(still, email);
+  await still.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await still.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await still.goto(`${BASE}/world`);
   await still.getByTestId("plains-me").waitFor({ state: "attached" });
   await still.getByTestId("plains-connecting").waitFor({ state: "detached" });
@@ -149,4 +163,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains skill ready: a ring fades with its sweep and no seconds while cooling, then lights up with a halo when ready, or only a gold border with Reduce Motion.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains skill ready: a ring fades with its sweep and no seconds while cooling, then lights up with a halo when ready, or only a gold border with Reduce Motion." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

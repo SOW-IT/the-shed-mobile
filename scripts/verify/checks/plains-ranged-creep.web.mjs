@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -6,9 +7,14 @@ import { CREEP_ARCHER, person } from "../../lib/sweepSeedData.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
 import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { installPlainsScale } from "../../lib/plainsZoom.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-ranged-creep");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-ranged-creep";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const CREEP_TIMEOUT_MS = 20_000;
 const ART_TILT = (768 / 1376) * (24 / 21.6);
@@ -17,12 +23,18 @@ const TOO_CLOSE = 2.5;
 const CREEP = 0.5;
 const HP_DROP = 10;
 
+mkdirSync(OUT, { recursive: true });
 const email = person(CREEP_ARCHER).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const sight = ({ tilt, target }) => {
   const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
@@ -83,7 +95,8 @@ try {
   await installPlainsScale(page);
   await page.addInitScript(traceWalker);
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -162,4 +175,6 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains ranged creep: a monster the Archer keeps shooting still walks closer.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains ranged creep: a monster the Archer keeps shooting still walks closer." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

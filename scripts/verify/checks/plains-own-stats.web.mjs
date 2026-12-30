@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -6,16 +7,22 @@ import { person, SKILLS_CLASSED } from "../../lib/sweepSeedData.mjs";
 import { keysRound } from "../../lib/plainsFighter.mjs";
 import { plainsGround, traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { plainsScale } from "../../lib/plainsZoom.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
-import { walkClearOfGate } from "../../lib/plainsSteps.mjs";
 
-const OUT = outFolder("check-plains-own-stats");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-own-stats";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const VIEWPORT = { width: 430, height: 900 };
 const LEVEL = "Lv. 16";
 const CLASS = "Warrior";
 const SKILLS = ["cleave", "rush"];
 const TRIES = 5;
+const MAP_SPAN = 24;
+const CLEAR_OF_GATE = 4;
 // The room lets go of a lock on a monster over 8 units off (LOCK_RANGE in shared/plains.ts), though the phone shows it
 // for up to a second first (LOCK_WAIT_MS in usePlainsRoom.ts). So tap one well inside that, and count a lock once it
 // has outlasted that second. A tap on one further off showed a lock that was gone by the time your card opened.
@@ -30,12 +37,18 @@ const STEPS_EACH = 20;
 // How much the ground is squashed front to back on screen (TILT in src/world/plains/plainsCamera.ts).
 const TILT = 768 / 21.6 / (1376 / 24);
 
+mkdirSync(OUT, { recursive: true });
 const email = person(SKILLS_CLASSED).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const traceFrames = () => {
   window.ownSeen = null;
@@ -93,6 +106,23 @@ const monsterInView = ({ width, height, k, tilt, within }) => {
     return { tap: { x: foot.left, y: foot.top - 10 } };
   }
   return {};
+};
+
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
+};
+
+const walkClearOfGate = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  if (await page.evaluate(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE })) return;
+  await page.keyboard.down("d");
+  await page.waitForFunction(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE });
+  await page.keyboard.up("d");
 };
 
 /**
@@ -203,7 +233,8 @@ try {
   await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -260,4 +291,6 @@ try {
   await browser.close();
 }
 
-finish(failures, `Plains own stats: the level chip, a tap on yourself and C each opened your own card at ${LEVEL} ${CLASS} with your EXP, and the tap kept your lock.`);
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? `Plains own stats: the level chip, a tap on yourself and C each opened your own card at ${LEVEL} ${CLASS} with your EXP, and the tap kept your lock.` : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

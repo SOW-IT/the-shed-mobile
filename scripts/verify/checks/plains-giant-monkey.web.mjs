@@ -4,7 +4,11 @@
 // The Warrior walks up to it round the Great Tree's stump, and again if it wanders off before the first hit lands.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_MONKEY_FIGHTER } from "../../lib/sweepSeedData.mjs";
-import { arg, finish } from "../../lib/webCheck.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
 
 const failures = await meetBoss({
   base: (arg("base") ?? "http://localhost:8082").replace(/\/+$/, ""),
@@ -18,4 +22,6 @@ const failures = await meetBoss({
   banner: "Something big stirs in The Forest 3...",
   moves: ["barrage", "star", "charge", "stomp"],
 });
-finish(failures, "Plains Giant Monkey: it came to The Forest 3 with its banner and drew the marks of its moves.");
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Giant Monkey: it came to The Forest 3 with its banner and drew the marks of its moves." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

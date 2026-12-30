@@ -6,14 +6,19 @@
 //  - those points in the pill,
 // and after "Got it", and the page loaded again, no notice and the same ranks: the save kept them.
 // Dismissing is for good, so one Warrior a run (RANKS_BACK_PEOPLE in scripts/lib/sweepSeedData.mjs).
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, RANKS_BACK_PEOPLE, RANKS_BACK_POINTS } from "../../lib/sweepSeedData.mjs";
-import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const OUT = outFolder("check-plains-ranks-back");
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-ranks-back";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const PORTRAIT = { width: 390, height: 844 };
 const SKILLS = ["cleave", "rush", "ironwall"];
@@ -21,6 +26,7 @@ const SKILLS = ["cleave", "rush", "ironwall"];
 // upgrades are open, so all 8 can be spent and the pill shows them.
 const POINTS_LEFT = 8;
 
+mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-ranks-back-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -33,7 +39,12 @@ console.log(`run ${run + 1}: signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = stepExpect(failures, OUT);
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
 
 const rankOf = async (page, skill) => (await page.getByTestId(`plains-skill-level-${skill}`).textContent()) ?? "";
 const pointsOf = async (page) => Number(/\d+/.exec((await page.getByTestId("plains-skill-points").textContent()) ?? "")?.[0] ?? NaN);
@@ -60,7 +71,8 @@ try {
   const context = await browser.newContext({ ...PINNED, viewport: PORTRAIT, deviceScaleFactor: 2 });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await signInAs(page, email);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await openSkills(page);
   const notice = page.getByTestId("plains-ranks-back");
@@ -98,4 +110,6 @@ try {
   await browser.close();
 }
 
-finish(failures, `Plains ranks back: a Warrior from before rank 5 sees every skill at 5 of 5, ${RANKS_BACK_POINTS} points back in a notice shown once, and the same after the save.`);
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? `Plains ranks back: a Warrior from before rank 5 sees every skill at 5 of 5, ${RANKS_BACK_POINTS} points back in a notice shown once, and the same after the save.` : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);
