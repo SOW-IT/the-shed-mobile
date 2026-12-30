@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
+import { BareView as View } from "../BareView";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
 import { healCircle, heldSwing, tempestOf, isJobSkillId, isLeapSkill, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
