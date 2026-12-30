@@ -186,4 +186,4 @@ try {
   await browser.close();
 }
 
-finish(failures, `Plains mini bosses: one came, named and without a banner, on ${maps.map((map) => PLAINS[map].title).join(", ")}.`);
+finish(failures, `Plains mini bosses: one came, named and without a banner, on ${maps.map((map) => PLAINS[map]?.title).join(", ")}.`);
