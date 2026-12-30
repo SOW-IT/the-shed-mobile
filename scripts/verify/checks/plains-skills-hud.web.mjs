@@ -1,38 +1,25 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_MAXED, SKILLS_SPENDER } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-skills-hud";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-skills-hud");
 const TIMEOUT_MS = 60_000;
 const PORTRAIT = { width: 430, height: 900 };
 const WIDE = { width: 932, height: 430 };
 const SMALL = { width: 667, height: 375 };
 const ROGUE_SKILLS = ["twinstab", "dodge", "fanofknives"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const openSkills = async (who, viewport) => {
   const page = await (await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(who).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
@@ -142,6 +129,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains skills HUD: rank badges at the top right, the detail panel, a confirmed spend, maxed and locked tiles, and a small landscape phone." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains skills HUD: rank badges at the top right, the detail panel, a confirmed spend, maxed and locked tiles, and a small landscape phone.");

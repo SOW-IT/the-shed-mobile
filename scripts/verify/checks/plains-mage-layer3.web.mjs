@@ -8,19 +8,15 @@
 //    and asks before switching one. The check cancels, so nothing is spent.
 //  - In The Plains 1: Singularity opens its wormhole where the Mage left; Lifeward flashes and puts wings on the
 //    Mage; Shock Step bursts where the Mage lands; Hallowed Ground aims, lands on the Mage and heals.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { LAYER3_CLAWS, LAYER3_COINS, LAYER3_PYROS, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden, drew, intoPlains, ringKey, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-mage-layer3";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-mage-layer3");
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 const WILFRED_VIEW = { width: 1280, height: 600 };
@@ -33,7 +29,6 @@ const JUMP_UNITS = 2.5;
 const LAYER3_PRICE = 50;
 const UPGRADE_PRICE = 100;
 
-mkdirSync(OUT, { recursive: true });
 // Each run's heals leave its Mages higher, and leaving saves that, so a full Mage would be healed by nothing and fail
 // the heal steps: each run (verify --repeat, CI's x3) takes the next seeded pair (CodeRabbit on #1013).
 const RUNS = `${OUT}/.plains-mage-layer3-runs`;
@@ -45,12 +40,7 @@ if (run >= LAYER3_CLAWS.length) {
 }
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Mage stands, every zone and heal, and which test ids were ever in the page
 // (a burst is gone again in under half a second).
@@ -76,17 +66,11 @@ const signIn = async (who) => {
   await context.addInitScript(traceFrames, JUMP_UNITS);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(who).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
   return page;
-};
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 /** Each upgrade and the layer 3 under it. */
 const UNDER = { tripleclaw: "clawbarrage", fireball: "pyroblast", warp: "singularity", novastep: "shockstep", guardianlight: "lifeward", sanctuary: "hallowedground" };
@@ -122,14 +106,6 @@ const previewDraws = async (page, upgrade, drawn) => {
   }
 };
 const closeSkills = (page) => page.getByTestId("plains-skills-close").click();
-const intoPlains = async (page) => {
-  await page.getByTestId("world-map-open").click();
-  await page.getByTestId("world-map-spot-plains1").click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await page.waitForFunction(() => window.seen.me !== null);
-};
 /** Walks east, away from the map's west edge, and stops facing east: a blink goes the way the Mage faces. */
 const walkEast = async (page) => {
   const from = await page.evaluate(() => window.seen.me.x);
@@ -142,14 +118,6 @@ const walkEast = async (page) => {
     return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
   }, undefined, { polling: 100 });
 };
-/** The key of the ring that holds `name`, once it is ready. */
-const ringKey = (page, name) =>
-  page.waitForFunction((label) => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
-const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 const readyToBlink = (page) => page.evaluate(() => {
   window.seen.landed = null;
   return { ...window.seen.me };
@@ -278,6 +246,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Mage layer 3: each hangs under its upgrade in the Skills window with its preview, Wilfred prices the paths at 50 and 100 and asks first, and Singularity, Lifeward, Shock Step and Hallowed Ground cast in The Plains 1." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Mage layer 3: each hangs under its upgrade in the Skills window with its preview, Wilfred prices the paths at 50 and 100 and asks first, and Singularity, Lifeward, Shock Step and Hallowed Ground cast in The Plains 1.");

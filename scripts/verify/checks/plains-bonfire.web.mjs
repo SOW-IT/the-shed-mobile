@@ -6,20 +6,16 @@
 //  - in its reach, the ring brightens, the fountain's HP pill shows over it and its aura on the Warrior, and the room
 //    heals them: their HP rises by the fountain's 12% (51) a tick, with a "+51" over them.
 // They leave full, so each run signs in as the next of BONFIRE_PEOPLE.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BONFIRE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-bonfire";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-bonfire");
 const TIMEOUT_MS = 60_000;
 const PHONE = { width: 390, height: 844 };
 // BONFIRE in shared/plainsFountain.ts, and how near its middle to stop: well inside its 1.6 reach. It moved with The
@@ -30,7 +26,6 @@ const NEAR = 0.6;
 const TWO_TICKS_MS = 35_000;
 const PER_TICK = 51;
 
-mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-bonfire-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -40,12 +35,7 @@ if (run >= BONFIRE_PEOPLE.length) {
 }
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Warrior stands, their HP, and the heal numbers over them.
 const traceFrames = () => {
@@ -58,11 +48,6 @@ const traceFrames = () => {
   };
 };
 
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-};
 /** Steps with `key` held for 120 ms on the room's clock. */
 const stepWith = async (page, key) => {
   await page.keyboard.down(key);
@@ -88,8 +73,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(BONFIRE_PEOPLE[run]).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(BONFIRE_PEOPLE[run]).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
@@ -139,6 +123,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains bonfire: walking to The Outpost's bonfire brightens its ring, shows the fountain's pill and aura, and the room heals the Warrior by the fountain's amount." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains bonfire: walking to The Outpost's bonfire brightens its ring, shows the fountain's pill and aura, and the room heals the Warrior by the fountain's amount.");

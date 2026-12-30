@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { HPBAR_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { gateCleared } from "../../lib/plainsSteps.mjs";
 
 // A monster's HP bar drops in the frame its damage number shows, not about 130 ms later when the delayed snapshots
 // the field is drawn from catch up (plains-latency report, proposal A; Daniel, 9 Dec 2026). Every frame the field
@@ -12,13 +13,7 @@ import { HPBAR_PERSON, person } from "../../lib/sweepSeedData.mjs";
 // until its own impact frame and lets it go mid-frame, and on the dev build's simulated lag (lagSim.ts, about 150 ms
 // each way), where the hit arrives after the impact frame and only taking the bar from the hit keeps it in step:
 // drawn from the delayed snapshots it drops 115-220 ms after the number there.
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-hpbar-now";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-hpbar-now");
 const TIMEOUT_MS = 60_000;
 const FIGHT_MS = 45_000;
 const STEP_MS = 1500;
@@ -31,16 +26,10 @@ const HITS = 4;
 const DRINK_BELOW_HP = 30;
 const POTION_KEY = "1";
 
-mkdirSync(OUT, { recursive: true });
 const fighter = person(HPBAR_PERSON);
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const traceFrames = () => {
   const KEEP = 3000;
@@ -115,15 +104,6 @@ const traceFrames = () => {
   };
 };
 
-const gateCleared = ({ span, clear }) => {
-  const me = document.querySelector('[data-testid="plains-minimap-me"]');
-  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
-  const board = me?.parentElement?.getBoundingClientRect();
-  const dot = me?.getBoundingClientRect();
-  if (!gate || !board || !dot) return false;
-  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
-};
-
 const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
 
 const fightUntilTimed = async (page, since) => {
@@ -156,8 +136,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, fighter.email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -208,6 +187,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains HP bars: each monster's bar drops in the frame its damage number shows." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains HP bars: each monster's bar drops in the frame its damage number shows.");

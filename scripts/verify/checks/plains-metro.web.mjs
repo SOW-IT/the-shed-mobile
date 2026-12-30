@@ -2,21 +2,15 @@
 // The Metro 1 (docs/plains/plans/metro.md, build plan, 2): down The Desert 3's stairs at Lv. 66, the line's signals green,
 // then red with the lane marked as a train comes, the train out of its tunnel and across, and a Warrior standing on the
 // line run over: a fifth of their HP gone, never the last of it, and thrown off the track. Then back up the stairs.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { mapOf, standThroughGate, strayedFromLine } from "../../lib/plainsGateStand.mjs";
 import { METRO_MAX_HP, METRO_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-metro";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-metro");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 /** A step: the keys held until the room's clock has moved this far. */
@@ -43,7 +37,6 @@ const THROWN_MS = 2_500;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
 
-mkdirSync(OUT, { recursive: true });
 const email = person(METRO_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -69,12 +62,7 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => window.seen);
 
@@ -130,8 +118,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await toGarden(page);
 
@@ -208,6 +195,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro: The Desert 3's stairs lead down to The Metro 1, its signals go red and its lane shows as a train comes, the train crosses, takes a fifth of the HP of a Warrior standing on the line, leaves them standing and throws them off it, and the stairs lead back up." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains metro: The Desert 3's stairs lead down to The Metro 1, its signals go red and its lane shows as a train comes, the train crosses, takes a fifth of the HP of a Warrior standing on the line, leaves them standing and throws them off it, and the stairs lead back up.");

@@ -4,21 +4,15 @@
 // be warned of on the ground. Each warning is photographed. On the first three maps the map's mini boss is met the same
 // way: one of it, with its name over it and no banner (docs/plains/DESIGN.md, "Mini bosses"; plains-minis visits only maps
 // on the World map).
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { nextOnMeet } from "../../lib/plainsMeet.mjs";
 import { keysToward, plainsGround, POTION_KEY } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_FIGHT_PEOPLE } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-terraces-monsters";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-terraces-monsters");
 const TIMEOUT_MS = 60_000;
 const PHONE = { width: 874, height: 402 };
 const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
@@ -33,7 +27,6 @@ const MEET_WITHIN_MS = 90_000;
 const NAMED_WITHIN_MS = 5000;
 const DRINK_BELOW_HP = 500;
 
-mkdirSync(OUT, { recursive: true });
 const { PLAINS, wayRound } = await plainsGround();
 
 /** From each frame the field draws: where the Warrior stands, and each living monster with the attack it is making. */
@@ -96,8 +89,7 @@ try {
     await context.addInitScript(traceFrames);
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
-    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await signInAs(page, email);
     await page.goto(`${BASE}/world`);
     await page.getByTestId("plains-minimap").getByText(PLAINS[map].title, { exact: true }).waitFor();
     await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
@@ -129,6 +121,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains terraces monsters: each of the six, and each map's mini boss, was struck and warned of its own attack on the ground." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains terraces monsters: each of the six, and each map's mini boss, was struck and warned of its own attack on the ground.");
