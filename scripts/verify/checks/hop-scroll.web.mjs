@@ -16,19 +16,15 @@
 // each frame's step and React render took, split by whether the camera
 // moved, and React commits a second, with the machine's load average. Those
 // numbers are printed and saved in hop-scroll.json, not judged.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, drawn, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-hop-scroll";
+const OUT = outFolder("check-hop-scroll");
 const MEASURE = process.argv.includes("--measure") || process.env.HOP_SCROLL_MEASURE === "1";
 const SECONDS = Number(arg("seconds") ?? process.env.HOP_SCROLL_SECONDS ?? 12);
 const THROTTLE = Number(arg("throttle") ?? process.env.HOP_SCROLL_THROTTLE ?? 4);
@@ -122,7 +118,6 @@ const HOOK = () => {
   requestAnimationFrame(frame);
 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const results = [];
@@ -140,18 +135,6 @@ const quantile = (values, q) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
 };
-
-/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
-const drawn = (page) =>
-  page.evaluate(() => new Promise((done) => {
-    const post = (left) => {
-      if (left === 0) return done();
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => post(left - 1);
-      channel.port2.postMessage(0);
-    };
-    post(2);
-  }));
 
 /** The same platforms every run (see hop.web.mjs): Math.random seeded. */
 const SEEDED = () => {
@@ -292,10 +275,4 @@ if (MEASURE) {
 
 await browser.close();
 writeFileSync(`${OUT}/hop-scroll.json`, `${JSON.stringify(results, null, 2)}\n`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? `Hop scroll: a frame that scrolls the page draws at most ${SCROLL_REDRAWS} platforms again (median ${results[0]?.redrawnWhenScrolled.median} of ${results[0]?.platformsDrawn}), and the ready card stays still.`
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `Hop scroll: a frame that scrolls the page draws at most ${SCROLL_REDRAWS} platforms again (median ${results[0]?.redrawnWhenScrolled?.median} of ${results[0]?.platformsDrawn}), and the ready card stays still.`);

@@ -15,23 +15,16 @@
 // that it needs water) says so and goes on. One that's ready must show.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a target is clicked at its middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-farm-animals";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-farm-animals");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 30_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -101,8 +94,7 @@ const opacityOf = (testId) =>
   }, testId);
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await id("world-title").waitFor();
   await id("world-me").waitFor({ state: "attached" });
@@ -178,10 +170,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Farm: watering shows the water with nothing over the plant, then its card, updated; the egg is picked up off the ground into the bag; a cow with milk comes to the fence and is milked there into the bag."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Farm: watering shows the water with nothing over the plant, then its card, updated; the egg is picked up off the ground into the bag; a cow with milk comes to the fence and is milked there into the bag.");

@@ -5,23 +5,16 @@
 // above them does), so a click lands at a target's middle, as a finger
 // would. The pew has no target: it's the front left pew's middle seat, at
 // 25% across and 61% down the stage (Garden.tsx's camera, any phone shape).
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-chapel-pews";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-chapel-pews");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 20_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -45,8 +38,7 @@ const waitForMe = (label) =>
   );
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await me().waitFor({ state: "attached" });
@@ -103,6 +95,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Chapel: a pew seats you and asks about Devotionals, the lectern stands you facing the room, and a second tap there asks too." : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Chapel: a pew seats you and asks about Devotionals, the lectern stands you facing the room, and a second tap there asks too.");

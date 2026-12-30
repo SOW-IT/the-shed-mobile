@@ -5,19 +5,13 @@
 // (the seed has nobody in most games, one in Swoop, two in Mystic Man and
 // five in Hop). Cards in a row keep one height. At iPhone SE and Pro Max
 // widths, light and dark. Seeded test names only.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-arcade-cards";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-arcade-cards");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const SIZES = [
@@ -26,7 +20,6 @@ const SIZES = [
 ];
 const SCHEMES = ["light", "dark"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -66,8 +59,7 @@ for (const size of SIZES) {
       }
     };
     try {
-      await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-      await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+      await signInAs(page, seed.people.admin);
       await page.goto(`${BASE}/world?sheet=arcade`);
       await id("world-arcade").waitFor();
       await id("games-playing-hop").waitFor({ timeout: 30_000 }).catch(() => {});
@@ -168,10 +160,4 @@ for (const size of SIZES) {
 }
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "The arcade's cards: logo badges off their corners, unclipped; title and best on one line; who's playing under the title for one, two and five; even rows; SE and Pro Max, light and dark."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "The arcade's cards: logo badges off their corners, unclipped; title and best on one line; who's playing under the title for one, two and five; even rows; SE and Pro Max, light and dark.");

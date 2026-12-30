@@ -8,21 +8,16 @@
 // normal. Then by mouse: the wheel zooms without scrolling the page, an
 // arrow turns the board, and a round against Bot: a chosen piece can be
 // changed, and Bot's pieces, a taken square and a used piece are ignored.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-alike";
+const OUT = outFolder("check-cafe-alike");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -31,7 +26,6 @@ const SIZES = [
 ];
 const PREVIEWS = ["alike", "alike-end", "alike-draw"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -89,8 +83,7 @@ const square = (n) => `cafe-alike-table-square-${n}`;
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 try {
@@ -325,10 +318,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces and both players' pieces on show; a first tap shows the piece and a second places it, the line and its traits are named, a drag and a pinch move the board without placing anything, taps find their squares afterwards and behind a tall piece, the board goes back to normal, the wheel zooms without scrolling the page, the arrows turn it, you choose from your own colour and can change it, Bot answers with one of its own, and Back asks first."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces and both players' pieces on show; a first tap shows the piece and a second places it, the line and its traits are named, a drag and a pinch move the board without placing anything, taps find their squares afterwards and behind a tall piece, the board goes back to normal, the wheel zooms without scrolling the page, the arrows turn it, you choose from your own colour and can change it, Bot answers with one of its own, and Back asks first.");

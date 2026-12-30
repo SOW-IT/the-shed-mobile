@@ -2,25 +2,18 @@
 // The Coins panel's podium says what a leaderboard's top 3 pay: 1st 30, 2nd
 // 20 and 3rd 10 (50, 25 and 10 before). The World's coin chip opens it; the
 // podium's words for screen readers and the "+N" over each step must agree.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-coins-podium";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-coins-podium");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const PAYS = [30, 20, 10];
 const SAID = "1st place 30 coins, 2nd place 20 coins, 3rd place 10 coins";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expectThat = (what, ok) => {
@@ -31,8 +24,7 @@ page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId).first();
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await id("world-title").waitFor();
   await id("world-coins").waitFor();
@@ -70,10 +62,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Coins podium: the World's coin chip opens the Coins panel, whose podium shows +30, +20 and +10 over 1st, 2nd and 3rd and says the same to a screen reader."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Coins podium: the World's coin chip opens the Coins panel, whose podium shows +30, +20 and +10 over 1st, 2nd and 3rd and says the same to a screen reader.");

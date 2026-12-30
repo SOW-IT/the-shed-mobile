@@ -9,22 +9,15 @@
 // leaving the World, with a back arrow to the games. In the Garden, tapping the
 // arcade walks you there and opens it, and walking away closes it. Also the Games list's coins
 // and who's playing.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-arcade-podium";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-arcade-podium");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -80,8 +73,7 @@ const openArcade = async () => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   // The Games list: coins next to the Leaderboard, and who's playing.
   await page.goto(`${BASE}/games`);
@@ -295,10 +287,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Arcade and podium: coins and who's playing on the Games list; the arcade over the World stays while you walk; a game and back to the World; the leaderboard's hub and podium inside the arcade and back to its games; walking away from the arcade closes it."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Arcade and podium: coins and who's playing on the Games list; the arcade over the World stays while you walk; a game and back to the World; the leaderboard's hub and podium inside the arcade and back to its games; walking away from the arcade closes it.");

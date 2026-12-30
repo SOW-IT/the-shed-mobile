@@ -8,24 +8,17 @@
 // of your own made and played), a shared deck added and kept off the setup's
 // grid until its list is opened, and Guess! in the offline games. On a phone held
 // upright the round is drawn sideways.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, shows, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
-const OUT = arg("out") ?? "check-guess";
+const seed = readSeed();
+const OUT = outFolder("check-guess");
 const TIMEOUT_MS = 60_000;
 const QUESTION = "Leave this game?";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -48,15 +41,9 @@ const run = async (label, options, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", timeout }).then(() => true, () => false);
 const text = async (page, testId) => ((await id(page, testId).textContent()) ?? "").trim();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).last();
@@ -269,8 +256,7 @@ await run("shared-deck", { viewport: { width: 430, height: 900 } }, async (page)
   // A Leader makes a deck public; signed out, someone adds it from the library. On the setup it isn't in the
   // deck grid: it's behind the closed Shared decks row until that's opened (Daniel, 19 Dec 2026).
   const name = `Youth camp ${Date.now() % 100000}`;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.leader)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.leader);
   await page.goto(`${BASE}/games/guess-words`);
   await id(page, "guess-library-new").click();
   await page.waitForURL(/\/games\/guess-words\/my-/);
@@ -362,10 +348,4 @@ await run("back-while-loading", { viewport: { width: 390, height: 844 } }, async
 await browser.close();
 
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; the word library lists a deck's words, searches every deck, and makes a deck of your own that a turn plays; it's drawn sideways on an upright phone and plays offline."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; the word library lists a deck's words, searches every deck, and makes a deck of your own that a turn plays; it's drawn sideways on an upright phone and plays offline.");

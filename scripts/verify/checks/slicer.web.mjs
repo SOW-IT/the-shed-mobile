@@ -15,25 +15,19 @@
 // pixels (the ink, and Back's dark disc). And the blade cuts wherever it's
 // dragged, but only one straight stretch is a combo: a fast zigzag through the
 // three tomatoes, without lifting, cuts all three for no combo.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, drawn, finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-slicer";
+const OUT = outFolder("check-slicer");
 const TIMEOUT_MS = 60_000;
 // Left alone, three pieces fall within the first few waves.
 const RUN_MS = 60_000;
 const PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "over"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const consoleErrors = [];
@@ -64,12 +58,7 @@ const run = async (label, steps, device = LANDSCAPE) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 
@@ -82,18 +71,6 @@ const id = (page, testId) => page.getByTestId(testId).first();
 // the 4 s of play it was given.
 const FRAME_MS = 16;
 const SCORE_SHOWN_FRAMES = 4;
-/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
-const drawn = (page) =>
-  page.evaluate(() => new Promise((done) => {
-    const post = (left) => {
-      if (left === 0) return done();
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => post(left - 1);
-      channel.port2.postMessage(0);
-    };
-    // Twice: a render can queue its effects behind it.
-    post(2);
-  }));
 /** The page's clock stood still (installed with page.clock.install before the page loads). */
 const standStill = async (page) => {
   await pauseClock(page);
@@ -417,10 +394,4 @@ await run("previews", async (page) => {
 
 await browser.close();
 for (const error of consoleErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Slicer: the score and Back seen during a run (landscape, turned and on a late wave), a late wave full of produce and hazards, Back mid-run by touch, a zigzag that cuts every tomato for no combo, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Slicer: the score and Back seen during a run (landscape, turned and on a late wave), a late wave full of produce and hazards, Back mid-run by touch, a zigzag that cuts every tomato for no combo, the start card, a swipe slicing three hanging tomatoes for a combo, a tap that doesn't slice, the leave dialog, three misses ending a run with Go back, a self-playing run, every preview, and a swipe down a phone held upright slicing across the turned board.");

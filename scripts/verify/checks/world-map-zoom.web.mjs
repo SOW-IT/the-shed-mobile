@@ -1,18 +1,12 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { MAP_ZOOM_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-map-zoom";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-map-zoom");
 const TIMEOUT_MS = 60_000;
 // HEIGHT in src/world/plains/worldMapLayout.ts.
 const BOARD_HEIGHT = 895;
@@ -21,18 +15,12 @@ const LEAST_LABEL_PX = 10;
 const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns", "Metro", "Terraces", "Cloudtop"];
 const QUIET_FRAMES = 6;
 
-mkdirSync(OUT, { recursive: true });
 const fighter = person(MAP_ZOOM_PERSON);
 console.log(`${fighter.email} zooms the World map out and in, pans it, and taps its places`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const boxOf = (page, id) => page.getByTestId(id).boundingBox();
 const inside = (inner, outer) => inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
@@ -74,8 +62,7 @@ const asks = async (page, spot, title) => {
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, fighter.email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").waitFor({ state: "attached" });
   await page.getByTestId("world-map-open").click();
@@ -210,6 +197,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "World map zoom: opens at today's framing, zooms out to the whole map and back in round you, pans by dragging, and its places still answer taps at every zoom." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "World map zoom: opens at today's framing, zooms out to the whole map and back in round you, pans by dragging, and its places still answer taps at every zoom.");

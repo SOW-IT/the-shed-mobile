@@ -6,19 +6,13 @@
 // chat log and chat box) stays inside the window at every size.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a pad is clicked at its middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-fullscreen";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-fullscreen");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const WINDOWS = [
@@ -28,7 +22,6 @@ const WINDOWS = [
 ];
 const HUD = ["world-title", "world-log-row", "world-chat-input"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const page = await browser.newPage({ ...PINNED, viewport: { width: WINDOWS[0].width, height: WINDOWS[0].height } });
@@ -94,8 +87,7 @@ const fills = async (scene, { name, width, height }) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -119,10 +111,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "World full screen: the Garden and a backyard fill a 1280x800, an 800x1200 and a 1920x900 window edge to edge, following the window as it resizes, with the title, chat log and chat box inside it."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "World full screen: the Garden and a backyard fill a 1280x800, an 800x1200 and a 1920x900 window edge to edge, following the window as it resizes, with the title, chat log and chat box inside it.");

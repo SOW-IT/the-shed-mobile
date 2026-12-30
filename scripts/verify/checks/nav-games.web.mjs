@@ -4,24 +4,17 @@
 // straight after World, and tapping it opens the games list, full screen like
 // the World. Signed out, on a wide screen, Games
 // stands where World would be, and the phone keeps the top bar's Games.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-nav-games";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-nav-games");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -65,8 +58,7 @@ const run = async (label, options, steps) => {
 };
 
 const signIn = async (page) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 const underWorld = (expect, keys) => {
@@ -111,10 +103,4 @@ await run("wide-signed-out", { viewport: WIDE, colorScheme: "dark" }, async ({ p
 
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Games in the menu: right under World in the sidebar and the drawer, signed in; it opens the games list. Signed out, the sidebar has Games."
-    : `${failures.length} check(s) failed.`,
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Games in the menu: right under World in the sidebar and the drawer, signed in; it opens the games list. Signed out, the sidebar has Games.");

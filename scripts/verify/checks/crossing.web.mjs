@@ -5,24 +5,18 @@
 // pausing a run, hopping side to side without getting further until Josh
 // Kim's mower noses in at the edge and he rides in, and Go back to the Games list, a run that plays itself (?autoplay=, test
 // builds only, never saved), and each still preview (?preview=).
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-crossing";
+const OUT = outFolder("check-crossing");
 const TIMEOUT_MS = 60_000;
 // Josh comes after 7 s with no new point, and takes under 3 s over it.
 const RUN_MS = 60_000;
 const COLS = 9;
 const PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const consoleErrors = [];
@@ -41,12 +35,7 @@ const run = async (label, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 /** The start card once the garden has loaded and a key can start the run. */
@@ -207,10 +196,4 @@ await run("previews", async (page) => {
 
 await browser.close();
 for (const error of consoleErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Crossing: the start card, a hop for each key, one hop for a tap and for a long swipe, the leave dialog, Josh's mower at the edge and Josh ending a run that hopped side to side, Go back, a self-playing run, and every preview."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Crossing: the start card, a hop for each key, one hop for a tap and for a long swipe, the leave dialog, Josh's mower at the edge and Josh ending a run that hopped side to side, Go back, a self-playing run, and every preview.");

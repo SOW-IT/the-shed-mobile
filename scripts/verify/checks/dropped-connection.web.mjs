@@ -4,23 +4,16 @@
 // when it goes through later it doesn't close the second entry someone has
 // started since. On a leaderboard: the podium doesn't push the rows down as
 // they arrive, and the scores already on screen stay when the connection goes.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-dropped-connection";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-dropped-connection");
+const seed = readSeed();
 // Its own name each run: one that failed part-way leaves its entry on the calendar.
 const FIRST = `Lunch ${Date.now().toString(36)}`;
 const SECOND = "Typed while the first one saved";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ ...PINNED, viewport: { width: 375, height: 667 } });
 
@@ -57,8 +50,7 @@ const button = (name) => page.getByRole("button", { name, exact: typeof name ===
 const nameField = page.getByPlaceholder("e.g. Marketing meeting");
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   await page.goto(`${BASE}/calendar`);
   await button(/^Add an event on/).click();
@@ -122,10 +114,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Dropped connection: an offline calendar save says why it waits and later leaves the next entry open, and a leaderboard loads without moving and keeps its scores offline."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Dropped connection: an offline calendar save says why it waits and later leaves the next entry open, and a leaderboard loads without moving and keeps its scores offline.");

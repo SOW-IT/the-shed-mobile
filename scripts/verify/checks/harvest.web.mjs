@@ -1,21 +1,14 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
+import { BASE, finish, outFolder, pause, readSeed, signInAs, stepExpect, until } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-harvest";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-harvest");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -37,23 +30,9 @@ const run = async (label, options, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const until = async (ok, ms = 8000) => {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    if (await ok()) return true;
-    await pause(50);
-  }
-  return ok();
-};
 const seen = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
 const score = async (page) => Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
@@ -77,8 +56,7 @@ const startByKey = async (page) => {
   await id(page, "harvest-held").waitFor();
 };
 const signIn = async (page, email) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 };
 
 await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
@@ -236,10 +214,4 @@ for (const [name, viewport, colorScheme, preview] of [
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Harvest: keys and a drag aim and drop, the leave dialog holds the crate, two alike merge for points, an overfull crate warns and ends the run, the score reaches the leaderboard, it plays signed out and offline, and Reduce Motion drops the rings."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Harvest: keys and a drag aim and drop, the leave dialog holds the crate, two alike merge for points, an overfull crate warns and ends the run, the score reaches the leaderboard, it plays signed out and offline, and Reduce Motion drops the rings.");

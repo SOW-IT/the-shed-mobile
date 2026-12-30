@@ -7,25 +7,18 @@
 // Offline: the same list, with no Sign in to press. Then two people sign in
 // on that phone, one after the other: the guest's run goes to the first and
 // not the second.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-guest-games";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-guest-games");
 const TIMEOUT_MS = 60_000;
 const SE = { width: 320, height: 568 };
 const LINE = "Sign in to put your scores on the leaderboard.";
 const BOARD_LINE = "Sign in to see the leaderboard and put your scores on it.";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -265,10 +258,4 @@ await run("offline", { viewport: SE, colorScheme: "dark" }, async ({ context, pa
 
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Games signed out: Games is in the top bar and the sidebar; Mystic Man plays to its end, a Café game is won and Guess! scores, on an iPhone SE's size and offline, with one line and a Sign in where a board would be; the guest's run goes to the first person to sign in and not the second."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Games signed out: Games is in the top bar and the sidebar; Mystic Man plays to its end, a Café game is won and Guess! scores, on an iPhone SE's size and offline, with one line and a Sign in where a board would be; the guest's run goes to the first person to sign in and not the second.");

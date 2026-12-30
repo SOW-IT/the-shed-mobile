@@ -6,23 +6,16 @@
 // answered again, and leaves no search, filter or chosen year for whoever is
 // next. The seed has one staff year, so convex/directory.test.ts and
 // convex/orgSearch.test.ts check that other years stay out.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, finish, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-people-signed-out";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-people-signed-out");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const PROMPT = "Sign in to see this page";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -169,10 +162,4 @@ await Promise.all([
 
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year, and signing out takes away what it found and leaves no search, filter or year behind."
-    : `${failures.length} check(s) failed.`,
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year, and signing out takes away what it found and leaves no search, filter or year behind.");

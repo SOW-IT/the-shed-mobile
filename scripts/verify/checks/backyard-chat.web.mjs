@@ -12,20 +12,15 @@
 // seed's week of old ones never does, however far back.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a pad is clicked at its middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { CHAT_COMINGS_PEOPLE, CHAT_VISITOR, person as sweepPerson } from "../../lib/sweepSeedData.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
+import { clickMiddle, menu } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-backyard-chat";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-backyard-chat");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const HEAR_MS = 15_000;
 // A rerun on the same backend says new lines, so an old one can't pass it.
@@ -34,7 +29,6 @@ const FROM_GARDEN = `Anyone out back? ${STAMP}`;
 const FROM_YARD = `In my backyard ${STAMP}`;
 const FROM_HOME = `Said at home ${STAMP}`;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -42,8 +36,7 @@ const person = async (email, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -57,21 +50,6 @@ const titled = ({ page }, pattern) =>
     () => true,
     () => false
   );
-const menu = async ({ page }, entry) => {
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  const item = page.getByTestId(`world-menu-${entry}`);
-  if ((await item.count()) > 0) {
-    await item.click();
-    return true;
-  }
-  await page.getByTestId("world-menu-close").click();
-  return false;
-};
-const clickMiddle = async (page, locator) => {
-  const box = await locator.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-};
 const intoHome = async (who) => {
   const here = await who.page.getByTestId("world-title").textContent();
   if (/home/i.test(here ?? "") && !/backyard/i.test(here ?? "")) return true;
@@ -306,10 +284,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Backyard: a line said at home stays in your log in the backyard, in the Garden and back again, and the Garden never sees it. The World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, showing the join and leave lines from while you're there and none of the week's old ones, and a new line while you read shows a cue."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Backyard: a line said at home stays in your log in the backyard, in the Garden and back again, and the Garden never sees it. The World's chat shows there, what you say there reaches the Garden tagged [Backyard], and it's all still there after leaving and coming back. The log pages back to the start of the week, showing the join and leave lines from while you're there and none of the week's old ones, and a new line while you read shows a cue.");

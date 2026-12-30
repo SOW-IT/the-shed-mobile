@@ -1,19 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, arg, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-studies";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-studies");
 const ADMIN = "sweep.admin@sow.org.au";
 const LEADER = "sweep.person0@sow.org.au";
 const STAMP = Date.now();
@@ -41,7 +36,6 @@ const draftNow = () => {
   return { studyId: _id, title, tagIds, parts, baseRevision: revision };
 };
 
-mkdirSync(OUT, { recursive: true });
 const failures = [];
 const expect = (what, ok) => {
   if (!ok) failures.push(what);

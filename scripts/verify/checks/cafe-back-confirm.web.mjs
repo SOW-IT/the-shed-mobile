@@ -3,25 +3,19 @@
 // screen's back button, Escape and the browser's back, in the picker,
 // mid-game and after a game. Stay keeps you where you were; Leave goes back
 // one step: out of a game to the picker, out of the picker to the Games list.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, shows, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-back-confirm";
+const OUT = outFolder("check-cafe-back-confirm");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const QUESTION = "Leave this game?";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -29,7 +23,6 @@ page.setDefaultTimeout(TIMEOUT_MS);
 const failures = [];
 const id = (testId) => page.getByTestId(testId).first();
 const question = () => page.getByText(QUESTION).first();
-const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", timeout }).then(() => true, () => false);
 const expect = async (what, ok) => {
   if (!(await ok)) {
@@ -72,8 +65,7 @@ const staysThrough = async (where, still, shot) => {
 
 try {
   if (seed) {
-    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await signInAs(page, seed.people.admin);
   }
   await page.goto(`${BASE}/games`);
   await id("games-open-cafe").press("Enter");
@@ -145,10 +137,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Games back: the back button, Escape and the browser's back each ask in the picker, mid-game and after a game, and offline; Stay keeps the screen, Leave goes back one step."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Games back: the back button, Escape and the browser's back each ask in the picker, mid-game and after a game, and offline; Stay keeps the screen, Leave goes back one step.");

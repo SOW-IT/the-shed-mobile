@@ -1,24 +1,17 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-gnome";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-gnome");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const ROUND_MS = 90_000;
 const HOLE_KEYS = ["Digit1", "Digit2", "Digit3", "KeyQ", "KeyW", "KeyE", "KeyA", "KeyS", "KeyD", "KeyZ", "KeyX", "KeyC"];
 const WORDS = new Set(["Fast!", "Quick", "Good", "Slow", "Guess"]);
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -38,12 +31,7 @@ const run = async (label, options, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
@@ -145,8 +133,7 @@ const emptyHole = async (page) => {
   return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find((hole) => !taken.has(hole));
 };
 const signIn = async (page, email) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 };
 
 await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
@@ -342,10 +329,4 @@ await run("autoplay", { viewport: { width: 390, height: 844 } }, async (page) =>
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard, it plays offline from a first open, and plain gnomes stand in for a sheet that can't load."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard, it plays offline from a first open, and plain gnomes stand in for a sheet that can't load.");

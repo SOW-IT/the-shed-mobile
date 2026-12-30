@@ -16,7 +16,7 @@
 // a failed step: the requests, the TWIG and its member go, and the tag, HR
 // profile, department and division go when the check made them.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,16 +24,11 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { DUPLICATE_STAFF, staffYearAt } from "../../lib/sweepSeedData.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-twig-absence";
+const OUT = outFolder("check-twig-absence");
 const SEED = resolve(arg("seed") ?? "sweep-seed.json");
 const seed = JSON.parse(readFileSync(SEED, "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ENV_FILE = join(dirname(SEED), "env");
@@ -64,7 +59,6 @@ const run = (fn, args, identity) => {
   }
 };
 
-mkdirSync(OUT, { recursive: true });
 const failures = [];
 const expect = (what, ok) => {
   if (!ok) failures.push(what);
@@ -162,8 +156,7 @@ const signIn = async (email) => {
   await page?.context().close();
   page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 };
 
 try {
@@ -315,10 +308,4 @@ try {
   cleanUp();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights opens on last week's TWIG with one leader approved, one declined and one with no request, on the leader's own campus for them, and keeps the campus they pick while they look at another tab."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights opens on last week's TWIG with one leader approved, one declined and one with no request, on the leader's own campus for them, and keeps the campus they pick while they look at another tab.");

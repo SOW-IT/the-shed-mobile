@@ -5,22 +5,15 @@
 // connection back, the same game is still there (the very same play area, not
 // a new one), the "Online" note shows at the top, and back in the menu it says
 // you're back online. Its back button then leads into the app.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-offline-back-online";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-offline-back-online");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -36,8 +29,7 @@ const expect = async (what, ok) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   // The offline games are fetched a moment after the app is up
   // (usePreloadOfflineGames): wait until they've fully downloaded, then go offline.
   const gamesLoaded = offlineGamesLoaded(page);
@@ -95,10 +87,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Offline back online: Snakes, Crossing, Dash and Slicer are ready to start offline, a Stack run started offline is the same run once the connection returns, the Online note shows, the menu says you're back online, and its back button leads into the app."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Offline back online: Snakes, Crossing, Dash and Slicer are ready to start offline, a Stack run started offline is the same run once the connection returns, the Online note shows, the menu says you're back online, and its back button leads into the app.");
