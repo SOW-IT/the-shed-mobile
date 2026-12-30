@@ -21,32 +21,19 @@ import type { Size } from "@/lib/games/fit";
 import { spacing } from "@/theme";
 import { worldColours } from "@/worldColours";
 import type { Look } from "@shared/world";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
+import { DIRECTION_KEYS } from "./directionKeys";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useGameLook } from "./GameCharacter";
 import { BADGE, SNAKES_PIECES } from "./snakesArt";
+import { lazyStage, useLazyStage } from "./lazyStage";
 import { Preload, Sprite } from "./Sprite";
 
 const c = worldColours.snakes;
 const PHONE_BOARD = { width: GAME_VIEWS.snakes.size, height: 640 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_SNAKES = () => newSnakes(1);
-
-const KEYS: Record<string, Dir> = {
-  ArrowLeft: "left",
-  a: "left",
-  A: "left",
-  ArrowRight: "right",
-  d: "right",
-  D: "right",
-  ArrowUp: "up",
-  w: "up",
-  W: "up",
-  ArrowDown: "down",
-  s: "down",
-  S: "down",
-};
 
 const OBSTACLE_NAMES = { rock: "a rock", pot: "a flowerpot", scarecrow: "the scarecrow" } as const;
 
@@ -64,43 +51,7 @@ const endLine = (end: SnakesEnd | null) => {
   }
 };
 
-type StageModule = typeof import("@/world/SnakesStage");
-type Stage = StageModule["SnakesStage"];
-
-let stageLoad: Promise<Stage> | null = null;
-let loadedStage: Stage | null = null;
-
-const loadStage = () =>
-  (stageLoad ??= import("@/world/SnakesStage").then(
-    ({ SnakesStage }) => (loadedStage = SnakesStage),
-    (error: unknown) => {
-      stageLoad = null;
-      throw error;
-    }
-  ));
-
-/** The garden's drawing, loaded on first use; a failed load can be tried again. */
-const useStageLoad = () => {
-  const [stage, setStage] = useState<Stage | null>(() => loadedStage);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (stage) return;
-    let live = true;
-    loadStage().then(
-      (loaded) => live && setStage(() => loaded),
-      () => live && setFailed(true)
-    );
-    return () => {
-      live = false;
-    };
-  }, [stage, attempt]);
-  const retry = useCallback(() => {
-    setFailed(false);
-    setAttempt((n) => n + 1);
-  }, []);
-  return { stage, failed, retry };
-};
+const stageLoad = lazyStage(() => import("@/world/SnakesStage").then(({ SnakesStage }) => SnakesStage));
 
 /** A small garden snake for the picker's "just the snake". */
 const SnakeBadge = () => (
@@ -138,7 +89,7 @@ export const SnakesGame = ({
     },
   });
   const look: Look | null = useGameLook("snakes");
-  const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
+  const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useLazyStage(stageLoad);
   const { run, setRun, phase, begin } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
@@ -220,7 +171,7 @@ export const SnakesGame = ({
         } else start();
         return;
       }
-      const dir = KEYS[key];
+      const dir = DIRECTION_KEYS[key];
       if (!dir) return;
       event.preventDefault();
       if (!down || event.repeat || current.phase === "over") return;

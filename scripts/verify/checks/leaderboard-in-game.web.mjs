@@ -94,7 +94,8 @@ try {
   await id("leaderboard-back").click();
   await page.waitForURL(/\/world/);
   await expect("arcade: back from the leaderboard leaves the game, to the World with the arcade open", seen("games-open-flappy"));
-  await expect("arcade: the World is there behind it", id("world-stage").isVisible());
+  await expect("arcade: the World is there behind it", seen("world-stage"));
+  await expect("arcade: the arcade is still open once the World shows", id("games-open-flappy").isVisible());
   await settled("world-arcade");
   await page.screenshot({ path: `${OUT}/arcade-after-leaderboard-back.png` });
 
