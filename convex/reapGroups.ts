@@ -46,7 +46,7 @@ const cleanName = (raw: string): string => {
   }
 };
 
-const newToken = (): string => `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "").slice(0, 40);
+const newToken = (): string => crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 
 export const nameOf = async (ctx: Ctx, member: Member): Promise<string> => {
   const profile = await latestProfileOfMember(ctx, member._id);
