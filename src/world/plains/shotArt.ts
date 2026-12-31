@@ -33,6 +33,8 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "sky-snail": { source: RAINDROP, size: 0.42, leaf: false },
   "spanner-crab": { source: SPOIL_ART["rusty-bolt"], size: 0.44, leaf: false },
   "ice-beetle": { source: SPOIL_ART["frost-shell"], size: 0.4, leaf: false },
+  squirrel: { source: SPOIL_ART.acorn, size: 0.36, leaf: false },
+  ptarmigan: { source: SNOWBALL, size: 0.34, leaf: false },
   "paper-parasol": { source: RAINDROP, size: 0.42, leaf: false },
   "mop-bucket": { source: RAINDROP, size: 0.4, leaf: false },
   snowman: { source: SNOWBALL, size: 0.46, leaf: false },

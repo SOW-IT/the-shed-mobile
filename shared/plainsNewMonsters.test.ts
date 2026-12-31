@@ -75,6 +75,10 @@ const NEW: readonly Row[] = [
   { set: 13, kind: "ice-beetle", level: 40, map: "mountains2", below: "marmot", above: "dango", coins: 2, move: "star", off: 2.5, period: 1600, tips: false },
   { set: 13, kind: "spanner-crab", level: 73, map: "metro3", below: "rust-centipede", above: "clockwork-porter", coins: 2, move: "throw", off: 3.5, period: 1400, tips: false },
   { set: 13, kind: "sky-koi", level: 74, map: "cloudtop3", below: "sky-ray", above: "thunderhead", coins: 2, move: "lunge", off: 2.6, period: 1600, tips: false },
+  { set: 14, kind: "squirrel", level: 13, map: "forest2", below: "horned-mushroom", above: "blue-slime", coins: 1, move: "throw", off: 3.5, period: 1500, tips: false },
+  { set: 14, kind: "ushabti", level: 35, map: "ruins3", below: "stone-golem", above: "mountain-goat", coins: 2, move: "cross", off: 2, period: 1400, tips: false },
+  { set: 14, kind: "ptarmigan", level: 37, map: "mountains1", below: "mountain-goat", above: "wolf", coins: 2, move: "fan", off: 4, period: 1600, tips: true },
+  { set: 14, kind: "snow-yak", level: 47, map: "mountains3", below: "yeti", above: "antlion", coins: 2, move: "breath", off: 2, period: 2200, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -89,6 +93,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 11, before: "2.17.406", hunts: [["highlands2", 2, 10], ["highlands3", 4, 10], ["mountains1", 8, 0]] },
   { set: 12, before: "2.17.406", hunts: [["caverns3", 2, 11], ["metro2", 2, 11], ["cloudtop", 8, 0]] },
   { set: 13, before: "2.17.406", hunts: [["mountains2", 2, 12], ["metro3", 2, 12], ["cloudtop3", 8, 0]] },
+  { set: 14, before: "2.17.406", hunts: [["forest2", 2, 13], ["ruins3", 2, 13], ["mountains1", 2, 13], ["mountains3", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -132,17 +137,13 @@ const levelsOf = (map: PlainsMap) => {
   return Array.from({ length: (high ?? low) - low + 1 }, (_, i) => low + i);
 };
 
-test("every level a map recommends has an ordinary monster on its list, but these, which no monster of that level suits yet", () => {
+test("every level a map recommends has an ordinary monster on its list, but these six, on maps already at their crowd cap alone", () => {
   const missing = HUNTING_MAPS.flatMap((map) => {
     const held = new Set(PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level));
     const gaps = levelsOf(map).filter((level) => !held.has(level));
     return gaps.length > 0 ? [[map, gaps] as const] : [];
   });
   expect(Object.fromEntries(missing)).toEqual({
-    forest2: [13],
-    ruins3: [35],
-    mountains1: [37],
-    mountains3: [47],
     desert1: [49],
     desert2: [54],
     desert3: [61],
@@ -150,6 +151,7 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     caverns3: [57],
     caverns4: [62],
   });
+  for (const [map] of missing) expect(monstersFor(map, 1), map).toBe(Math.ceil(monstersFor("plains1", 1) * 1.55));
 });
 
 test("every kind a map lists is of a level the map recommends (Daniel, 31 Dec 2026: \"obviously the monsters will stay in the range of the area\")", () => {

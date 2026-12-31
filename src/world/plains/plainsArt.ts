@@ -31,6 +31,10 @@ const PACKED_SHEETS = {
   ice_beetle: require("../../../assets/images/plains/ice-beetle-sheet.png") as ImageSourcePropType,
   spanner_crab: require("../../../assets/images/plains/spanner-crab-sheet.png") as ImageSourcePropType,
   sky_koi: require("../../../assets/images/plains/sky-koi-sheet.png") as ImageSourcePropType,
+  squirrel: require("../../../assets/images/plains/squirrel-sheet.png") as ImageSourcePropType,
+  ushabti: require("../../../assets/images/plains/ushabti-sheet.png") as ImageSourcePropType,
+  ptarmigan: require("../../../assets/images/plains/ptarmigan-sheet.png") as ImageSourcePropType,
+  snow_yak: require("../../../assets/images/plains/snow-yak-sheet.png") as ImageSourcePropType,
 };
 const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
 const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
@@ -373,6 +377,26 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     ...packed(PACKED_SHEETS.sky_koi, "sky-koi"),
     aspect: 1,
     width: 1.9,
+  },
+  squirrel: {
+    ...packed(PACKED_SHEETS.squirrel, "squirrel"),
+    aspect: 1,
+    width: 1.25,
+  },
+  ushabti: {
+    ...packed(PACKED_SHEETS.ushabti, "ushabti"),
+    aspect: 1,
+    width: 1.3,
+  },
+  ptarmigan: {
+    ...packed(PACKED_SHEETS.ptarmigan, "ptarmigan"),
+    aspect: 1,
+    width: 1.25,
+  },
+  "snow-yak": {
+    ...packed(PACKED_SHEETS.snow_yak, "snow-yak"),
+    aspect: 1,
+    width: 1.7,
   },
   tumbleweed: {
     source: require("../../../assets/images/plains/tumbleweed.png") as ImageSourcePropType,
@@ -783,6 +807,10 @@ export const SPOIL_ART: Record<SpoilId, Picture> = {
   "frost-shell": packedSpoil(PACKED_SHEETS.ice_beetle, "ice-beetle"),
   "rusty-bolt": packedSpoil(PACKED_SHEETS.spanner_crab, "spanner-crab"),
   "koi-scale": packedSpoil(PACKED_SHEETS.sky_koi, "sky-koi"),
+  acorn: packedSpoil(PACKED_SHEETS.squirrel, "squirrel"),
+  "faience-bead": packedSpoil(PACKED_SHEETS.ushabti, "ushabti"),
+  "white-feather": packedSpoil(PACKED_SHEETS.ptarmigan, "ptarmigan"),
+  "yak-wool": packedSpoil(PACKED_SHEETS.snow_yak, "snow-yak"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,

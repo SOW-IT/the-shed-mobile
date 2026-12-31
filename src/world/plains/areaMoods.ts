@@ -32,6 +32,7 @@ const FOREST_MONSTERS: MapMood["monsters"] = {
   pinecone: { body: require("../../../assets/images/plains/mood/forest-pinecone-body.webp") as ImageSourcePropType },
   "tree-frog": { body: require("../../../assets/images/plains/mood/forest-tree-frog-body.webp") as ImageSourcePropType },
   "ribboned-pig": { body: require("../../../assets/images/plains/mood/forest-ribboned-pig-body.webp") as ImageSourcePropType },
+  squirrel: { body: require("../../../assets/images/plains/mood/forest-squirrel-body.webp") as ImageSourcePropType },
 };
 
 const SEA_NOON: Look = {
@@ -130,6 +131,7 @@ const RUINS_MONSTERS: MapMood["monsters"] = {
   jackal: { body: require("../../../assets/images/plains/mood/ruins-jackal-body.webp") as ImageSourcePropType },
   hawk: { body: require("../../../assets/images/plains/mood/ruins-hawk-body.webp") as ImageSourcePropType, flies: true },
   haggis: { body: require("../../../assets/images/plains/mood/ruins-haggis-body.webp") as ImageSourcePropType },
+  ushabti: { body: require("../../../assets/images/plains/mood/ruins-ushabti-body.webp") as ImageSourcePropType },
 };
 
 const LATE_SNOW: Look = {
@@ -155,6 +157,7 @@ const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
   "blossom-hare": { body: require("../../../assets/images/plains/mood/alpine-blossom-hare-body.webp") as ImageSourcePropType },
   dango: { body: require("../../../assets/images/plains/mood/alpine-dango-body.webp") as ImageSourcePropType },
   "ice-beetle": { body: require("../../../assets/images/plains/mood/alpine-ice-beetle-body.webp") as ImageSourcePropType },
+  ptarmigan: { body: require("../../../assets/images/plains/mood/alpine-ptarmigan-body.webp") as ImageSourcePropType },
 };
 
 const DESERT: Look = {

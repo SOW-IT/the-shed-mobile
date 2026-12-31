@@ -50,9 +50,9 @@ try {
   expect("lit, the jackals are drawn from their lit body, not the plain sheet", (await cutsFrom(lit, "jackal-sheet")).length === 0 && (await lit.locator('img[src*="ruins-jackal-body"]').count()) > 0);
 
   const drop = await open("scene=bench-pickups-ruins3&at=3200");
-  const collars = await cutsFrom(drop, "jackal-sheet");
-  await drop.screenshot({ path: `${OUT}/3-gold-collar-dropped.png` });
-  expect(`a dropped gold collar is the spoil cell of the jackal's sheet (${JSON.stringify(collars)})`, collars.length === 1 && collars[0].clips && near(collars[0].scale, SHEET_WIDE / SPOIL_CELL));
+  const beads = await cutsFrom(drop, "ushabti-sheet");
+  await drop.screenshot({ path: `${OUT}/3-faience-bead-dropped.png` });
+  expect(`a dropped faience bead, the newest kind's spoil there, is the spoil cell of the ushabti's sheet (${JSON.stringify(beads)})`, beads.length === 1 && beads[0].clips && near(beads[0].scale, SHEET_WIDE / SPOIL_CELL));
 } catch (error) {
   failures.push(failureLine(error));
 } finally {

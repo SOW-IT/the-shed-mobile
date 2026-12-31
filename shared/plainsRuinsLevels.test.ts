@@ -30,7 +30,7 @@ const MAPS: readonly PlainsMap[] = ["ruins2", "ruins3"];
 describe("a monster for Lv. 29, 31 and 33", () => {
   test("The Ruins 2 and 3 keep their monsters and gain the new ones", () => {
     expect(PLAINS.ruins2.monsters).toEqual(["cairn", "cairn", "cairn", "cairn", "canopic-jar", "canopic-jar", "canopic-jar", "scarab", "scarab", "mummy", "mummy", "gargoyle"]);
-    expect(PLAINS.ruins3.monsters).toEqual(["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem"]);
+    expect(PLAINS.ruins3.monsters).toEqual(["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem", "ushabti"]);
   });
 
   const at = (period: number, share: number) => Math.round(period * 1000 + share * period);
@@ -109,7 +109,7 @@ describe("how many there are", () => {
 
   test.each([
     ["ruins2", 14, { cairn: 6, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 }, { cairn: 2, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 6 }],
-    ["ruins3", 11, { gargoyle: 5, jackal: 2, asp: 2, "stone-golem": 2 }, { gargoyle: 2, jackal: 2, asp: 2, "stone-golem": 5 }],
+    ["ruins3", 14, { gargoyle: 6, jackal: 2, asp: 2, "stone-golem": 2, ushabti: 2 }, { gargoyle: 2, jackal: 2, asp: 2, "stone-golem": 2, ushabti: 6 }],
   ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
     expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
@@ -119,7 +119,7 @@ describe("how many there are", () => {
   test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
       [14, 14, 17, 20, 22, 24, 24],
-      [11, 12, 15, 17, 20, 22, 22],
+      [14, 14, 15, 17, 20, 22, 22],
     ]);
     expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
       { cairn: 6, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 },
@@ -131,7 +131,7 @@ describe("how many there are", () => {
   test("a phone from before alone gets the map's number of the kinds it knows", () => {
     expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
       { cairn: 12, mummy: 2 },
-      { "stone-golem": 11 },
+      { "stone-golem": 14 },
     ]);
   });
 });

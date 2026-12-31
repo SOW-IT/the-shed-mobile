@@ -54,7 +54,7 @@ describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
       [12, 15],
       [15, 18],
     ]);
-    expect(new Set(PLAINS.forest2.monsters)).toEqual(new Set(["horned-mushroom", "blue-slime", "ribboned-pig"]));
+    expect(new Set(PLAINS.forest2.monsters)).toEqual(new Set(["horned-mushroom", "squirrel", "blue-slime", "ribboned-pig"]));
     expect(new Set(PLAINS.forest3.monsters)).toEqual(new Set(["monkey", "snake", "tree-frog", "ribboned-pig"]));
     expect([PLAINS.forest2.signpost?.quests, PLAINS.forest3.signpost?.quests]).toEqual(["forest2", "forest3"]);
   });
