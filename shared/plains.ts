@@ -3235,7 +3235,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LONG_MEADOW.layout,
     recommended: [3, 6],
     monsters: ["blue-snail", "blue-snail", "blue-snail", "blue-snail", "ladybug", "red-snail", "red-snail", "hedgehog"],
-    alone: 7,
     start: { x: -12.5, z: -1.5 },
     portals: [
       { to: "plains1", ...LONG_MEADOW.at(0.8, 6.5), side: "W", title: "The Plains 1" },
@@ -3349,7 +3348,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CROSSROADS.layout,
     recommended: [21, 24],
     monsters: ["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle"],
-    alone: 6,
     start: CROSSROADS.at(25.5, 10),
     portals: [
       { to: "highlands1", ...CROSSROADS.at(27.2, 10), side: "E", title: "The Highlands 1" },
@@ -3365,7 +3363,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: BULLS_CORNER.layout,
     recommended: [24, 27],
     monsters: ["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn"],
-    alone: 7,
     start: BULLS_CORNER.at(24, 17.5),
     portals: [
       { to: "highlands2", ...BULLS_CORNER.at(24, 19.2), side: "S", title: "The Highlands 2" },
@@ -3397,7 +3394,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FOUR_COURTS.layout,
     recommended: [27, 31],
     monsters: ["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle"],
-    alone: 8,
     // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
     start: FOUR_COURTS.at(21.4, 15.6),
     portals: [
@@ -3414,7 +3410,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: THRONE_HALL.layout,
     recommended: [31, 35],
     monsters: ["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp"],
-    alone: 6,
     start: THRONE_HALL.at(5.6, 4.2),
     // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
     portals: [{ to: "ruins2", ...THRONE_HALL.at(7, 0.6), side: "N", title: "The Ruins 2" }],
@@ -3516,7 +3511,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: SINK.layout,
     recommended: [57, 62],
     monsters: ["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil"],
-    alone: 7,
     start: SINK.at(5.6, 10.6),
     portals: [
       { to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" },
@@ -3575,7 +3569,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [50, 55],
     // Three of the easiest, two of the middle, one of the hardest: half the map is the kind met on the map before.
     monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap"],
-    alone: 8,
     start: CAVERNS_2.at(30.6, 6),
     portals: [
       { to: "cavecamp", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Lantern Camp" },
@@ -3623,7 +3616,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_4.layout,
     recommended: [60, 65],
     monsters: ["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling", "stalagmite"],
-    alone: 8,
     start: CAVERNS_4.at(30.6, 10),
     portals: [{ to: "caverns3", ...CAVERNS_4.at(33.2, 10), side: "E", title: "The Caverns 3" }],
     signpost: { ...CAVERNS_4.at(30.4, 6.6), quests: "caverns4" },
@@ -4866,7 +4858,14 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-const questKinds = (map: PlainsMap) => new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+const questKindsOn = new Map<PlainsMap, ReadonlySet<MonsterKind>>();
+const questKinds = (map: PlainsMap) => {
+  const known = questKindsOn.get(map);
+  if (known) return known;
+  const kinds = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+  questKindsOn.set(map, kinds);
+  return kinds;
+};
 
 /** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
 const LEAST_OF_A_KIND = 2;
@@ -4918,21 +4917,34 @@ const kindsHeld = (field: Field) => {
  * people leaving, or a room from before shares) evens out as kills happen.
  */
 /** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
-export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
+const SPARE_PLACES = 3;
+const leastOn = (map: PlainsMap) => {
+  const asked = questKinds(map);
+  return [...new Set(PLAINS[map].monsters)].reduce((sum, kind) => sum + (asked.has(kind) ? LEAST_OF_A_KIND : 1), 0);
+};
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + SPARE_PLACES, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
-const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, level: number) => {
+const nearestKinds = (shares: Map<MonsterKind, number>, f: Fighter) => {
+  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }));
+  const kinds = seen.length > 0 ? seen : [...shares.keys()];
+  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - f.level);
+  const least = Math.min(...kinds.map(away));
+  return kinds.filter((kind) => away(kind) === least);
+};
+
+const KEPT_OF_A_SHARE = 0.5;
+
+const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
+  if (people.length === 0) return shares;
   const asked = questKinds(map);
-  const spare = [...shares.keys()].filter((kind) => !asked.has(kind));
-  if (spare.length < 2) return shares;
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...spare.map(away));
-  const nearest = spare.filter((kind) => away(kind) === least);
-  const places = spare.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
-  const levelled = new Map(shares);
-  for (const kind of spare) levelled.set(kind, 0);
-  for (let place = 0; place < places; place++) {
-    const kind = nearest[place % nearest.length];
+  const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
+  const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
+  const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
+  const wanted = people.map((f) => nearestKinds(shares, f));
+  for (let place = 0; place < spare; place++) {
+    const nearest = wanted[place % people.length];
+    const kind = nearest[Math.floor(place / people.length) % nearest.length];
     levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
   }
   return levelled;
@@ -4942,8 +4954,7 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   const listed = PLAINS[field.map].monsters;
   const foughtListed = listed.filter(foughtHere(field));
   const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
-  const people = Object.values(field.fighters);
-  return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
+  return levelledFor(field.map, shares, Object.values(field.fighters));
 };
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
@@ -5117,9 +5128,11 @@ export const newField = (map: PlainsMap, now: number, seed: number, run?: Dungeo
 };
 
 export const addFighter = (field: Field, fighter: Fighter) => {
+  const empty = Object.keys(field.fighters).length === 0;
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
+  if (empty && hasMonsters(field.map)) dealFor(field);
   fillMonsters(field);
 };
 
@@ -5276,6 +5289,18 @@ const foughtHere = (field: Field) => {
 const regularMonsterCount = (field: Field) => {
   const fought = foughtHere(field);
   return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
+};
+
+const dealFor = (field: Field) => {
+  const shares = sharesHere(field);
+  const hurt = (m: Monster) => m.hp < MONSTERS[m.kind].hp;
+  const kept = new Map<MonsterKind, number>();
+  for (const m of field.monsters) if (listedKind(m.kind) && hurt(m)) kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
+  field.monsters = field.monsters.filter((m) => {
+    if (!listedKind(m.kind) || hurt(m)) return true;
+    kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
+    return (kept.get(m.kind) ?? 0) <= (shares.get(m.kind) ?? 0);
+  });
 };
 
 const fillMonsters = (field: Field) => {
