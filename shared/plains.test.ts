@@ -1295,6 +1295,13 @@ describe("quests", () => {
     expect(moved.quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 6, "red-snail": 0, hedgehog: 0 }, goal });
   });
 
+  test("a quest's monsters keep their order when Convex hands the saved goal back in A to Z order", () => {
+    const saved = { kills: 0, acceptedAt: 0, progress: {}, goal: { "blue-snail": 2, "green-snail": 7, sprout: 3 } };
+    expect(questGoal("snail-trouble", saved)).toBe(questGoal("snail-trouble"));
+    const changed = { ...saved, goal: { hedgehog: 1, "blue-snail": 2, mushroom: 1, "green-snail": 7, "red-snail": 1 } };
+    expect(questTargetsOf("snail-trouble", changed).map(([kind]) => kind)).toEqual(["green-snail", "blue-snail", ...(["hedgehog", "mushroom", "red-snail"] as const).toSorted((a, b) => MONSTERS[a].level - MONSTERS[b].level)]);
+  });
+
   test("a saved goal naming a monster this app doesn't know is shown as other monsters and counted from the saved progress, so it never looks ready before it is", () => {
     const saved = { kills: 3, acceptedAt: 0, progress: { ladybug: 7, "moon-moth": 3 }, goal: { ladybug: 7, "moon-moth": 5 } };
     expect(questTargetsOf("still-feeling-blue", saved)).toEqual([["ladybug", 7]]);
