@@ -4708,6 +4708,17 @@ increments".
   new and can be claimed. A save writes the new progress to `progress` (additive in the schema) and keeps `kills` and
   `killsBy` as an older app reads them, by the old goal and in step with the new, full only once the new goal is met: an
   older app shows its own goal, fills it as the new one fills, and claims when Convex will pay.
+- **Each save keeps its goal** (`QuestState.goal`, additive in the schema): Convex writes the goal `progress` is
+  measured against whenever it writes `progress`, on accept (`questAccepted`) and on every save that moves it. The app
+  shows and counts a taken quest by its saved goal (`questTargetsOf`, `questGoal`, `questProgressText`, `questReady`,
+  `questDefeated`), and by its bundled goal when the save has none, so an app from this release stays right when a later
+  release changes a goal. When Convex meets a save whose goal is not today's, it carries the progress over in proportion
+  by the saved goal, the same way as `QUEST_GOALS_BEFORE`, which now only covers saves and apps from before this
+  release; kills of a kind the saved goal asked for and today's doesn't count by the same share. A quest not taken yet
+  shows the bundled goal and takes today's on accept. A saved goal can name a monster this app doesn't know: those kinds
+  show as one "other monsters" bar with a question mark (`questOthers`), counted from the saved progress, so the quest
+  never looks ready before Convex would pay; with only unknown kinds left it reads "Beat 5 other monsters" and fills as
+  saves come in.
 - **Older apps that can't see a kind**: the room sends with each save the map's kinds that phone can't see
   (`Claim.unseen`, sent even when empty); a quest asking for one counts that save's other kills on the map toward it,
   after the kinds the phone can see. A save from a room older than this one has no `unseen` at all, so any kill on the

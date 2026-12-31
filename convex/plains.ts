@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
+import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questAccepted, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { isMasteryId, masteryRow, type MasteryId } from "../shared/plainsMasteries";
 import { canChooseClassVersion, canRaiseJobSkill, canRaiseMastery, masteryState, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills, PATH_RESET_COINS } from "../shared/plainsJobs";
@@ -29,7 +29,7 @@ import { isDungeonPlace, type DungeonPlace } from "../shared/world";
 import { dungeonJoined, dungeonWon } from "./plainsDungeon";
 
 
-const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())) });
+const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())), goal: v.optional(v.record(v.string(), v.number())) });
 const skillsShown = v.array(v.object({ id: v.string(), level: v.number() }));
 const jobValidator = v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"));
 const classQuestShown = v.object({
@@ -433,7 +433,7 @@ export const acceptQuest = mutation({
     if (!questOpen(quest, quests) && before) throw new ConvexError(`Finish "${QUESTS[before].title}" first.`);
     // Quests are taken from their own map's signpost (Daniel, 4 Dec), so only while you're in that map.
     if ((await memberByEmail(ctx, email))?.place !== QUESTS[quest].map) throw new ConvexError(`Take this quest from the signpost in ${PLAINS[QUESTS[quest].map].title}.`);
-    quests[quest] = { kills: 0, acceptedAt: now };
+    quests[quest] = questAccepted(quest, now);
     if (row) await ctx.db.patch("plainsProfiles", row._id, { quests });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), quests });
     return quests[quest];

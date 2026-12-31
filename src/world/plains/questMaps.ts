@@ -1,4 +1,4 @@
-import { areaOf, levelToEnter, MONSTERS, PLAINS_MAPS, questOpen, questReady, questsOn, questTargets, questTargetsBefore, tooLowFor, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
+import { areaOf, levelToEnter, MONSTERS, PLAINS_MAPS, questOpen, questReady, questsOn, questTargets, questTargetsBefore, questTargetsOf, tooLowFor, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
 import { isClosed } from "../../../shared/closedPlaces";
 
 type Saved = Partial<Record<QuestId, QuestState>>;
@@ -45,7 +45,7 @@ export const questsReadyIn = (saved: Saved, level: number, here: PlainsMap | nul
  * the goal also stands in for a claim saved without them. A count over the goal, should a save ever hold one, shows.
  */
 export const questDefeated = (id: QuestId, saved: QuestState): [MonsterKind, number][] => {
-  const targets = (saved.progress ? null : questTargetsBefore(id)) ?? questTargets(id);
+  const targets = saved.goal || saved.progress ? questTargetsOf(id, saved) : (questTargetsBefore(id) ?? questTargets(id));
   const kills = saved.progress ?? saved.killsBy;
   const stored = (kind: MonsterKind) => kills?.[kind] ?? (targets.length === 1 ? saved.kills : 0);
   const asked = (kind: MonsterKind) => kills === undefined || kills[kind] !== undefined;

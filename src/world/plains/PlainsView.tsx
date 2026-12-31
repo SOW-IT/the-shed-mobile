@@ -1388,7 +1388,7 @@ const QuestTracker = ({ frames, map, kills, quests, top, right }: { frames: Fram
             {QUESTS[quest.id].title}
           </Text>
           <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-            {quest.ready ? "Ready: claim at the signpost" : questProgressText(quest.id, quest.kills)}
+            {quest.ready ? "Ready: claim at the signpost" : questProgressText(quest.id, quest.kills, quests?.[quest.id])}
           </Text>
         </View>
       ))}
