@@ -145,7 +145,7 @@ it("draws each packed monster's standing, beaten and spoil cells from one sheet 
   const cells = [...Object.values(MONSTER_ART).flatMap(({ source, dying }) => [source, dying]), ...Object.values(SPOIL_ART)].filter(isCell);
   expect(new Set(cells.map(({ part }) => part))).toEqual(new Set(["standing", "dying", "spoil"]));
   for (const { sheet, of } of cells) {
-    const head = readFileSync(String(sheet)).subarray(16, 24);
+    const head = readFileSync(shown(sheet)).subarray(16, 24);
     expect({ width: head.readUInt32BE(0), height: head.readUInt32BE(4) }, of).toEqual({ width: PACKED.width, height: PACKED.height });
   }
 });
