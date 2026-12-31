@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from "react";
-import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
@@ -9,6 +9,7 @@ import { showsPain } from "./hurtLook";
 import { warned } from "./warned";
 import { useFootShade } from "./FootShade";
 import { MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
+import { isCell, PART_STYLES } from "./litSheets";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { StompBand } from "./StompBand";
@@ -249,7 +250,13 @@ const MonsterBody = ({ k, kind, level, right, hit, acting = false, hp, top, stom
         </Reanimated.View>
       ) : (
         <>
-          <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height }, pose.body]} />
+          {isCell(picture) ? (
+            <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, overflow: "hidden" }, pose.frame]}>
+              <Image source={picture.sheet} style={PART_STYLES[picture.part]} resizeMode="stretch" />
+            </Reanimated.View>
+          ) : (
+            <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height }, pose.body]} />
+          )}
           {hit ? (
             <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height }, pose.frame]}>
               <HurtFlush source={picture} lit={undefined} {...seen} />

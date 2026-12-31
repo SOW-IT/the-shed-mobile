@@ -24,6 +24,22 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins3"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-highlands1&mood=off"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-highlands1-unlit"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-pickups-ruins3&at=3200"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins3-dropped-spoil"
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
     visible:

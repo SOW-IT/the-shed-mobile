@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from "react-native";
 import { isMiniKind, plainKind, type MonsterKind } from "@shared/plains";
+import type { Picture } from "./litSheets";
 import { LIT_LAMP, MONSTER_ART, SPOIL_ART, SUGAR_CUBE } from "./plainsArt";
 
 const COCONUT_SIZE = 0.38;
@@ -12,7 +13,7 @@ const GUST = require("../../../assets/images/plains/gust.png") as ImageSourcePro
 const BOLT = require("../../../assets/images/plains/bolt.png") as ImageSourcePropType;
 
 /** What a monster throws: a coconut, or one of SHOT_ART, with dust off its hand instead of a leaf. */
-export type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
+export type ShotArt = { source: Picture; size: number; leaf: boolean };
 const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true };
 const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "golem-king": { source: BOULDER, size: 0.62, leaf: false },

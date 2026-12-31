@@ -6,7 +6,7 @@ import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { plains } from "../palette";
-import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE } from "./litSheets";
+import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, PACKED, PART_STYLES, partMask, type Picture } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 import { poolsOf } from "./moodLight";
 
@@ -22,7 +22,7 @@ vi.mock("@shared/plains", () => import("../../../shared/plains"));
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { birdsStandOut } = await import("./plainRed");
 const { mapLights, snowShare } = await import("./lighting");
-const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
+const { FIELD_ART, MONSTER_ART, SPOIL_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing?: string[]; dying?: string[]; trees?: string[]; air: string | null }>;
 
@@ -79,7 +79,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   if (look.unpainted) return wanted;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying } = MONSTER_ART[kind];
-    wanted[`${kind} body`] = `${look.prefix}${plainName(source)}-body`;
+    wanted[`${kind} body`] = `${look.prefix}${isCell(source) ? source.of : plainName(source)}-body`;
     wanted[`${kind} flies`] = String(flying !== undefined);
   }
   return wanted;
@@ -139,7 +139,25 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 });
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
-const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+const artPath = (picture: Picture) => (isCell(picture) ? `${picture.of}${picture.part === "dying" ? "-dying" : ""}` : shown(picture).split("/images/plains/")[1].replace(/\.png$/, ""));
+
+it("cuts a packed cell out of its sheet as a picture and as a silhouette's mask", () => {
+  expect(PART_STYLES.standing).toMatchObject({ width: "287.5%", height: "100%", transform: [{ translateX: "0%" }, { translateY: "0%" }] });
+  expect(PART_STYLES.dying.transform).toEqual([{ translateX: `${(-100 * 288) / 736}%` }, { translateY: "0%" }]);
+  expect(PART_STYLES.spoil).toMatchObject({ width: "460%", height: `${(100 * 256) / 139}%` });
+  expect(partMask("standing")).toBe("0% 0% / 287.5% 100% no-repeat");
+  expect(partMask("dying")).toBe(`${(100 * 288) / (736 - 256)}% 0% / 287.5% 100% no-repeat`);
+  expect(partMask("spoil")).toBe(`100% 0% / 460% ${(100 * 256) / 139}% no-repeat`);
+});
+
+it("draws each packed monster's standing, beaten and spoil cells from one sheet of PACKED's size", () => {
+  const cells = [...Object.values(MONSTER_ART).flatMap(({ source, dying }) => [source, dying]), ...Object.values(SPOIL_ART)].filter(isCell);
+  expect(new Set(cells.map(({ part }) => part))).toEqual(new Set(["standing", "dying", "spoil"]));
+  for (const { sheet, of } of cells) {
+    const head = readFileSync(shown(sheet)).subarray(16, 24);
+    expect({ width: head.readUInt32BE(0), height: head.readUInt32BE(4) }, of).toEqual({ width: PACKED.width, height: PACKED.height });
+  }
+});
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
@@ -199,7 +217,9 @@ describe("a picture in the wrong place is caught", () => {
     const { mood, eagle, yeti } = mountains();
     expect(wrong(mood)).toEqual([]);
     delete eagle.flies;
-    yeti.body = MONSTER_ART.yeti.source;
+    const plainYeti = MONSTER_ART.yeti.source;
+    if (isCell(plainYeti)) throw new Error("the yeti is drawn from a packed sheet");
+    yeti.body = plainYeti;
     expect(wrong(mood).sort()).toEqual(["eagle flies", "yeti body"]);
   });
 

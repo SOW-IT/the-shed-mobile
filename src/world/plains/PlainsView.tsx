@@ -92,6 +92,7 @@ import { api } from "../../../convex/_generated/api";
 import { GrandFx } from "./GrandFx";
 import { shakeOf } from "./grand";
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
@@ -2220,7 +2221,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
           <LitBody art={lit} right={false} flying={false} dying />
         </View>
       ) : (
-        <Image source={art.dying} style={lies} testID="plains-corpse" />
+        <ArtImage picture={art.dying} style={lies} testID="plains-corpse" />
       )}
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
@@ -2749,7 +2750,7 @@ const Effects = ({ frames, cam, view, bagAt }: { frames: Frames<FieldView>; cam:
           y = head.y + (bagAt.y - head.y) * p;
           scale = 1 - 0.7 * p;
         }
-        return <Image key={e.id} source={SPOIL_ART[e.item]} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * SPOIL_ASPECT, transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
+        return <ArtImage key={e.id} picture={SPOIL_ART[e.item]} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * SPOIL_ASPECT, transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
       })}
     </View>
   );

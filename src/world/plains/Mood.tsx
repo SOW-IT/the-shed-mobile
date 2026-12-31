@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp } from "react-native";
+import { Image, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
 import Reanimated, { runOnJS, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
@@ -11,8 +11,9 @@ import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./fra
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { mapLights } from "./lighting";
-import { GLOW_SIZE, GLOW_STYLES, sheetStyle } from "./litSheets";
+import { GLOW_SIZE, GLOW_STYLES, isCell, partMask, sheetStyle, type Picture } from "./litSheets";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
+import { ArtImage } from "./ArtImage";
 import { leftAfter, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, type Cut, type MoodLight } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
@@ -107,13 +108,13 @@ const litPlace = (art: MoodArt, { right, flying, dying }: Seen) => sheetStyle(ar
 export const LitBody = ({ art, right, flying, dying = false }: Seen & { art: MoodArt }) => <Image source={art.body} resizeMode="stretch" style={litPlace(art, { right, flying, dying })} />;
 
 /** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
-const Silhouette = ({ source, colour, style, testID }: { source: ImageSourcePropType; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
-  if (Platform.OS !== "web") return <Image source={source} tintColor={colour} style={style} resizeMode="stretch" testID={testID} />;
-  const cut = `url("${Asset.fromModule(source as number).uri}") 0 0 / 100% 100% no-repeat`;
+const Silhouette = ({ source, colour, style, testID }: { source: Picture; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
+  if (Platform.OS !== "web") return <ArtImage picture={source} tint={colour} style={style} resizeMode="stretch" testID={testID} />;
+  const cut = isCell(source) ? `url("${Asset.fromModule(source.sheet as number).uri}") ${partMask(source.part)}` : `url("${Asset.fromModule(source as number).uri}") 0 0 / 100% 100% no-repeat`;
   return <View style={[style, webStyle({ backgroundColor: colour, mask: cut, WebkitMask: cut })]} testID={testID} />;
 };
 
-export const HurtFlush = ({ source, lit, right, flying, dying = false }: Seen & { source: ImageSourcePropType; lit: MoodArt | undefined }) => (
+export const HurtFlush = ({ source, lit, right, flying, dying = false }: Seen & { source: Picture; lit: MoodArt | undefined }) => (
   <Silhouette source={lit ? lit.body : source} colour={colours.hurtFlush} style={[lit ? litPlace(lit, { right, flying, dying }) : styles.whole, styles.flush]} testID="plains-monster-hurt" />
 );
 

@@ -143,15 +143,17 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
 };
 
 /** `side`: the side of the picture the sun is on, -1 its left. A monster looking the other way is drawn mirrored. */
-const paintSprite = async ({ src, side, rim, cool, size, shade: shadeHex, sun: sunHex, vivid = 1 }) => {
+const paintSprite = async ({ src, crop, side, rim, cool, size, shade: shadeHex, sun: sunHex, vivid = 1 }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
-  const art = await load(src);
+  const loaded = await load(src);
+  const from = crop ?? { x: 0, y: 0, w: loaded.width, h: loaded.height };
+  const art = { width: from.w, height: from.h };
   // Never bigger than it was painted.
   const scale = Math.min(1, size / Math.max(art.width, art.height));
   const w = Math.round(art.width * scale);
   const h = Math.round(art.height * scale);
   const [canvas, c] = sheet(w, h);
-  c.drawImage(art, 0, 0, w, h);
+  c.drawImage(loaded, from.x, from.y, from.w, from.h, 0, 0, w, h);
   const pixels = c.getImageData(0, 0, w, h);
   const { data } = pixels;
   const alpha = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : data[(y * w + x) * 4 + 3] / 255);
@@ -369,8 +371,14 @@ for (const [name, { ground = {}, fields }] of looks)
   for (const { sunny } of [ground, ...Object.values(fields)])
     if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
+const pictureOf = (name) => {
+  if (existsSync(join(ART, `${name}.png`))) return { src: uri(`${name}.png`) };
+  const dying = name.endsWith("-dying");
+  const kind = dying ? name.slice(0, -"-dying".length) : name;
+  return { src: uri(`${kind}-sheet.png`), crop: PACKED.parts[dying ? "dying" : "standing"] };
+};
 const game = async (path) => (await runnerImport(fileURLToPath(new URL(`../${path}`, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
-const [plainsMaps, { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE }] = await Promise.all([game("shared/plains.ts"), game("src/world/plains/litSheets.ts")]);
+const [plainsMaps, { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, PACKED }] = await Promise.all([game("shared/plains.ts"), game("src/world/plains/litSheets.ts")]);
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ ...PINNED });
@@ -392,7 +400,7 @@ try {
     for (const name of standing.filter((one) => !one.endsWith(FLYING))) {
       const flies = standing.includes(name + FLYING);
       const pictures = { standing: name, flying: name + FLYING, dying: dying.find((one) => basename(one) === `${basename(name)}-dying`) };
-      const cellsOf = (cells) => cellsFor(cells, flies).map(({ pose, side }) => ({ src: uri(`${pictures[pose]}.png`), side: side === "left" ? -1 : 1 }));
+      const cellsOf = (cells) => cellsFor(cells, flies).map(({ pose, side }) => ({ ...pictureOf(pictures[pose]), side: side === "left" ? -1 : 1 }));
       sizes.push(await save(`${prefix}${basename(name)}-body`, page.evaluate(paintSheet, { painter: "sprite", cells: cellsOf(BODY_CELLS).map((cell) => ({ ...cell, size: big[basename(name)] ?? 256, ...sprite })), gap: CELL_GAP, quality: 0.88 })));
     }
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSheet, { painter: "sprite", cells: [{ src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool * TREE_SHADE, vivid: TREE_VIVID }], quality: 0.88 })));

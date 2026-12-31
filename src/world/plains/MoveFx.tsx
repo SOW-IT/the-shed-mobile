@@ -6,6 +6,7 @@ import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { inPlainRed } from "./plainRed";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { EDGE_ONLY, Streak } from "./fxParts";
 import { BOULDER, type ShotArt, shotArtOf } from "./shotArt";
@@ -441,7 +442,7 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
     return (
       <View pointerEvents="none" testID="plains-move-shot" style={[styles.centre, { left: at.x, top: at.y, zIndex: depthOf(z) + 1 }]}>
         {kind === "cave-wisp" ? (
-          <Image source={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
+          <ArtImage picture={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
         ) : (
           [0, 1, 2, 3, 4, 5, 6].map((i) => {
             const angle = i * 2.4;
@@ -467,7 +468,7 @@ const FallingBone = ({ cam, shot, from, high, flown }: { cam: PlainsCamera; shot
   const size = BONE_SIZE * cam.k;
   return (
     <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">
-      <Image source={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
+      <ArtImage picture={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
     </View>
   );
 };
@@ -546,7 +547,7 @@ const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from
           }}
         />
       ) : null}
-      <Image source={art.source} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
+      <ArtImage picture={art.source} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
     </View>
   );
 };

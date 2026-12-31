@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from "react-native";
 import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
+import type { Picture } from "./litSheets";
 import { TREE_HALF } from "./treeSize";
 
 /**
@@ -9,9 +10,17 @@ import { TREE_HALF } from "./treeSize";
  */
 export type EyeSpot = { x: number; y: number; gap: number };
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType; sealed?: ImageSourcePropType };
+type MonsterArt = { source: Picture; dying: Picture; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType; sealed?: ImageSourcePropType };
 
 const SNAIL_ASPECT = 229 / 256;
+
+const PACKED_SHEETS = {
+  bagpipe: require("../../../assets/images/plains/bagpipe-sheet.png") as ImageSourcePropType,
+  canopic_jar: require("../../../assets/images/plains/canopic-jar-sheet.png") as ImageSourcePropType,
+  jackal: require("../../../assets/images/plains/jackal-sheet.png") as ImageSourcePropType,
+};
+const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
+const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
 
 type MiniOf = keyof typeof MINI_BOSSES;
 type ListedKind = Exclude<MonsterKind, MiniKind>;
@@ -273,20 +282,17 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     width: 1.15,
   },
   bagpipe: {
-    source: require("../../../assets/images/plains/bagpipe.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/bagpipe-dying.png") as ImageSourcePropType,
+    ...packed(PACKED_SHEETS.bagpipe, "bagpipe"),
     aspect: 1,
     width: 1.15,
   },
   "canopic-jar": {
-    source: require("../../../assets/images/plains/canopic-jar.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/canopic-jar-dying.png") as ImageSourcePropType,
+    ...packed(PACKED_SHEETS.canopic_jar, "canopic-jar"),
     aspect: 1,
     width: 1.05,
   },
   jackal: {
-    source: require("../../../assets/images/plains/jackal.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/jackal-dying.png") as ImageSourcePropType,
+    ...packed(PACKED_SHEETS.jackal, "jackal"),
     aspect: 1,
     width: 1.2,
   },
@@ -682,7 +688,10 @@ export const MONSTER_ART = {
 
 export const SPOIL_ASPECT = 139 / 160;
 
-export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
+export const SPOIL_ART: Record<SpoilId, Picture> = {
+  "pipe-reed": packedSpoil(PACKED_SHEETS.bagpipe, "bagpipe"),
+  "painted-shard": packedSpoil(PACKED_SHEETS.canopic_jar, "canopic-jar"),
+  "gold-collar": packedSpoil(PACKED_SHEETS.jackal, "jackal"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,
@@ -717,9 +726,6 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "scarab-shell": require("../../../assets/images/plains/scarab-shell.png") as ImageSourcePropType,
   "stone-horn": require("../../../assets/images/plains/stone-horn.png") as ImageSourcePropType,
   "asp-fang": require("../../../assets/images/plains/asp-fang.png") as ImageSourcePropType,
-  "pipe-reed": require("../../../assets/images/plains/pipe-reed.png") as ImageSourcePropType,
-  "painted-shard": require("../../../assets/images/plains/painted-shard.png") as ImageSourcePropType,
-  "gold-collar": require("../../../assets/images/plains/gold-collar.png") as ImageSourcePropType,
   "grey-feather": require("../../../assets/images/plains/grey-feather.png") as ImageSourcePropType,
   "mop-head": require("../../../assets/images/plains/mop-head.png") as ImageSourcePropType,
   "jelly-tendril": require("../../../assets/images/plains/jelly-tendril.png") as ImageSourcePropType,
