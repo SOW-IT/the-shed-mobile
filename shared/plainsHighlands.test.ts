@@ -74,8 +74,8 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
 
   test("two of the easier monster spawn for each harder one: deer and boars, boars and hawks, hawks and bulls", () => {
     expect(PLAINS.highlands1.monsters).toEqual(["deer", "deer", "deer", "deer", "boar", "boar", "snake", "bagpipe"]);
-    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle"]);
-    expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn"]);
+    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle", "wildcat"]);
+    expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn", "wildcat"]);
   });
 
   test("pines and round trees stand along the edges", () => {

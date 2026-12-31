@@ -98,6 +98,7 @@ const HIGHLAND_MONSTERS: MapMood["monsters"] = {
   cairn: { body: require("../../../assets/images/plains/mood/highlands-cairn-body.webp") as ImageSourcePropType },
   snake: { body: require("../../../assets/images/plains/mood/highlands-snake-body.webp") as ImageSourcePropType },
   bagpipe: { body: require("../../../assets/images/plains/mood/highlands-bagpipe-body.webp") as ImageSourcePropType },
+  wildcat: { body: require("../../../assets/images/plains/mood/highlands-wildcat-body.webp") as ImageSourcePropType },
 };
 
 const RUINS: Look = {
@@ -148,6 +149,7 @@ const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
   wolf: { body: require("../../../assets/images/plains/mood/alpine-wolf-body.webp") as ImageSourcePropType },
   eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, flies: true },
   "snow-penguin": { body: require("../../../assets/images/plains/mood/alpine-snow-penguin-body.webp") as ImageSourcePropType },
+  marmot: { body: require("../../../assets/images/plains/mood/alpine-marmot-body.webp") as ImageSourcePropType },
 };
 
 const DESERT: Look = {

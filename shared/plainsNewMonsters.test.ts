@@ -39,7 +39,7 @@ import { WALK_SPEED } from "./world";
 
 const T0 = 1_000_000;
 
-type Row = { set: number; kind: MonsterKind; level: number; map: PlainsMap; also?: readonly PlainsMap[]; below: MonsterKind; above: MonsterKind; coins: number; move: MoveKind | null; off: number; period: number; tips: boolean };
+type Row = { set: number; kind: MonsterKind; level: number; map: PlainsMap; also?: readonly PlainsMap[]; guestOnly?: true; below: MonsterKind; above: MonsterKind; coins: number; move: MoveKind | null; off: number; period: number; tips: boolean };
 const NEW: readonly Row[] = [
   { set: 2, kind: "pinecone", level: 10, map: "forest1", below: "mushroom", above: "slime", coins: 1, move: null, off: 0, period: 1300, tips: true },
   { set: 2, kind: "tree-frog", level: 17, map: "forest3", below: "monkey", above: "snake", coins: 1, move: "leap", off: 3, period: 1600, tips: true },
@@ -69,6 +69,9 @@ const NEW: readonly Row[] = [
   { set: 9, kind: "antlion", level: 48, map: "desert1", below: "scorpion", above: "tumbleweed", coins: 2, move: "breath", off: 2, period: 1200, tips: false },
   { set: 10, kind: "pangolin", level: 60, map: "caverns3", also: ["caverns4"], below: "quartz-tortoise", above: "cave-wisp", coins: 2, move: "fan", off: 4, period: 1800, tips: true },
   { set: 10, kind: "cave-toad", level: 64, map: "caverns4", below: "spiderling", above: "stalagmite", coins: 2, move: "breath", off: 2, period: 1600, tips: true },
+  { set: 11, kind: "wildcat", level: 24, map: "highlands2", also: ["highlands3"], below: "hawk", above: "haggis", coins: 1, move: "lunge", off: 2.6, period: 1600, tips: true },
+  { set: 11, kind: "marmot", level: 39, map: "mountains1", below: "wolf", above: "eagle", coins: 2, move: "burrow", off: 4, period: 1400, tips: false },
+  { set: 11, kind: "firefly", level: 50, map: "caverns2", guestOnly: true, below: "glow-worm", above: "mole", coins: 2, move: "star", off: 2, period: 900, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -80,6 +83,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 8, before: "2.17.406", hunts: [["highlands1", 4, 7], ["ruins2", 2, 7], ["ruins3", 8, 0]] },
   { set: 9, before: "2.17.406", hunts: [["mountains3", 2, 8], ["desert1", 4, 8], ["caverns1", 8, 0]] },
   { set: 10, before: "2.17.406", hunts: [["caverns3", 2, 9], ["caverns4", 4, 9], ["caverns4", 8, 0]] },
+  { set: 11, before: "2.17.406", hunts: [["highlands2", 2, 10], ["highlands3", 4, 10], ["mountains1", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -131,18 +135,16 @@ test("every level a map recommends has an ordinary monster on its list, but thes
   });
   expect(Object.fromEntries(missing)).toEqual({
     forest2: [13],
-    highlands2: [24],
-    highlands3: [24],
     ruins1: [23, 25],
     ruins3: [35],
-    mountains1: [35, 37, 39],
-    mountains2: [39, 40, 41],
+    mountains1: [35, 37],
+    mountains2: [40, 41],
     mountains3: [47],
     desert1: [49],
     desert2: [53, 54, 56],
     desert3: [60, 61],
     caverns1: [50],
-    caverns2: [50, 55],
+    caverns2: [55],
     caverns3: [55, 57],
     caverns4: [62],
     metro2: [70],
@@ -160,7 +162,9 @@ describe.each(HUNTING_MAPS.flatMap((map) => (PLAINS[map].guests ?? []).map((kind
     expect(levelsOf(map)).toContain(MONSTERS[kind].level);
     expect(PLAINS[map].monsters.filter((other) => other !== kind && MONSTERS[other].level === MONSTERS[kind].level)).toEqual([]);
     expect(PLAINS[map].monsters.filter((other) => other === kind)).toHaveLength(1);
-    expect(HUNTING_MAPS.filter((one) => one !== map && PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind)).length).toBeGreaterThan(0);
+    const homes = HUNTING_MAPS.filter((one) => one !== map && PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind));
+    if (NEW.some((row) => row.kind === kind && row.guestOnly)) expect(homes).toEqual([]);
+    else expect(homes.length).toBeGreaterThan(0);
   });
 
   test("is asked for by no quest there, so the quests and their EXP stay as they were", () => {
@@ -169,9 +173,10 @@ describe.each(HUNTING_MAPS.flatMap((map) => (PLAINS[map].guests ?? []).map((kind
   });
 });
 
-describe.each(NEW)("the $kind", ({ set, kind, level, map, also = [], below, above, coins, move, off, period, tips }) => {
-  test("lives on its maps, whose levels hold its own, and visits any other only as a guest", () => {
-    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map, ...also]);
+describe.each(NEW)("the $kind", ({ set, kind, level, map, also = [], guestOnly, below, above, coins, move, off, period, tips }) => {
+  test("lives on its maps, whose levels hold its own, and visits any other only as a guest (a new monster too slow for any map's quests only visits)", () => {
+    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual(guestOnly ? [] : [map, ...also]);
+    if (guestOnly) expect(PLAINS[map].guests).toContain(kind);
     for (const home of [map, ...also]) {
       expect(level, home).toBeGreaterThanOrEqual(PLAINS[home].recommended[0]);
       expect(level, home).toBeLessThanOrEqual(levelOn(home));

@@ -102,7 +102,7 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
   });
 
   test("three of the easiest, two of the middle and one of the hardest on each; five quests each (they span 5 levels, 15 Dec), 8/5/2, 15/10/5, 24/16/8, 27/18/9 and 33/22/11 kills of the map's mix", () => {
-    expect(PLAINS.caverns2.monsters).toEqual(["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap", "sand-worm"]);
+    expect(PLAINS.caverns2.monsters).toEqual(["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap", "sand-worm", "firefly"]);
     expect(PLAINS.caverns3.monsters).toEqual(["pale-newt", "pale-newt", "pale-newt", "crystal-crab", "crystal-crab", "boulder-bug", "quartz-tortoise", "pangolin"]);
     for (const map of ["caverns2", "caverns3"] as const) {
       const kinds = [...new Set(firstKinds(map))];

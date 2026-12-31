@@ -292,9 +292,9 @@ _Avoid_: Beach (alone, for these maps), coast
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
 Highlands 1 (Lv. 18-21, deer that bound, boars that charge and bagpipes that
 blast a cone of drone, with snakes as guests), The Highlands 2
-(Lv. 21-24, boars, hawks that dive and thistles that throw burrs) and The
-Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that bound onto you
-and cairns that throw three pebbles), each reached through the far portal of the
+(Lv. 21-24, boars, hawks that dive, thistles that throw burrs and wildcats that
+pounce) and The Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that
+bound onto you, cairns that throw three pebbles and wildcats), each reached through the far portal of the
 one before.
 Since the Ruins opened, The Highlands 3 is off the main road; its far gate
 leads on to The Desert.
@@ -312,8 +312,8 @@ guests), each reached through the far portal of the one before. The Golem King i
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
-The Mountains 2 (Lv. 39-43, wolves and eagles that dive, with penguins as
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt, wolves that lunge and marmots that burrow up under you),
+The Mountains 2 (Lv. 39-43, wolves and eagles that dive, with penguins and marmots as
 guests) and The Mountains 3
 (Lv. 43-47, eagles, penguins that slide at you on their bellies, snow foxes that
 lunge, snowmen that throw snowballs and yetis that slam), each reached through the far portal of
@@ -380,8 +380,8 @@ _Avoid_: dig, tunnel
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 glow-worms, with antlions as guests), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
-glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
-guests), or down The Desert
+glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms and
+fireflies as guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
 newts, crystal crabs, boulder bugs, quartz tortoises that fling shards and
 pangolins that flick their scales) is beyond it, and The Caverns 4 (Lv. 60-65,
@@ -646,7 +646,7 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026), set 10 the pangolin and cave toad (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026), set 10 the pangolin and cave toad (31 Dec 2026), set 11 the wildcat, marmot and firefly (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Guest**:
