@@ -1,9 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { REAP_LIMITS } from "../shared/reapGroups";
 import type { StudyPart } from "../shared/studies";
 import { ADMIN, asUser, campusSetup, LEADER, pinClock, type T } from "../test/convexFixture";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { NOTES_AT_ONCE } from "./studyNoteData";
 
 pinClock();
 
@@ -196,6 +197,24 @@ describe("notes belong to the member", () => {
     expect((await stored(t)).map(({ text }) => text).sort()).toEqual(["Ann again", "From Bo", "Only Bo"]);
     await t.mutation(internal.account.wipe, { userId: bo.userId });
     expect((await stored(t)).map(({ text }) => text)).toEqual(["Ann again"]);
+  });
+
+  test("more notes than fit in one go are all moved, and all deleted", async () => {
+    vi.useFakeTimers();
+    const base = await setup();
+    const { t, ann, bo, groupId, studyId } = base;
+    const many = 2 * NOTES_AT_ONCE + 5;
+    await t.run(async (ctx) => {
+      for (let n = 0; n < many; n++) {
+        await ctx.db.insert("studyNotes", { groupId, studyId, memberId: bo.memberId, userId: bo.userId, partId: "p1", questionId: `old${n}`, question: "Old", text: "Mine", shared: false, fromMerge: false });
+      }
+    });
+    await merge(t, bo.memberId, ann.memberId);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await stored(t)).filter(({ memberId }) => memberId === ann.memberId)).toHaveLength(many);
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: ann.memberId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await stored(t)).toEqual([]);
   });
 
   test("the second note can be deleted, by its writer and nobody else, until the group ends", async () => {

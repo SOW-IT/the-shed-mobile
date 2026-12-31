@@ -1,11 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { REAP_LIMITS } from "../shared/reapGroups";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { type Ctx, optionalUser } from "./model";
 import { placesIn } from "./reapGroupPeople";
 import { groupForMe, nameOf, requireOpen, studyIdsOf } from "./reapGroups";
-import { noteOn } from "./studyNoteData";
+import { noteOn, settleStudyNotes } from "./studyNoteData";
 
 type Group = Doc<"reapGroups">;
 
@@ -157,6 +157,15 @@ export const removeMerged = mutation({
     if (!reading || !note.fromMerge || note.memberId !== reading.me._id) return null;
     requireOpen(reading.group);
     await ctx.db.delete("studyNotes", noteId);
+    return null;
+  },
+});
+
+export const settleRest = internalMutation({
+  args: { from: v.id("attendanceMembers"), into: v.union(v.id("attendanceMembers"), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { from, into }) => {
+    await settleStudyNotes(ctx, from, into);
     return null;
   },
 });

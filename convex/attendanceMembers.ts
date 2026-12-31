@@ -37,7 +37,7 @@ import { recountEventAttendance } from "./attendanceCounts";
 import { Doc, Id } from "./_generated/dataModel";
 import { accountsOfMember, keepAccountsOn, letGoOfAccounts, moveKeptAccounts } from "./memberAccounts";
 import { moveReapGroups, takeOutOfReapGroups } from "./reapGroupPeople";
-import { deleteStudyNotesOf, moveStudyNotes } from "./studyNoteData";
+import { settleStudyNotes } from "./studyNoteData";
 import { deleteMember, insertMember, memberCount } from "./memberCount";
 import { memberRoleResolver, memberRolesFor } from "./memberRoles";
 import { photoFor } from "./photo";
@@ -804,7 +804,7 @@ export const remove = mutation({
     }
     await letGoOfAccounts(ctx, memberId);
     await takeOutOfReapGroups(ctx, memberId);
-    await deleteStudyNotesOf(ctx, memberId);
+    await settleStudyNotes(ctx, memberId, null);
     await deleteMember(ctx, memberId);
     await logAttendanceAction(ctx, {
       actorEmail,
@@ -1177,7 +1177,7 @@ export const merge = mutation({
     await keepAccountsOn(ctx, accounts, survivor.row._id);
     await moveKeptAccounts(ctx, victim.row._id, survivor.row._id);
     await moveReapGroups(ctx, victim.row._id, survivor.row._id);
-    await moveStudyNotes(ctx, victim.row._id, survivor.row._id);
+    await settleStudyNotes(ctx, victim.row._id, survivor.row._id);
     await deleteMember(ctx, victim.row._id);
 
     await logAttendanceAction(ctx, {
