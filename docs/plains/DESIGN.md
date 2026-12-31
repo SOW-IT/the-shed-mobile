@@ -4533,3 +4533,24 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8); the `plains-monster-crowds` iPhone check opens
   the crowd bench with each map's own kinds (`e2e-plains-dark?scene=bench-spells-<map>`) on The Highlands 1, The Ruins 2
   and The Ruins 3 and takes a screenshot of each, so every new walk runs on an iPhone.
+
+## Packed monster pictures as built (31 Dec 2026, `feat/plains-packed-art`)
+
+An update holds at most 1,000 files (CI stops at 975), and every level of every map wants about thirty more monsters.
+A new monster's standing picture, beaten picture and spoil now share one sheet, `<monster>-sheet.png`: standing at
+0, beaten at 288 and the spoil at 576, on 736 by 256 (`PACKED` in `litSheets.ts`). A monster costs 1 file and its lit
+bodies, not 3 and its lit bodies.
+
+- **Drawing**: `ArtImage` draws a file as before, or a cell as a clipping view round the whole sheet, laid at a
+  percentage size and moved by a percentage (`PART_STYLES`), the same move the lit sheets make. Every place a monster's
+  or a spoil's picture is drawn takes either: the dropped spoil, the bag and shop tiles, the quest card, the corpse,
+  thrown spoils, the archer's hawk and the native silhouette tint; `MonsterArt` keeps its own animated branch, and the
+  web's silhouette cuts its mask the same way (`partMask`).
+- **Older kinds** keep their own files. Released apps never load a new kind's art: they don't know it, and the room
+  hides it from them.
+- **Baking**: `scripts/plains-mood.mjs` reads a packed monster's cells from its sheet; the lit pictures came out the same.
+- **First packed**: the bagpipe, the canopic jar and the jackal (9 pictures, 3 sheets).
+- **Checks**: `mapMoods.test.ts` (sheet sizes, cell styles and masks); the `plains-packed-art` web check (unlit cells
+  clipped at the sheet's scale, lit maps on their lit bodies, a dropped spoil's cell); `plains-monster-crowds` on
+  iPhone (an unlit map and a dropped spoil); the Outpost buyer's first seeded spoil is a gold collar, so `plains-outpost`
+  shows and sells a packed spoil.
