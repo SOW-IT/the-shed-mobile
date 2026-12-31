@@ -4323,3 +4323,50 @@ Daniel, 30 Dec: "lighting/design to be more realistic".
 - **Haze.** `plains-mood.mjs` thickens the air round the line where the ground ends (`veil`), in the look's own `air`.
 - **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
 - Everything is in the pictures that were there already: no new file, nothing more to draw.
+
+## Weapons 10% apart (31 Dec 2026, `feat/plains-weapon-ten-percent`)
+
+Daniel, 31 Dec: "make weapon damage not 15% increase but 10% increase". The 15% is the 16% of 24 Dec.
+
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 30-37 (34-41 from 24 Dec), Lv. 30 39-47 (48-57), Lv. 40 51-60
+  (68-79), Lv. 50 66-76 (94-108), Lv. 60 84-95 (128-144), Lv. 70 106-118 (170-190). In the same hands each hits 10%
+  harder than the tier before; each tier is one wider than the last, as before 24 Dec. Every one is a little under the
+  weapon of its level before 24 Dec (33-40 to 108-120), which stepped 14% down to 8%. Up to Lv. 10, and every price, as they were.
+- **Monsters' HP and hits** are as they were (`WEAPONS_BEFORE`). Dungeon monsters' HP follows the weapon of the run's level
+  (`dungeonHp`), so a dungeon takes as many hits as it did.
+- **EXP** (`killExpShare`) moves by 35% of what the weapons changed a fight against those before 24 Dec. These are softer,
+  so a monster from Lv. 20 gives 0.3% to 1.8% more than its `monsterExp`, where it gave 0.5% to 7% less. Quests and the
+  claim ceiling are as they were; the ceiling reads the higher EXP.
+- **Longer fights**, the average class on basic attacks (a hit times the tree's power, as `plainsDamageCurve.test.ts`
+  counts), with the best weapon of the level, against the toughest regular monster at or below it:
+
+  | Lv. | Monster | Hits, from 24 Dec | Hits now | Longer |
+  | --- | --- | --- | --- | --- |
+  | 10 | Pinecone | 4.5 | 4.5 | 0% |
+  | 20 | Deer | 6.1 | 6.4 | 6% |
+  | 30 | Mummy | 7.0 | 7.7 | 9% |
+  | 40 | Tile gecko | 6.4 | 7.2 | 14% |
+  | 50 | Tumbleweed | 5.9 | 6.9 | 18% |
+  | 60 | Quartz tortoise | 6.7 | 8.2 | 23% |
+  | 75 | Fuse sprite | 7.0 | 8.8 | 26% |
+
+  Every level from 11 to 75 stays at 5 to 10 hits on average, but Lv. 26 and 27 at 10.5.
+- **Bosses**, alone at the boss's level on basic attacks that all land, seconds (a party of one of each class in brackets):
+
+  | Boss | Lv. | From 24 Dec | Now |
+  | --- | --- | --- | --- |
+  | Giant Snail | 10 | 26 (6) | 26 (6) |
+  | Giant Monkey | 19 | 89 (20) | 89 (20) |
+  | Giant Bull | 28 | 75 (17) | 79 (18) |
+  | Golem King | 36 | 57 (13) | 61 (14) |
+  | Paper Dragon | 43 | 46 (10.5) | 52 (12) |
+  | Great Yeti | 48 | 43 (10) | 48 (11) |
+  | Sand Wyrm | 63 | 44 (10) | 53 (12) |
+  | Crystal Spider | 66 | 44 (10) | 54 (12) |
+  | Runaway Engine | 76 | 37 (8) | 46 (10.5) |
+
+  Mini bosses are 5% to 27% longer; The Terraces' take 29 s alone, past the 20 to 30 s they were made for.
+- **The pace model** (`plainsPace.test.ts`): Lv. 20 to 75 alone takes 34.6 hours, 32.7 with the weapons of 24 Dec (6% longer).
+  A new weapon's level is now 1% to 7% quicker than the one before (Lv. 30 and 60 1%).
+- **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
+  HP bar and EXP, so those are right on every phone.
