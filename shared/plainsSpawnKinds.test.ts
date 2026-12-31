@@ -84,14 +84,20 @@ const picker = (seed: number) => {
 const THREE_KINDS: readonly MonsterKind[] = ["red-snail", "stump", "mushroom"];
 const TWO_KINDS: readonly MonsterKind[] = ["blue-snail", "blue-snail", "red-snail"];
 const listed = PLAINS.plains3.monsters;
+const aloneThird = PLAINS.plains3.alone;
 const listedSecond = PLAINS.plains2.monsters;
 const aloneSecond = PLAINS.plains2.alone;
 const twoKinds = () => {
   PLAINS.plains2.monsters = TWO_KINDS;
   PLAINS.plains2.alone = undefined;
 };
+const thirdListing = (monsters: readonly MonsterKind[]) => {
+  PLAINS.plains3.monsters = monsters;
+  PLAINS.plains3.alone = undefined;
+};
 afterEach(() => {
   PLAINS.plains3.monsters = listed;
+  PLAINS.plains3.alone = aloneThird;
   PLAINS.plains2.monsters = listedSecond;
   PLAINS.plains2.alone = aloneSecond;
 });
@@ -106,9 +112,9 @@ describe("monster shares", () => {
         expect(new Set(shares.keys())).toEqual(new Set(PLAINS[map].monsters));
       }
     }
-    expect(Object.fromEntries(monsterShares("plains1", 8))).toEqual({ "green-snail": 6, sprout: 2 });
+    expect(Object.fromEntries(monsterShares("plains1", 8))).toEqual({ "green-snail": 5, sprout: 2, "blue-snail": 1 });
     expect(Object.fromEntries(monsterShares("plains2", 8))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 2, hedgehog: 1 });
-    expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 2, stump: 5, "leaf-pile": 1 });
+    expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 2, stump: 3, "leaf-pile": 1, hedgehog: 1, mushroom: 1 });
     twoKinds();
     // Two of one kind to one of the other: 8 is 5 and 3, 10 is 7 and 3, 12 is 8 and 4, 20 is 13 and 7.
     expect(Object.fromEntries(monsterShares("plains2", 8))).toEqual({ "blue-snail": 5, "red-snail": 3 });
@@ -116,7 +122,7 @@ describe("monster shares", () => {
     expect(Object.fromEntries(monsterShares("plains2", 12))).toEqual({ "blue-snail": 8, "red-snail": 4 });
     expect(Object.fromEntries(monsterShares("plains2", 20))).toEqual({ "blue-snail": 13, "red-snail": 7 });
     // An even three-way split gives the odd one to the kind listed first.
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 3, stump: 3, mushroom: 2 });
   });
 
@@ -130,7 +136,7 @@ describe("monster shares", () => {
         else expect(held).toEqual(new Map([...sharesHere(field)].filter(([, places]) => places > 0)));
       }
     }
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     const field = fieldOn("plains3");
     expect(Object.fromEntries(counts(field))).toEqual({ "red-snail": 2, stump: 2, mushroom: 1 });
   });
@@ -147,15 +153,15 @@ describe("monster shares", () => {
         for (const kind of PLAINS[map].monsters) expect(shares.get(kind), `${map}, ${people}: ${kind}`).toBeGreaterThanOrEqual(asked.has(kind) && room ? 2 : 1);
       }
     }
-    expect([1, 2, 3].map((people) => Object.fromEntries(monsterShares("plains1", monstersFor("plains1", people))))).toEqual([{ "green-snail": 4, sprout: 1 }, { "green-snail": 6, sprout: 2 }, { "green-snail": 9, sprout: 2 }]);
+    expect([1, 2, 3].map((people) => Object.fromEntries(monsterShares("plains1", monstersFor("plains1", people))))).toEqual([{ "green-snail": 4, sprout: 1, "blue-snail": 1 }, { "green-snail": 5, sprout: 2, "blue-snail": 1 }, { "green-snail": 7, sprout: 2, "blue-snail": 2 }]);
     expect([0, 1, 2].map((people) => monstersFor("plains2", people))).toEqual([7, 7, 8]);
     expect(Object.fromEntries(monsterShares("plains2", monstersFor("plains2", 1)))).toEqual({ "blue-snail": 3, ladybug: 1, "red-snail": 2, hedgehog: 1 });
-    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ "red-snail": 2, stump: 2, "leaf-pile": 1 });
+    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ "red-snail": 2, stump: 2, "leaf-pile": 1, hedgehog: 1, mushroom: 1 });
     // More kinds than the 5 one person gets: one of each.
-    PLAINS.plains3.monsters = ["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"];
+    thirdListing(["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"]);
     expect([...monsterShares("plains3", monstersFor("plains3", 1)).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
     // Few places for a list that names one kind more than another: one each, then two each, the rest by the list.
-    PLAINS.plains3.monsters = ["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"];
+    thirdListing(["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"]);
     expect([3, 6, 7, 12].map((want) => [...monsterShares("plains3", want).values()])).toEqual([[1, 1, 1], [3, 2, 1], [4, 2, 1], [6, 4, 2]]);
     const metro = PLAINS.metro4.monsters;
     PLAINS.metro4.monsters = ["rust-centipede", "rust-centipede", "rust-centipede", "clockwork-porter", "clockwork-porter", "fuse-sprite"];
@@ -285,7 +291,7 @@ describe("a kill brings back its own kind", () => {
   });
 
   test("300 kills on a three-kind map keep all three at their shares", () => {
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     longRun("plains3", 1, 21);
     longRun("plains3", 4, 22);
   });

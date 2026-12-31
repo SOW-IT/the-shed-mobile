@@ -227,13 +227,13 @@ describe("what a mini boss is worth", () => {
     expect(after).toMatchObject({ gained: exp, killsBy: { [plainKind(mini(map))]: 1 }, spoils: { [spoil.id]: 1 } });
   });
 
-  test("hunting one adds no more than about a third to a player's spoils and gear an hour, in The Plains 1 and 2 as elsewhere", () => {
+  test("hunting one adds no more than about a third to a player's spoils and gear an hour, in The Plains 1 and 2 as elsewhere, among the map's own monsters", () => {
     const wait = (MINI_RESPAWN_MIN_MS + MINI_RESPAWN_MAX_MS) / 2000;
     const mostElsewhere = { spoils: 0, gear: 0 };
     const added = MINI_MAPS.map((map) => {
       const level = middle(map);
       const big = MONSTERS[mini(map)];
-      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined);
+      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined && !PLAINS[map].guests?.includes(kind));
       const seconds = kinds.reduce((sum, kind) => sum + secondsToBeat(level, kind) + WALK_S, 0);
       const more = (ordinary: number, once: number) => (wait + once / (ordinary / seconds)) / (wait + secondsToBeat(level, mini(map)) + WALK_S) - 1;
       return { map, spoils: more(kinds.reduce((sum, kind) => sum + MONSTERS[kind].spoil.chance, 0), big.spoil.chance), gear: more(kinds.length, big.loot ?? 1) };

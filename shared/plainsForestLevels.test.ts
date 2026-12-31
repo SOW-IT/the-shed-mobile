@@ -26,10 +26,10 @@ import { filterStateFor, seenMonster } from "./plainsRoom";
 const T0 = 1_000_000;
 
 describe("a monster for Lv. 10 and Lv. 17 in The Forest", () => {
-  test("The Forest 1 has a monster at 9, 10 and 11, and The Forest 3 at 16, 17 and 18", () => {
+  test("The Forest 1 has a monster at 9, 10, 11 and 12, and The Forest 3 at 15, 16, 17 and 18", () => {
     const levelsOn = (map: PlainsMap) => [...new Set(PLAINS[map].monsters.map((kind) => MONSTERS[kind].level))].sort((a, b) => a - b);
-    expect(levelsOn("forest1")).toEqual([9, 10, 11]);
-    expect(levelsOn("forest3")).toEqual([16, 17, 18]);
+    expect(levelsOn("forest1")).toEqual([9, 10, 11, 12]);
+    expect(levelsOn("forest3")).toEqual([15, 16, 17, 18]);
   });
 
   test("the pinecone only touches, as every monster below Lv. 16 does; the tree frog leaps, its blow between the monkey's coconut and the snake's bite", () => {
@@ -69,6 +69,7 @@ describe("the tree frog and a phone from before it", () => {
       Object.assign(fresh, { hp: 1_000_000 });
       Object.assign(old, { x: fresh.x, z: fresh.z, heading: Math.PI });
       old.input.attack = true;
+      field.monsters = [frog];
       events.push(...advance(field, field.now + STEP_MS));
     }
     expect(events.filter((e) => e.kind === "landed" && e.monster === frog.id).length).toBeGreaterThan(0);

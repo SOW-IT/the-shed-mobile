@@ -117,12 +117,13 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["metro1", 7, { "tunnel-rat": 6, pigeon: 1 }],
-    ["metro2", 8, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 1 }],
-    ["cloudtop", 8, { "cloud-lamb": 5, "sky-jelly": 3 }],
-  ] as const)("alone, %s holds %i", (map, count, mix) => {
+    ["metro1", 8, { "tunnel-rat": 6, stalagmite: 2 }, { "tunnel-rat": 6, pigeon: 2 }],
+    ["metro2", 9, { "tunnel-rat": 4, "lamp-moth": 3, pigeon: 2 }, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 2 }],
+    ["cloudtop", 8, { "cloud-lamb": 5, "sky-jelly": 3 }, { "cloud-lamb": 5, "sky-jelly": 3 }],
+  ] as const)("alone, %s holds %i, those at its first and last level", (map, count, first, last) => {
     expect(monstersFor(map, 1)).toBe(count);
-    for (const level of [firstLevel(map), PLAINS[map].recommended[1] ?? 0]) expect(sharesFor(map, [level])).toEqual(mix);
+    expect(sharesFor(map, [firstLevel(map)])).toEqual(first);
+    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(last);
   });
 
   test("two people or more get as many as before, the new kinds taking a share of them", () => {
@@ -132,9 +133,9 @@ describe("how many there are", () => {
       [13, 18, 22, 24, 24, 24, 24],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("metro1", Array.from({ length: people }, () => 65)))).toEqual([
-      { "tunnel-rat": 8, pigeon: 1 },
-      { "tunnel-rat": 13, pigeon: 2 },
-      { "tunnel-rat": 19, pigeon: 3 },
+      { "tunnel-rat": 7, pigeon: 1, stalagmite: 1 },
+      { "tunnel-rat": 11, pigeon: 2, stalagmite: 2 },
+      { "tunnel-rat": 16, pigeon: 3, stalagmite: 3 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("cloudtop", Array.from({ length: people }, () => 70)))).toEqual([
       { "cloud-lamb": 9, "sky-jelly": 4 },
@@ -144,8 +145,8 @@ describe("how many there are", () => {
   });
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
-    expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([{ "tunnel-rat": 7 }, { "tunnel-rat": 5, "lamp-moth": 3 }, { "cloud-lamb": 8 }]);
-    expect(sharesFor("metro1", [65, 65], 2)).toEqual({ "tunnel-rat": 9 });
-    expect(sharesFor("metro1", [65, 65], 1)).toEqual({ "tunnel-rat": 8, pigeon: 1 });
+    expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([{ "tunnel-rat": 7, stalagmite: 1 }, { "tunnel-rat": 5, "lamp-moth": 4 }, { "cloud-lamb": 8 }]);
+    expect(sharesFor("metro1", [65, 65], 2)).toEqual({ "tunnel-rat": 8, stalagmite: 1 });
+    expect(sharesFor("metro1", [65, 65], 1)).toEqual({ "tunnel-rat": 7, pigeon: 1, stalagmite: 1 });
   });
 });

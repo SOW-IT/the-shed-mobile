@@ -141,15 +141,16 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["desert1", 9, { scorpion: 5, "sand-worm": 3, tumbleweed: 1 }],
-    ["caverns2", 8, { "glow-worm": 3, mole: 2, "pale-newt": 2, glowcap: 1 }],
-    ["desert2", 7, { "sand-worm": 4, vulture: 2, "prickly-pear": 1 }],
-    ["caverns3", 6, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 1, "quartz-tortoise": 1 }],
-    ["desert3", 7, { vulture: 4, "sand-worm": 2, "dust-devil": 1 }],
-    ["caverns4", 8, { "boulder-bug": 3, "cave-wisp": 2, spiderling: 2, stalagmite: 1 }],
-  ] as const)("alone, %s holds %i", (map, count, mix) => {
+    ["desert1", 10, { scorpion: 5, "sand-worm": 3, tumbleweed: 2 }, { scorpion: 5, "sand-worm": 3, mole: 2 }],
+    ["caverns2", 9, { "glow-worm": 3, mole: 2, "pale-newt": 2, "sand-worm": 2 }, { "glow-worm": 3, mole: 2, "pale-newt": 2, glowcap: 2 }],
+    ["desert2", 7, { "sand-worm": 4, vulture: 2, "prickly-pear": 1 }, { "sand-worm": 4, vulture: 2, "prickly-pear": 1 }],
+    ["caverns3", 6, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 1, "quartz-tortoise": 1 }, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 1, "quartz-tortoise": 1 }],
+    ["desert3", 9, { vulture: 4, "sand-worm": 2, "boulder-bug": 3 }, { vulture: 4, "sand-worm": 2, "dust-devil": 3 }],
+    ["caverns4", 8, { "boulder-bug": 3, "cave-wisp": 2, spiderling: 2, stalagmite: 1 }, { "boulder-bug": 3, "cave-wisp": 2, spiderling: 2, stalagmite: 1 }],
+  ] as const)("alone, %s holds %i, those at its first and last level", (map, count, first, last) => {
     expect(monstersFor(map, 1)).toBe(count);
-    for (const level of [firstLevel(map), PLAINS[map].recommended[1] ?? 0]) expect(sharesFor(map, [level])).toEqual(mix);
+    expect(sharesFor(map, [firstLevel(map)])).toEqual(first);
+    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(last);
   });
 
   test("two people or more get as many as before, the new kinds taking a share of them", () => {
@@ -162,9 +163,9 @@ describe("how many there are", () => {
       [11, 16, 20, 23, 24, 24, 24],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("desert1", Array.from({ length: people }, () => 47)))).toEqual([
-      { scorpion: 7, "sand-worm": 3, tumbleweed: 2 },
-      { scorpion: 12, "sand-worm": 6, tumbleweed: 3 },
-      { scorpion: 14, "sand-worm": 7, tumbleweed: 3 },
+      { scorpion: 6, "sand-worm": 3, tumbleweed: 2, mole: 1 },
+      { scorpion: 10, "sand-worm": 5, tumbleweed: 3, mole: 3 },
+      { scorpion: 12, "sand-worm": 6, tumbleweed: 3, mole: 3 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("caverns4", Array.from({ length: people }, () => 60)))).toEqual([
       { "boulder-bug": 5, "cave-wisp": 3, spiderling: 2, stalagmite: 1 },
@@ -175,11 +176,11 @@ describe("how many there are", () => {
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
     expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([
-      { scorpion: 6, "sand-worm": 3 },
-      { "glow-worm": 3, mole: 3, "pale-newt": 2 },
+      { scorpion: 6, "sand-worm": 3, mole: 1 },
+      { "glow-worm": 3, mole: 3, "pale-newt": 2, "sand-worm": 1 },
       { "sand-worm": 5, vulture: 2 },
       { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 2 },
-      { vulture: 5, "sand-worm": 2 },
+      { vulture: 5, "sand-worm": 3, "boulder-bug": 1 },
       { "boulder-bug": 3, "cave-wisp": 3, spiderling: 2 },
     ]);
     expect(sharesFor("caverns4", [60, 60], 2)).toEqual({ "boulder-bug": 5, "cave-wisp": 4, spiderling: 2 });

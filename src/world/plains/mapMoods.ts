@@ -78,6 +78,7 @@ const PLAINS_MONSTERS: MapMood["monsters"] = {
   ladybug: { body: require("../../../assets/images/plains/mood/golden-ladybug-body.webp") as ImageSourcePropType },
   hedgehog: { body: require("../../../assets/images/plains/mood/golden-hedgehog-body.webp") as ImageSourcePropType },
   "leaf-pile": { body: require("../../../assets/images/plains/mood/golden-leaf-pile-body.webp") as ImageSourcePropType },
+  mushroom: { body: require("../../../assets/images/plains/mood/golden-mushroom-body.webp") as ImageSourcePropType },
 };
 
 // The Blossom Terraces: morning, afternoon, evening and night as you climb.

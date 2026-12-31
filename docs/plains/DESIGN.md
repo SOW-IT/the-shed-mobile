@@ -4323,3 +4323,60 @@ Daniel, 30 Dec: "lighting/design to be more realistic".
 - **Haze.** `plains-mood.mjs` thickens the air round the line where the ground ends (`veil`), in the look's own `air`.
 - **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
 - Everything is in the pictures that were there already: no new file, nothing more to draw.
+
+## Guests: a monster for every level a map recommends, as built (31 Dec 2026, `feat/plains-every-level`)
+
+Daniel, 31 Dec 2026: "add more monsters that are every level for the different maps". Each regular map's range (its
+`recommended`, on its sign) should have an ordinary monster of each level in it. This first PR fills the gaps that an
+existing monster of the same level suits, from a nearby map, with no new pictures. New monsters for the rest follow.
+
+| Map | Range | Guest, level | From |
+| --- | --- | --- | --- |
+| The Plains 1 | 1-3 | blue snail, 3 | The Plains 2 |
+| The Plains 3 | 6-9 | hedgehog, 6; mushroom, 9 | The Plains 2; The Forest 1 |
+| The Forest 1 | 9-12 | horned mushroom, 12 | The Forest 2 |
+| The Forest 2 | 12-15 | ribboned pig, 15 | The Beach 2 |
+| The Forest 3 | 15-18 | ribboned pig, 15 | The Beach 2 |
+| The Highlands 1 | 18-21 | snake, 18 | The Forest 3 |
+| The Ruins 1 | 23-27 | cairn, 27 | The Highlands 3 |
+| The Ruins 2 | 27-31 | cairn, 27 | The Highlands 3 |
+| The Ruins 3 | 31-35 | gargoyle, 31 | The Ruins 2 |
+| The Mountains 2 | 39-43 | snow penguin, 43 | The Mountains 3 |
+| The Desert 1 | 47-52 | mole, 51 | The Caverns 2 |
+| The Desert 3 | 57-62 | boulder bug, 58; quartz tortoise, 59 | The Caverns 3 and 4; The Caverns 3 |
+| The Caverns 2 | 50-55 | sand worm, 52 | The Desert |
+| The Metro 1 | 65-67 | stalagmite, 65 | The Caverns 4 |
+| The Metro 2 | 67-70 | pigeon, 67 | The Metro 1 |
+
+- **Left out on purpose**: a hawk on The Ruins 1 (Lv. 23) would need the bold circle The Mountains 2 has, since plain red
+  is lost on that ground, and Daniel chose plain red for birds; the suitcase mimic on The Metro 3 (Lv. 73) has a move an
+  app before The Metro 4's round can't draw, and The Metro 3's round can't go up without turning away today's apps.
+  Neither has another monster of its level. Every other gap has none that suits the place (a crab in The Forest 2, a bat
+  on the sunny Highlands, the Terraces' paper creatures in the snow): `plainsNewMonsters.test.ts` lists them, and new
+  monsters take them off that list.
+- **`guests`** on a map (`MapSpec.guests`) names the kinds it lists that live elsewhere. `firstKinds` leaves them out
+  with the monster sets, so `questKillExp`, and so every quest's EXP, is what it was, and no quest asks for a guest. Each
+  guest is listed once, beside the map's own kinds at their old weights doubled where the list was short (The Highlands 1
+  is 4 deer, 2 boars and a snake).
+- **For one person** (`alone`): one more place for each guest, and `levelledFor` gives the spare places to the spare kinds
+  nearest your level (#1211). The Plains 1 6 (was 5), The Plains 3 7 (5), The Forest 1 to 3 7 (6), The Highlands 1 7
+  (6), The Ruins 1 6 (5), The Ruins 2 9 (8), The Ruins 3 7 (6), The Mountains 2 6 (5), The Desert 1 10 (9), The Desert 3
+  9 (7), The Caverns 2 9 (8), The Metro 1 8 (7), The Metro 2 9 (8). The map's own kinds keep their numbers. Two people
+  and more get as many as before, the guests taking a share.
+- **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
+  way), across each map's levels: 10% to 18% longer on The Forest 3, The Highlands 1, The Ruins 2 and 3, The Desert 1,
+  The Caverns 2 and The Metro 1 and 2; 17% to 29% on The Plains 1, The Forest 1 and 2, The Ruins 1 and The Mountains 2;
+  27% to 39% on The Desert 3; 27% to 64% on The Plains 3, the most at Lv. 9, where three mushrooms take the spare places.
+- **Prices and drops**: the gargoyle's stone horn is 2 coins (was 1), priced by The Ruins 3 as the mummy's linen wrap
+  is. A guest drops the gear of its own level, so The Plains 1 can drop the Lv. 3 and 6 gear a blue snail drops on The
+  Plains 2; Convex takes it (`mapGearDrops`).
+- **Light**: a lit body for each guest in its new map's look, baked by `scripts/plains-mood.mjs`: 8 new files
+  (`golden-mushroom`, `forest-ribboned-pig`, `highlands-snake`, `ruins-cairn`, `alpine-snow-penguin`, `desert-mole`,
+  `desert3-boulder-bug`, `desert3-quartz-tortoise`); the existing ones came out the same. The Caverns and The Metro
+  aren't painted, so their guests need none.
+- **Pace** (`plainsPace.test.ts`): Lv. 47, the first in The Desert 1, is 7.8% quicker than Lv. 46 (was within 7%), with
+  the mole's EXP on the list; `NEW_MAP_QUICKER` allows 8%. Lv. 20 to 30 rounds to 3.6 hours (3.5).
+- **Older apps**: every guest is a kind they already draw, of a set they know or one the room already hides from them, so
+  nothing changes for them but the monsters they meet. They draw a guest unlit on its new map.
+- **Checks**: `plainsNewMonsters.test.ts` (each guest's rules, and the gaps left); the `plains-metro`, `plains-metro-2`
+  and `plains-caverns-deep` web checks allow the guests.

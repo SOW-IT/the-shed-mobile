@@ -152,9 +152,18 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);
   });
+  const firstMapAloneBeforeItsGuest = () => {
+    const { alone } = PLAINS.plains1;
+    PLAINS.plains1.alone = undefined;
+    try {
+      return meanNearest("plains1", 1);
+    } finally {
+      PLAINS.plains1.alone = alone;
+    }
+  };
   // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.
-  test.each(CHANGED.filter((map) => !PACKED.includes(map)))("%s: alone, a monster is as near you as in The Plains 1, within 30%", (map) => {
-    const ratio = meanNearest(map, 1) / meanNearest("plains1", 1);
+  test.each(CHANGED.filter((map) => !PACKED.includes(map)))("%s: alone, a monster is as near you as in The Plains 1 before its blue snail, within 30%", (map) => {
+    const ratio = meanNearest(map, 1) / firstMapAloneBeforeItsGuest();
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(1.3);
   });

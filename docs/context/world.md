@@ -265,17 +265,21 @@ _Avoid_: aggro range (that is a monster's), radius
 
 **The Plains**:
 The first field, for levels 1 to 9, made of The Plains 1 (Lv. 1-3, green
-snails and sprouts), The Plains 2 (Lv. 3-6, blue snails, ladybugs, red snails
-and hedgehogs) and The Plains 3 (Lv. 6-9, red snails, stumps and leaf piles,
-with the Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster
-of its own there or in The Forest 1.
+snails and sprouts, with blue snails as guests), The Plains 2 (Lv. 3-6, blue
+snails, ladybugs, red snails and hedgehogs) and The Plains 3 (Lv. 6-9, red
+snails, stumps and leaf piles, with hedgehogs and mushrooms as guests, and the
+Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster of its own
+there or in The Forest 1, and since 31 Dec 2026 each map has one for every level
+it recommends.
 
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
-hop at you, pinecones that tip themselves along and slimes that bounce), The
-Forest 2 (Lv. 12-15, horned mushrooms and blue slimes) and The Forest 3 (Lv.
-15-18, monkeys that throw coconuts, tree frogs that leap onto you and snakes
-that lunge), each reached through the far portal of the one before.
+hop at you, pinecones that tip themselves along and slimes that bounce, with
+horned mushrooms as guests), The Forest 2 (Lv. 12-15, horned mushrooms and blue
+slimes, with ribboned pigs as guests) and The Forest 3 (Lv. 15-18, monkeys
+that throw coconuts, tree frogs that leap onto you and snakes that lunge, with
+ribboned pigs as guests), each reached through the far portal of the one
+before.
 
 **The Beach**:
 A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
@@ -286,7 +290,8 @@ _Avoid_: Beach (alone, for these maps), coast
 
 **The Highlands**:
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
-Highlands 1 (Lv. 18-21, deer that bound and boars that charge), The Highlands 2
+Highlands 1 (Lv. 18-21, deer that bound and boars that charge, with snakes as
+guests), The Highlands 2
 (Lv. 21-24, boars, hawks that dive and thistles that throw burrs) and The
 Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that bound onto you
 and cairns that throw three pebbles), each reached through the far portal of the
@@ -298,15 +303,17 @@ _Avoid_: hills
 **The Ruins**:
 The fourth field on the main road, for levels 23 to 35, through The Highlands
 2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
-skeletons that throw bones), The Ruins 2 (Lv. 27-31, skeletons, mummies that
-breathe grave dust, scarabs that run at you and gargoyles that leap onto where
-you stand) and The Ruins 3 (Lv. 31-35, mummies, stone golems that slam and asps
-that lunge), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
+skeletons that throw bones, with cairns as guests), The Ruins 2 (Lv. 27-31,
+skeletons, mummies that breathe grave dust, scarabs that run at you and
+gargoyles that leap onto where you stand, with cairns as guests) and The Ruins 3
+(Lv. 31-35, mummies, stone golems that slam and asps that lunge, with gargoyles
+as guests), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
 The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
-The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
+The Mountains 2 (Lv. 39-43, wolves and eagles that dive, with penguins as
+guests) and The Mountains 3
 (Lv. 43-47, eagles, penguins that slide at you on their bellies, snowmen that
 throw snowballs and yetis that slam), each reached through the far portal of
 the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
@@ -347,9 +354,10 @@ _Avoid_: group, party (a party is people)
 The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons, sand worms that burrow and
-tumbleweeds that roll at you), The Desert 2 (Lv. 52-57, sand worms, vultures
-that circle and dive, and prickly pears that throw their fruit) and The Desert 3
-(Lv. 57-62, vultures, sand worms and dust devils that dart at you), each reached
+tumbleweeds that roll at you, with moles as guests), The Desert 2 (Lv. 52-57,
+sand worms, vultures that circle and dive, and prickly pears that throw their
+fruit) and The Desert 3 (Lv. 57-62, vultures, sand worms and dust devils that
+dart at you, with boulder bugs and quartz tortoises as guests), each reached
 through the far portal of the one before. The Sand Wyrm is The Desert 3's boss.
 Cacti stand where other fields have trees.
 _Avoid_: dunes, wasteland, sands
@@ -371,7 +379,8 @@ _Avoid_: dig, tunnel
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
-glow-worms, moles, pale newts and glowcaps that puff spores), or down The Desert
+glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
+guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
 newts, crystal crabs, boulder bugs and quartz tortoises that fling shards) is
 beyond it, and The Caverns 4 (Lv. 60-65, boulder bugs, cave wisps, spiderlings,
@@ -393,10 +402,11 @@ _Avoid_: rest stop, base, town (as its name)
 **The Metro**:
 The underground railway under The Desert, for levels 65 to 75, reached down
 **stairs** at The Desert 3's north-west into The Metro 1 (Lv. 65-67, tunnel
-rats and pigeons that run at you). Its maps are station platforms with a **line**
+rats and pigeons that run at you, with stalagmites as guests). Its maps are station platforms with a **line**
 across them that **trains** run along. The Metro 2 (Lv. 67-70, "The Junction")
 has two lines crossing, whose trains take turns, and **drain grates**, with
-tunnel rats, lamp moths and mop buckets that splash water along four lines.
+tunnel rats, lamp moths and mop buckets that splash water along four lines,
+with pigeons as guests.
 The Metro 3 (Lv. 70-73,
 "The Depot") has one line and a **siding** either side of it, with track
 crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
@@ -636,6 +646,16 @@ quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
+
+**Guest**:
+A monster listed on a map other than its own, for a level the map recommends
+that no monster of its own has (since 31 Dec 2026: a blue snail on The Plains 1,
+a mole in The Desert 1). It spawns there as the map's own do and is lit by that
+map's light; for one person the map holds one more monster for each guest, and
+those places go to the spare kinds nearest your level. No quest there asks for
+it, so the quests and the EXP they pay stay as they were. An older phone knows
+it already and sees it.
+_Avoid_: visitor, stray
 
 **Block**:
 Ground in a layout that nobody can stand on: thicket, cliff, wall, water or
