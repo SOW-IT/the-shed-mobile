@@ -21,9 +21,9 @@ import { logAttendanceAction } from "./attendanceAudit";
 import { allMetadataFields, staffDisplayName } from "./attendanceMembers";
 import { keepAccountsOn, memberOfUser, signInEmailsOf } from "./memberAccounts";
 import { insertMember } from "./memberCount";
-import { type CallerContext, type Ctx, currentStaffYear, getProfile, isAdminProfile, optionalUser } from "./model";
+import { type CallerContext, type Ctx, currentStaffYear, optionalUser } from "./model";
 import { placeOf, placesIn, placesOf } from "./reapGroupPeople";
-import { isAssigned, latestProfileOfMember, optionalLeader, staffMemberForEmail, staffProfileOfMember } from "./staffMembers";
+import { latestProfileOfMember, leaderWithEmail, optionalLeader, profilesOfMember, staffMemberForEmail } from "./staffMembers";
 import { studyPartValidator } from "./studyData";
 
 type Group = Doc<"reapGroups">;
@@ -87,12 +87,30 @@ const requireOpen = (group: Group) => {
   if (group.endedAt !== undefined) throw new ConvexError("This group has ended, so it can only be read.");
 };
 
+const isLeaderNow = async (ctx: Ctx, memberId: MemberId) => {
+  const member = await ctx.db.get("attendanceMembers", memberId);
+  if (!member) return false;
+  const emails = new Set([...(await profilesOfMember(ctx, memberId)).map(({ email }) => email.toLowerCase()), ...(await signInEmailsOf(ctx, member))]);
+  for (const email of emails) if (await leaderWithEmail(ctx, email)) return true;
+  return false;
+};
+
+const hasLeader = async (ctx: Ctx, groupId: Id<"reapGroups">, except?: MemberId) => {
+  for (const { memberId, isLeader } of await placesIn(ctx, groupId, "in")) {
+    if (isLeader && memberId !== except && (await isLeaderNow(ctx, memberId))) return true;
+  }
+  return false;
+};
+
+const runs = async (ctx: Ctx, place: Doc<"reapGroupPeople">) =>
+  place.status === "in" && (await optionalLeader(ctx)) !== null && (place.isLeader || !(await hasLeader(ctx, place.groupId)));
+
 const requireGroupLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">) => {
   await requireLeader(ctx);
   const group = await requireGroup(ctx, groupId);
   const me = await myMember(ctx);
   const place = me && (await placeOf(ctx, groupId, me._id));
-  if (!me || place?.status !== "in" || !place.isLeader) throw new ConvexError("Only this group's leaders can do that.");
+  if (!me || !place || !(await runs(ctx, place))) throw new ConvexError("Only this group's leaders can do that.");
   requireOpen(group);
   return { group, me };
 };
@@ -123,17 +141,6 @@ const groupUrl = (group: Group) => groupPath(group._id);
 const inboxesOf = async (ctx: MutationCtx, memberId: MemberId) => {
   const member = await ctx.db.get("attendanceMembers", memberId);
   return member ? (await signInEmailsOf(ctx, member)).filter(Boolean) : [];
-};
-
-const isLeaderNow = async (ctx: Ctx, memberId: MemberId) => {
-  const year = currentStaffYear();
-  if (await staffProfileOfMember(ctx, memberId, year)) return true;
-  const member = await ctx.db.get("attendanceMembers", memberId);
-  for (const email of member ? await signInEmailsOf(ctx, member) : []) {
-    const profile = await getProfile(ctx, email, year);
-    if (profile && (isAssigned(profile) || (await isAdminProfile(ctx, profile)))) return true;
-  }
-  return false;
 };
 
 const tell = async (ctx: MutationCtx, members: readonly MemberId[], group: Group, notice: { title: string; body: string }) => {
@@ -192,10 +199,9 @@ const seat = async (ctx: MutationCtx, group: Group, memberId: MemberId) => {
 };
 
 const requireAnotherLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">, except: MemberId) => {
-  for (const { memberId, isLeader } of await placesIn(ctx, groupId, "in")) {
-    if (isLeader && memberId !== except && (await isLeaderNow(ctx, memberId))) return;
+  if (!(await hasLeader(ctx, groupId, except))) {
+    throw new ConvexError("The group needs a leader. Make someone else a group leader first, or end the group.");
   }
-  throw new ConvexError("The group needs a leader. Make someone else a group leader first, or end the group.");
 };
 
 export const menu = query({
@@ -327,7 +333,7 @@ export const get = query({
       const leaders = await named(places.filter(({ isLeader }) => isLeader));
       return { invited: true as const, name: group.name, leaders: leaders.map(({ name }) => name) };
     }
-    const canLead = place.isLeader && group.endedAt === undefined && (await optionalLeader(ctx)) !== null;
+    const canLead = group.endedAt === undefined && (await runs(ctx, place));
     const people = [];
     for (const person of await named(places)) {
       people.push({ ...person, isMe: person.memberId === me._id, mayLead: canLead && (await isLeaderNow(ctx, person.memberId)) });
@@ -413,7 +419,7 @@ export const searchPeople = query({
   handler: async (ctx, { groupId, search }) => {
     const mine = await groupForMe(ctx, groupId);
     const words = search.trim();
-    if (!mine?.place.isLeader || !(await optionalLeader(ctx)) || words.length < REAP_LIMITS.searchMin) return [];
+    if (!mine || !(await runs(ctx, mine.place)) || words.length < REAP_LIMITS.searchMin) return [];
     const fields = await allMetadataFields(ctx);
     const members = await ctx.db
       .query("attendanceMembers")

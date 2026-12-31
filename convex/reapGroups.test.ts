@@ -3,6 +3,7 @@ import { groupPath, REAP_LIMITS } from "../shared/reapGroups";
 import { ADMIN, asUser, campusSetup, LEADER, MACQ, memberOf, notificationsFor, pinClock, STAFF, type T, USYD, YEAR } from "../test/convexFixture";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { moveReapGroups } from "./reapGroupPeople";
 
 pinClock();
 
@@ -386,6 +387,22 @@ describe("running a group", () => {
     await expect(leader.mutation(api.reapGroups.leave, { groupId })).rejects.toThrow(/needs a leader/);
   });
 
+  test("when no group leader is a leader in SOW any more, another leader in the group can take over", async () => {
+    const { t, leader, staff, groupId } = await setup();
+    const theirs = await memberOf(t, STAFF);
+    await staff.mutation(api.reapGroups.join, { token: await linkOf(leader, groupId) });
+    expect(await seen(staff, groupId)).toMatchObject({ canLead: false });
+    await t.run(async (ctx) => {
+      for (const profile of await ctx.db.query("staffProfiles").collect()) {
+        if (profile.email === LEADER) await ctx.db.patch("staffProfiles", profile._id, { assignments: [] });
+      }
+    });
+    expect(await seen(staff, groupId)).toMatchObject({ canLead: true });
+    await staff.mutation(api.reapGroups.setLeader, { groupId, memberId: theirs, leads: true });
+    await staff.mutation(api.reapGroups.setLeader, { groupId, memberId: await memberOf(t, LEADER), leads: false });
+    expect((await seen(staff, groupId)).people).toMatchObject([{ memberId: theirs, isLeader: true }, { isLeader: false }]);
+  });
+
   test("an admin with no role can be made a group leader, as they can start a group", async () => {
     const { t, leader, groupId } = await setup();
     await t.run(async (ctx) => {
@@ -497,6 +514,18 @@ describe("merging and deleting members", () => {
       expect(group.people.filter((person) => !person.isLeader)).toMatchObject([{ memberId: first, name: "Ann Lee" }]);
       expect(group.waiting).toEqual([]);
     }
+  });
+
+  test("an invitation keeps its sender's name when the sender is merged", async () => {
+    const { t, leader, groupId } = await setup();
+    const sender = await memberOf(t, LEADER);
+    const copy = await member(t, "Lee Copy");
+    await member(t, "Ann Lee", "ann@gmail.com");
+    const ann = await account(t, "ann@gmail.com");
+    const invited = (await leader.query(api.reapGroups.searchPeople, { groupId, search: "Ann" }))[0].memberId;
+    await leader.mutation(api.reapGroups.addPerson, { groupId, memberId: invited });
+    await t.run((ctx) => moveReapGroups(ctx, sender, copy));
+    expect((await ann.query(api.reapGroups.mine, {}))?.invitations).toMatchObject([{ from: "Lee Copy" }]);
   });
 
   test("two people who only have invitations are left with one", async () => {

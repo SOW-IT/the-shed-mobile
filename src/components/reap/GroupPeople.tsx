@@ -33,7 +33,7 @@ export const GroupPeople = ({ group }: { group: Group }) => {
       <Card style={styles.list}>
         {group.people.map((person) => (
           <PersonLine key={person.memberId} name={person.isMe ? `${person.name} (you)` : person.name} status={person.isLeader ? LEADS : undefined}>
-            {group.canLead && (!person.isMe || person.isLeader) ? (
+            {group.canLead && (!person.isMe || person.isLeader || person.mayLead) ? (
               <IconButton name="ellipsis-horizontal" size={44} disabled={busy} accessibilityLabel={`Change ${person.name}`} onPress={() => setManaging(person)} />
             ) : null}
           </PersonLine>
@@ -64,14 +64,16 @@ export const GroupPeople = ({ group }: { group: Group }) => {
             ) : (
               <>
                 {managing.mayLead ? <Btn title="Make a group leader" variant="tonal" onPress={() => lead(managing, true)} /> : null}
-                <Btn
-                  title="Remove from the group"
-                  variant="danger"
-                  onPress={() => {
-                    setRemoving(managing);
-                    setManaging(null);
-                  }}
-                />
+                {managing.isMe ? null : (
+                  <Btn
+                    title="Remove from the group"
+                    variant="danger"
+                    onPress={() => {
+                      setRemoving(managing);
+                      setManaging(null);
+                    }}
+                  />
+                )}
               </>
             )}
           </View>

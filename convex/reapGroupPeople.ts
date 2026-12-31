@@ -37,6 +37,9 @@ export const takeOutOfReapGroups = (ctx: MutationCtx, memberId: MemberId) =>
 
 export const moveReapGroups = (ctx: MutationCtx, from: MemberId, into: MemberId) =>
   eachPlaceOf(ctx, from, async (place) => {
+    for (const invited of place.isLeader ? await placesIn(ctx, place.groupId, "invited") : []) {
+      if (invited.invitedBy === from) await ctx.db.patch("reapGroupPeople", invited._id, { invitedBy: into });
+    }
     const kept = await placeOf(ctx, place.groupId, into);
     if (!kept) {
       await ctx.db.patch("reapGroupPeople", place._id, { memberId: into });
