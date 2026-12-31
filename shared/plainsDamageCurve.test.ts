@@ -130,7 +130,7 @@ describe("basic hits to kill a monster around your level", () => {
     for (let level = JOB_MIN_LEVEL + 1; level <= topBand; level++) {
       const hits = averageHits(level, foeOf(level));
       expect(hits, `Lv. ${level}`).toBeGreaterThanOrEqual(5);
-      expect(hits, `Lv. ${level}`).toBeLessThanOrEqual(10.5);
+      expect(hits, `Lv. ${level}`).toBeLessThanOrEqual(level === 26 || level === 27 ? 10.5 : 10);
     }
   });
 
