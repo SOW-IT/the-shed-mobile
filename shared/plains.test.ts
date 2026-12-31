@@ -94,6 +94,7 @@ import {
   type MonsterKind,
   type SpoilId,
   type PlainsMap,
+  type Kills,
   type QuestId,
   type QuestState,
   LOCK_RANGE,
@@ -1310,7 +1311,7 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", later, { ladybug: 1 })).toBe(false);
     expect(questReady("still-feeling-blue", later, { ladybug: 2 })).toBe(true);
     const carried = questsAfterKills({ "still-feeling-blue": later }, { "red-snail": 1 }, undefined, "plains2", []).quests["still-feeling-blue"];
-    expect(carried).toMatchObject({ progress: { ladybug: 5, "red-snail": 15, hedgehog: 4 }, goal });
+    expect(carried).toMatchObject({ progress: { ladybug: 5, "red-snail": 14, hedgehog: 5 }, goal });
     expect(questsAfterKills({ "still-feeling-blue": { ...later, progress: { ladybug: 4, hedgehog: 4 } } }, {}, undefined, "plains2", []).quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 4, hedgehog: 4 } });
     const moved = questsAfterKills({ "still-feeling-blue": { kills: 0, acceptedAt: 0, progress: { ladybug: 0, "red-snail": 0, hedgehog: 0, "blue-snail": 0 }, goal: { ...goal, "blue-snail": 10 } } }, { "blue-snail": 8 }, undefined, "plains2", []);
     expect(moved.quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 6, "red-snail": 0, hedgehog: 0 }, goal });
@@ -1327,6 +1328,29 @@ describe("quests", () => {
     expect(some?.oldGoal).toBe(true);
     expect(beaten(some ?? older).ready).toEqual(["still-feeling-blue"]);
     expect(beaten({ kills: 0, acceptedAt: 0 })).toMatchObject({ ready: ["still-feeling-blue"], quests: { "still-feeling-blue": { oldGoal: true } } });
+  });
+
+  test("a card that asks for 12 green snails can be finished with green snails alone, in one go or one at a time", () => {
+    const older = questAccepted("snail-trouble", 0);
+    expect(questsAfterKills({ "snail-trouble": older }, { "green-snail": 12 }, undefined, "plains1", []).ready).toEqual(["snail-trouble"]);
+    let quest: QuestState = older;
+    for (let i = 0; i < 12; i++) quest = questsAfterKills({ "snail-trouble": quest }, { "green-snail": 1 }, undefined, "plains1", []).quests["snail-trouble"] ?? quest;
+    expect(questReady("snail-trouble", quest)).toBe(true);
+    const newer = questsAfterKills({ "snail-trouble": questAccepted("snail-trouble", 0, true) }, { "green-snail": 12 }, undefined, "plains1", []);
+    expect(newer.ready).toEqual([]);
+    expect(newer.quests["snail-trouble"]?.progress).toEqual({ "green-snail": 7, sprout: 0, "blue-snail": 0 });
+  });
+
+  test("every quest whose goal climbed can still be finished by beating just what its older card asks for", () => {
+    for (const [id, goal] of Object.entries(QUEST_GOALS_BEFORE) as [QuestId, Kills][]) {
+      let quest: QuestState = questAccepted(id, 0);
+      for (let round = 0; round < 3 && !questReady(id, quest); round++) quest = questsAfterKills({ [id]: quest }, goal, undefined, QUESTS[id].map, []).quests[id] ?? quest;
+      expect(questReady(id, quest), id).toBe(true);
+    }
+  });
+
+  test("kills carried over spread one at a time to the largest shares left", () => {
+    expect(questProgress("snail-trouble", { kills: 5, acceptedAt: 0 }, {})).toEqual({ "green-snail": 3, sprout: 1, "blue-snail": 1 });
   });
 
   test("a quest's monsters keep their order when Convex hands the saved goal back in A to Z order", () => {
@@ -1379,7 +1403,7 @@ describe("quests", () => {
     const shown = questsAfterKills(quests, { stump: 10 }, undefined, "plains3", ["hedgehog", "leaf-pile"]);
     expect(shown.ready).toEqual(["stumped"]);
     expect(shown.quests.stumped).toMatchObject({ progress: { hedgehog: 6, stump: 2, "leaf-pile": 2 } });
-    expect(questsAfterKills(quests, { stump: 10 }, undefined, "plains3", []).quests.stumped).toMatchObject({ progress: { hedgehog: 0, stump: 2, "leaf-pile": 0 } });
+    expect(questsAfterKills({ stumped: questAccepted("stumped", 0, true) }, { stump: 10 }, undefined, "plains3", []).quests.stumped).toMatchObject({ progress: { hedgehog: 0, stump: 2, "leaf-pile": 0 } });
     expect(questsAfterKills(quests, { stump: 10 }, undefined, "plains3").ready).toEqual(["stumped"]);
     expect(questsAfterKills(quests, { stump: 3 }, undefined, "plains3", ["hedgehog"]).quests.stumped).toMatchObject({ progress: { hedgehog: 1, stump: 2, "leaf-pile": 0 } });
   });
@@ -1830,13 +1854,13 @@ describe("The Forest 1", () => {
     expect(questCount("into-the-woods")).toBe(15);
     expect(QUESTS["into-the-woods"].coins).toBe(0);
     expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { pinecone: 7, slime: 17, "horned-mushroom": 6 }, coins: 0 });
-    const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
+    const started = { "into-the-woods": questAccepted("into-the-woods", 1, true) };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 }, undefined, "forest1", []);
-    expect(some).toEqual({ quests: { "into-the-woods": { kills: 11, killsBy: { mushroom: 7, slime: 4 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 0, slime: 2 }, goal: QUESTS["into-the-woods"].goal, oldGoal: true } }, ready: [] });
+    expect(some).toEqual({ quests: { "into-the-woods": { kills: 11, killsBy: { mushroom: 7, slime: 4 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 0, slime: 2 }, goal: QUESTS["into-the-woods"].goal } }, ready: [] });
     expect(questsAfterKills(some.quests, { mushroom: 3 }, undefined, "forest1", []).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
     const reached = questsAfterKills(some.quests, { slime: 4, pinecone: 3 }, undefined, "forest1", []);
     expect(reached.ready).toEqual(["into-the-woods"]);
-    expect(reached.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 3, slime: 3 }, goal: QUESTS["into-the-woods"].goal, oldGoal: true });
+    expect(reached.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 3, slime: 3 }, goal: QUESTS["into-the-woods"].goal });
     expect(questReady("into-the-woods", reached.quests["into-the-woods"])).toBe(true);
     expect(questsAfterKills(reached.quests, { mushroom: 5, slime: 5 })).toEqual({ quests: reached.quests, ready: [] });
   });

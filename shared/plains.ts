@@ -10566,7 +10566,7 @@ const asShare = (targets: readonly (readonly [MonsterKind, number])[], share: nu
   let left = want - progressTotal(shown);
   for (const { kind, room } of byRest) {
     if (left <= 0) break;
-    const add = Math.min(left, room);
+    const add = Math.min(1, left, room);
     shown[kind] = (shown[kind] ?? 0) + add;
     left -= add;
   }
@@ -10647,11 +10647,11 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: Kill
     if (unseen === undefined) fill(targets, spare);
     else {
       const before = showsOldGoal ? QUEST_GOALS_BEFORE[id] : quest.goal && !sameGoal(quest.goal, QUESTS[id].goal) ? quest.goal : undefined;
-      const movedKinds = before ? knownOf(before).filter(([kind]) => !targets.some(([target]) => target === kind)) : [];
-      const moved = movedKinds.reduce((sum, [kind]) => sum + counts(kind), 0);
+      const askedForBefore = before ? knownOf(before) : [];
+      const uncounted = askedForBefore.reduce((sum, [kind]) => sum + counts(kind) - Math.max(0, (progress[kind] ?? 0) - (had[kind] ?? 0)), 0);
       const oldTotal = before ? entriesOf(before).reduce((sum, [, count]) => sum + count, 0) : 1;
-      fill(targets, Math.floor((moved * questCount(id)) / oldTotal));
-      fill(targets.filter(([kind]) => unseen.includes(kind)), spare - moved);
+      fill(targets, Math.ceil((uncounted * questCount(id)) / oldTotal));
+      fill(targets.filter(([kind]) => unseen.includes(kind)), spare - uncounted);
     }
     if (targets.every(([kind]) => (progress[kind] ?? 0) === (had[kind] ?? 0))) continue;
     const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);

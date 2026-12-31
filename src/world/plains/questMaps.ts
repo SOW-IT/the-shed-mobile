@@ -54,4 +54,5 @@ export const questDefeated = (id: QuestId, saved: QuestState): [MonsterKind, num
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
-export const questDefeatedLabel = (defeated: readonly [MonsterKind, number][]) => `Claimed. Defeated ${listed(defeated.map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`))}.`;
+export const questDefeatedLabel = (defeated: readonly [MonsterKind, number][], others = 0) =>
+  `Claimed. Defeated ${listed([...defeated.map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`), ...(others > 0 ? [`${others} other monsters`] : [])])}.`;

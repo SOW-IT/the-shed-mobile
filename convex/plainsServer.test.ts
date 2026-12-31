@@ -155,7 +155,7 @@ describe("the room's way into Convex", () => {
 
   test("a signed claim pays a ready quest once and refuses unsigned, bad or not-ready claims; a save from an app that can't see a quest's monster counts its other kills toward it", async () => {
     const { t, anna, userId } = await annaInThePlains();
-    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble", showsSavedGoal: true });
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" }, "forged")).status).toBe(401);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: 5 })).status).toBe(400);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();

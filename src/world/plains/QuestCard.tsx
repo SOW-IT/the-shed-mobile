@@ -301,15 +301,16 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
           )}
         </View>
       ) : defeated ? (
-        <View style={styles.offer} accessible role={LABELLED} accessibilityLabel={questDefeatedLabel(defeated)} testID={`quest-defeated-${id}`}>
+        <View style={styles.offer} accessible role={LABELLED} accessibilityLabel={questDefeatedLabel(defeated, others?.got)} testID={`quest-defeated-${id}`}>
           <View style={styles.chips}>
             {defeated.map(([kind, count]) => (
               <MonsterChip key={kind} kind={kind} count={count} finished />
             ))}
+            {others ? <Text style={styles.count} testID={`quest-defeated-others-${id}`}>{`${others.got} other monsters`}</Text> : null}
           </View>
           <View style={styles.defeatedTotal}>
             <Ionicons name="checkmark-circle" size={14} color={hud.primary} />
-            <Text style={styles.count} testID={`quest-defeated-total-${id}`}>{`${defeated.reduce((sum, [, n]) => sum + n, 0)} defeated`}</Text>
+            <Text style={styles.count} testID={`quest-defeated-total-${id}`}>{`${defeated.reduce((sum, [, n]) => sum + n, others?.got ?? 0)} defeated`}</Text>
           </View>
         </View>
       ) : (

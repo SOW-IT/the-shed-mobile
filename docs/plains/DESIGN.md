@@ -4710,7 +4710,7 @@ increments".
   older app shows its own goal, fills it as the new one fills, and claims when Convex will pay.
 - **Old monsters count only for old cards** (`QuestState.oldGoal`): the app says it shows the saved goal when it accepts
   a quest (`showsSavedGoal`). A quest accepted by an older app, or saved before goals were, still gets credit for the
-  monsters its card names; any other quest needs the monsters it lists.
+  monsters its card names, those its new goal still asks for too once their own count is full; any other quest needs the monsters it lists.
 - **Each save keeps its goal** (`QuestState.goal`, additive in the schema): Convex writes the goal `progress` is
   measured against whenever it writes `progress`, on accept (`questAccepted`) and on every save that moves it. The app
   shows and counts a taken quest by its saved goal (`questTargetsOf`, `questGoal`, `questProgressText`, `questReady`,

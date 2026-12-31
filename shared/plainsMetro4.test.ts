@@ -567,10 +567,10 @@ describe("Lost luggage asks for the suitcase mimic", () => {
 
   test("a quest taken under its first goal counts by the one before this, and stays unfinished until more are beaten", () => {
     const metFirst = { kills: 19, killsBy: FIRST_GOAL, acceptedAt: T };
-    expect(questProgress("lost-luggage", metFirst, {})).toEqual({ "suitcase-mimic": 7, "clockwork-porter": 4, "fuse-sprite": 2 });
+    expect(questProgress("lost-luggage", metFirst, {})).toEqual({ "suitcase-mimic": 7, "clockwork-porter": 3, "fuse-sprite": 3 });
     expect(questReady("lost-luggage", metFirst)).toBe(false);
-    expect(killsAfter(metFirst, { "suitcase-mimic": 3, "fuse-sprite": 2 }).ready).toEqual([]);
-    expect(killsAfter(metFirst, { "suitcase-mimic": 4, "fuse-sprite": 2 }).ready).toEqual(["lost-luggage"]);
+    expect(killsAfter(metFirst, { "suitcase-mimic": 3, "clockwork-porter": 1, "fuse-sprite": 1 }).ready).toEqual([]);
+    expect(killsAfter(metFirst, { "suitcase-mimic": 4, "clockwork-porter": 1, "fuse-sprite": 1 }).ready).toEqual(["lost-luggage"]);
   });
 
   test("already claimed: it stays done, nothing more to count, and Blown fuse stays open", () => {

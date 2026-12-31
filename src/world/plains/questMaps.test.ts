@@ -86,6 +86,11 @@ describe("a claimed quest's defeated monsters", () => {
     expect(questDefeated("still-feeling-blue", { kills: 8, acceptedAt: DAY, doneAt: DAY, progress: { ladybug: 4, hedgehog: 4 }, goal: { ladybug: 4, hedgehog: 4, "moon-moth": 2 } })).toEqual([["ladybug", 4], ["hedgehog", 4]]);
   });
 
+  test("names the monsters this app doesn't know as other monsters", () => {
+    expect(questDefeatedLabel([["ladybug", 4]], 2)).toBe("Claimed. Defeated 4 ladybugs and 2 other monsters.");
+    expect(questDefeatedLabel([], 5)).toBe("Claimed. Defeated 5 other monsters.");
+  });
+
   test("never shows less than the goal, and shows more if a save holds more", () => {
     expect(questDefeated("into-the-woods", { kills: 15, killsBy: { mushroom: 14, slime: 1 }, acceptedAt: DAY, doneAt: DAY })).toEqual([["mushroom", 14], ["slime", 5]]);
     expect(questDefeated("snail-trouble", { kills: 13, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 13]]);
