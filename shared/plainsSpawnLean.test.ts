@@ -33,7 +33,7 @@ describe("the monsters of your level stand nearest where you come in (Daniel, 28
   });
 
   test("someone joining moves only the monsters added for them: the ones already there keep their kinds", () => {
-    const map: PlainsMap = "desert1";
+    const map: PlainsMap = "mountains1";
     const [low, high] = bands(map);
     const field = enter(map, low);
     const there = field.monsters.map(({ id, kind }) => ({ id, kind }));
@@ -41,6 +41,7 @@ describe("the monsters of your level stand nearest where you come in (Daniel, 28
     expect(field.monsters.slice(0, there.length).map(({ id, kind }) => ({ id, kind }))).toEqual(there);
     const theirs = field.monsters.slice(there.length).filter(swapped).sort((a, b) => Math.hypot(a.x - arrival(map).x, a.z - arrival(map).z) - Math.hypot(b.x - arrival(map).x, b.z - arrival(map).z));
     const gaps = theirs.map((m) => levelsAway(m.kind, high));
+    expect(new Set(gaps).size).toBeGreaterThan(1);
     expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
   });
 

@@ -159,7 +159,7 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" }, "forged")).status).toBe(401);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: 5 })).status).toBe(400);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
-    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, killsBy: { "green-snail": 12 }, spoils: {}, died: false });
+    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, killsBy: { "green-snail": 12 }, unseen: [], spoils: {}, died: false });
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
     vi.setSystemTime(Date.now() + 60_000);
     await post(t, "/plains/milestone", { userId, map: "plains1", batch: 2, exp: 15, kills: 5, killsBy: { "green-snail": 5 }, unseen: ["sprout", "blue-snail"], spoils: {}, died: false });

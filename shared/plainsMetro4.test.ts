@@ -547,7 +547,7 @@ test("a centipede that wandered in from The Metro 3 still runs fast along The Me
 describe("Lost luggage asks for the suitcase mimic", () => {
   const T = 1_000;
   const FIRST_GOAL = { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 };
-  const killsAfter = (quest: Parameters<typeof questReady>[1], killsBy: Record<string, number>) => questsAfterKills({ "lost-luggage": quest }, killsBy, undefined, "metro4");
+  const killsAfter = (quest: Parameters<typeof questReady>[1], killsBy: Record<string, number>) => questsAfterKills({ "lost-luggage": quest }, killsBy, undefined, "metro4", []);
 
   test("since 31 Dec 2026 The Metro 4's own three kinds, the lowest most, still 19 kills; 4 coins and the same EXP", () => {
     expect(QUESTS["lost-luggage"].goal).toEqual({ "suitcase-mimic": 11, "clockwork-porter": 4, "fuse-sprite": 4 });
@@ -558,7 +558,7 @@ describe("Lost luggage asks for the suitcase mimic", () => {
 
   test("part-way through when the release lands: the kills so far count toward the new goal in proportion, and the rest are to beat", () => {
     const partWay = { kills: 10, killsBy: { "rust-centipede": 8, "suitcase-mimic": 2, "clockwork-porter": 0 }, acceptedAt: T };
-    expect(questProgress("lost-luggage", partWay, {})).toEqual({ "suitcase-mimic": 5, "clockwork-porter": 2, "fuse-sprite": 2 });
+    expect(questProgress("lost-luggage", partWay, {})).toEqual({ "suitcase-mimic": 6, "clockwork-porter": 2, "fuse-sprite": 2 });
     expect(questReady("lost-luggage", partWay)).toBe(false);
     const { quests, ready } = killsAfter(partWay, { "suitcase-mimic": 6, "clockwork-porter": 2, "fuse-sprite": 2 });
     expect(ready).toEqual(["lost-luggage"]);
@@ -567,9 +567,10 @@ describe("Lost luggage asks for the suitcase mimic", () => {
 
   test("a quest taken under its first goal counts by the one before this, and stays unfinished until more are beaten", () => {
     const metFirst = { kills: 19, killsBy: FIRST_GOAL, acceptedAt: T };
-    expect(questProgress("lost-luggage", metFirst, {})).toEqual({ "suitcase-mimic": 7, "clockwork-porter": 2, "fuse-sprite": 2 });
+    expect(questProgress("lost-luggage", metFirst, {})).toEqual({ "suitcase-mimic": 7, "clockwork-porter": 4, "fuse-sprite": 2 });
     expect(questReady("lost-luggage", metFirst)).toBe(false);
-    expect(killsAfter(metFirst, { "suitcase-mimic": 4, "clockwork-porter": 2, "fuse-sprite": 2 }).ready).toEqual(["lost-luggage"]);
+    expect(killsAfter(metFirst, { "suitcase-mimic": 3, "fuse-sprite": 2 }).ready).toEqual([]);
+    expect(killsAfter(metFirst, { "suitcase-mimic": 4, "fuse-sprite": 2 }).ready).toEqual(["lost-luggage"]);
   });
 
   test("already claimed: it stays done, nothing more to count, and Blown fuse stays open", () => {

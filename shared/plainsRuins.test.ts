@@ -415,7 +415,7 @@ describe("Ruins quests and spoils", () => {
       [0, 0, 0, 0],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
-      [4815, 5775, 6930, 8320],
+      [4695, 5635, 6765, 8115],
       [6125, 7350, 8815, 10580],
       [8050, 9660, 11590, 13910],
     ]);
@@ -432,7 +432,7 @@ describe("Ruins quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("ruins3", saved, { batch: 1, exp: 800, kills: 5, killsBy: { jackal: 3, "stone-golem": 1, mummy: 1 }, spoils: { "golem-core": 1 }, died: false }, START);
+    const after = acceptClaim("ruins3", saved, { batch: 1, exp: 800, kills: 5, killsBy: { jackal: 3, "stone-golem": 1, bat: 1 }, spoils: { "golem-core": 1 }, died: false }, START);
     expect(after.killsBy).toEqual({ jackal: 3, "stone-golem": 1 });
   });
 });

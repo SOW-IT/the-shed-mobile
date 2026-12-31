@@ -635,7 +635,7 @@ describe("Mountains quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { snowman: 3, yeti: 1, eagle: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
+    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { snowman: 3, yeti: 1, wolf: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
     expect(after.killsBy).toEqual({ snowman: 3, yeti: 1 });
   });
 });

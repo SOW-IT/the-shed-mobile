@@ -73,7 +73,7 @@ export const milestone = httpAction(async (ctx, req) => {
   if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null || killedAt === null || (hp !== undefined && !isCount(hp)) || (visit !== undefined && !isCount(visit)) || (party !== undefined && !isCount(party)) || (run !== undefined && typeof run !== "string")) {
     return json({ error: "bad request" }, 400);
   }
-  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, ...(visit === undefined ? {} : { visit }), batch, exp, kills, ...(killsBy ? { killsBy } : {}), ...(killedAt ? { killedAt } : {}), ...(unseen && unseen.length > 0 ? { unseen } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
+  return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, ...(visit === undefined ? {} : { visit }), batch, exp, kills, ...(killsBy ? { killsBy } : {}), ...(killedAt ? { killedAt } : {}), ...(unseen ? { unseen } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
       ...(Object.keys(potions).length > 0 ? { potions } : {}),
       ...(hp === undefined ? {} : { hp }),
       ...(party === undefined ? {} : { party }),

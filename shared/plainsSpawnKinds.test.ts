@@ -446,8 +446,15 @@ test("a monster that stands in for a kite when someone walks in again isn't tied
   const enter = (level: number) => addFighter(field, newFighter("me", { level, exp: 0 }, PLAINS.terraces1.start, 0));
   let swapped = 0;
   for (let visit = 0; visit < 8; visit++) {
+    const before = new Map(field.monsters.map((m) => [m.id, { kind: m.kind, post: m.post }]));
     enter(visit % 2 === 0 ? 34 : 36);
-    for (const m of field.monsters) if (MONSTERS[m.kind].tether === undefined && m.post === undefined) swapped++;
+    for (const m of field.monsters) {
+      const was = before.get(m.id);
+      if (was && MONSTERS[was.kind].tether !== undefined && was.post !== undefined && MONSTERS[m.kind].tether === undefined) {
+        expect(m.post).toBeUndefined();
+        swapped++;
+      }
+    }
     expect(field.monsters.filter((m) => MONSTERS[m.kind].tether === undefined && m.post !== undefined)).toEqual([]);
     for (const m of field.monsters) if (MONSTERS[m.kind].tether !== undefined && m.post) expect(Math.hypot(m.post.x - m.x, m.post.z - m.z)).toBeLessThanOrEqual((MONSTERS[m.kind].tether ?? 0) + 0.01);
     for (let step = 1; step <= 40; step++) advance(field, field.now + STEP_MS);
