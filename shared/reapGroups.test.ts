@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { byLeaderThenName, cleanGroupName, groupPath, joinPath, namesLine, peopleLine, REAP_LIMITS } from "./reapGroups";
+import { byLeaderThenName, cameLine, cleanGroupName, groupPath, joinPath, meetingsLine, namesLine, peopleLine, REAP_LIMITS } from "./reapGroups";
 
 describe("a REAP group's name", () => {
   test("is tidied, and can't be empty or too long", () => {
@@ -22,6 +22,8 @@ test("leaders come first, then everyone by name", () => {
 test("names and counts read as words", () => {
   expect([[], ["Al"], ["Al", "Bo"], ["Al", "Bo", "Cy"]].map(namesLine)).toEqual(["", "Al", "Al and Bo", "Al, Bo and Cy"]);
   expect([peopleLine(1), peopleLine(2)]).toEqual(["1 person", "2 people"]);
+  expect([cameLine(0), cameLine(1), cameLine(4)]).toEqual(["Nobody ticked off", "1 person came", "4 people came"]);
+  expect([meetingsLine(1), meetingsLine(3)]).toEqual(["1 meeting", "3 meetings"]);
 });
 
 test("a group and its link each have a page", () => {

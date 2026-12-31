@@ -32,6 +32,7 @@ export const InvitationCard = ({ groupId, words, onJoined }: { groupId: Id<"reap
 export const YourGroups = () => {
   const router = useRouter();
   const mine = useQuery(api.reapGroups.mine);
+  const me = useQuery(api.directory.me);
   const start = useMutation(api.reapGroups.start);
   const [starting, setStarting] = useState(false);
   if (!mine) return <LoadingState />;
@@ -73,6 +74,7 @@ export const YourGroups = () => {
       {mine.canStart ? (
         <View style={styles.actions}>
           <Btn title="Start a group" icon="add" variant="tonal" onPress={() => setStarting(true)} />
+          {me?.isAdmin ? <Btn title="All groups" icon="people-outline" variant="ghost" onPress={() => router.push("/reap/all")} /> : null}
         </View>
       ) : null}
       <GroupDetailsSheet

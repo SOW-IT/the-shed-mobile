@@ -185,7 +185,7 @@ describe("what admins see", () => {
     const { t, leader, admin, ann, groupId } = base;
     const staff = await account(t, STAFF, "Sam Staff");
     const nowhere = await staff.mutation(api.reapGroups.start, { name: "Anywhere", campus: null, studyId: null });
-    await met(base, [ann]);
+    await met(base, [base.bo, ann]);
     const all = async (who: Account) => (await who.query(api.reapAdmin.list, { paginationOpts: FIRST })).page;
     expect(await all(admin)).toEqual([
       { _id: nowhere, name: "Anywhere", campus: null, leaders: ["staff"], people: 1, study: null, lastMet: null, ended: false },
@@ -194,7 +194,7 @@ describe("what admins see", () => {
     const meetings = (who: Account) => who.query(api.reapAdmin.meetings, { groupId, paginationOpts: FIRST });
     expect(await admin.query(api.reapAdmin.get, { groupId })).toMatchObject({ name: "Monday", study: "Abide", canTakeOver: false, people: [{ isLeader: true }, { name: "Ann Lee" }, { name: "Bo Tan" }] });
     expect(await admin.query(api.reapAdmin.get, { groupId: nowhere })).toMatchObject({ study: null });
-    expect((await meetings(admin)).page).toMatchObject([{ came: 1, names: ["Ann Lee"] }]);
+    expect((await meetings(admin)).page).toMatchObject([{ came: 2, names: ["Ann Lee", "Bo Tan"] }]);
     for (const other of [leader, base.annAs]) {
       expect(await all(other)).toEqual([]);
       expect(await other.query(api.reapAdmin.get, { groupId })).toBeNull();
