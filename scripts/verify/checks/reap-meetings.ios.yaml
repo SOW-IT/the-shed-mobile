@@ -1,0 +1,29 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://reap/group/${REAP_GROUP_ID}"
+- extendedWaitUntil:
+    visible: "Part 1: Remaining"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Add a meeting"
+    direction: DOWN
+- tapOn: "Add a meeting"
+- extendedWaitUntil:
+    visible: "Who came"
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Sweep Admin"
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-meetings-form"
+- tapOn: "Add meeting"
+- extendedWaitUntil:
+    visible: "1 person came"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-meetings-group"
+- openLink: "theshedmobile://reap/all/${REAP_GROUP_ID}"
+- extendedWaitUntil:
+    visible: "1 person came: Sweep Admin"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-meetings-admin"
