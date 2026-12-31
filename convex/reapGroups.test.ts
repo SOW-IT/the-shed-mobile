@@ -71,7 +71,7 @@ describe("starting a group", () => {
     expect(await staff.query(api.reapGroups.mine, {})).toEqual({
       canStart: true,
       invitations: [],
-      groups: [{ _id: second, name: "Staff", campus: null, study: "Abide", ended: false }],
+      groups: [{ _id: second, name: "Staff", campus: null, study: "Abide", ended: false, news: false }],
     });
   });
 
@@ -132,11 +132,11 @@ describe("the group link", () => {
     const memberId = await member(t, "Ann Lee", "ann@gmail.com");
     const ann = await account(t, "ann@gmail.com");
     const token = await linkOf(leader, groupId);
-    expect(await ann.query(api.reapGroups.belongs, {})).toBe(false);
+    expect(await ann.query(api.reapGroups.menu, {})).toEqual({ inGroup: false, news: 0 });
     expect(await ann.query(api.reapGroups.joinPage, { token })).toEqual({ name: "Monday night", newHere: null });
     expect(await ann.mutation(api.reapGroups.join, { token })).toBe(groupId);
     await ann.mutation(api.reapGroups.join, { token });
-    expect(await ann.query(api.reapGroups.belongs, {})).toBe(true);
+    expect(await ann.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 0 });
     const group = await seen(ann, groupId);
     expect(group).toMatchObject({ canLead: false, linkToken: null, waiting: [] });
     expect(group.people.map((person) => [person.memberId === memberId, person.isLeader, person.mayLead])).toEqual([
@@ -183,6 +183,8 @@ describe("the group link", () => {
     await (await account(t, "ann@gmail.com", "Not Ann", false)).mutation(api.reapGroups.join, { token });
     expect((await membersNow(t)).at(-1)).toMatchObject({ name: "Not Ann" });
     expect((await membersNow(t)).at(-1)?.email).toBeUndefined();
+    const short = await account(t, "a@gmail.com", "A");
+    expect((await short.query(api.reapGroups.joinPage, { token }))?.newHere?.name).toBeNull();
     const apple = await account(t, undefined, "Apple user");
     expect((await apple.query(api.reapGroups.joinPage, { token }))?.newHere?.name).toBeNull();
     await apple.mutation(api.reapGroups.join, { token, name: "Cy Ng" });
@@ -248,8 +250,13 @@ describe("invitations", () => {
     expect(await ann.query(api.reapGroups.get, { groupId })).toEqual({ invited: true, name: "Monday night", leaders: [expect.any(String)] });
     expect(await ann.query(api.reapGroups.mine, {})).toMatchObject({ invitations: [{ _id: groupId, name: "Monday night", from: "leader" }], groups: [] });
     expect((await seen(leader, groupId)).waiting).toEqual([{ memberId, name: "Ann Lee" }]);
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 250; n++) await ctx.db.insert("notifications", { userEmail: "ann@gmail.com", title: "Other", body: "", read: false });
+    });
+    expect(await ann.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 1 });
     await ann.mutation(api.reapGroups.markSeen, { groupId });
-    expect(await notificationsFor(t, "ann@gmail.com")).toMatchObject([{ read: true }]);
+    expect(await ann.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 0 });
+    expect((await notificationsFor(t, "ann@gmail.com")).filter(({ read }) => read)).toMatchObject([{ title: "REAP group invitation" }]);
     await ann.mutation(api.reapGroups.answerInvitation, { groupId, join: true });
     await ann.mutation(api.reapGroups.answerInvitation, { groupId, join: true });
     expect((await seen(ann, groupId)).people).toHaveLength(2);
@@ -314,6 +321,8 @@ describe("reading a study", () => {
       ["Monday night has a new study", "You're starting Mark."],
     ]);
     expect(await notificationsFor(t, LEADER)).toEqual([]);
+    expect((await ann.query(api.reapGroups.mine, {}))?.groups).toMatchObject([{ news: true }]);
+    expect(await ann.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 1 });
     expect(await seen(ann, groupId)).toMatchObject({ study: { title: "Mark" }, pastStudies: [{ title: "Abide" }] });
     await t.run((ctx) => ctx.db.patch("studies", abide, { status: "retired" }));
     const read = await ann.query(api.reapGroups.study, { groupId, studyId: abide });
@@ -362,6 +371,47 @@ describe("running a group", () => {
     await leader.mutation(api.reapGroups.leave, { groupId });
     await leader.mutation(api.reapGroups.leave, { groupId });
     expect((await seen(staff, groupId)).people).toMatchObject([{ isMe: true, isLeader: true }]);
+  });
+
+  test("a leader who has left staff doesn't count as the group's other leader", async () => {
+    const { t, leader, staff, groupId } = await setup();
+    const theirs = await memberOf(t, STAFF);
+    await staff.mutation(api.reapGroups.join, { token: await linkOf(leader, groupId) });
+    await leader.mutation(api.reapGroups.setLeader, { groupId, memberId: theirs, leads: true });
+    await t.run(async (ctx) => {
+      for (const profile of await ctx.db.query("staffProfiles").collect()) {
+        if (profile.email === STAFF) await ctx.db.patch("staffProfiles", profile._id, { assignments: [] });
+      }
+    });
+    await expect(leader.mutation(api.reapGroups.leave, { groupId })).rejects.toThrow(/needs a leader/);
+  });
+
+  test("an admin with no role can be made a group leader, as they can start a group", async () => {
+    const { t, leader, groupId } = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", { email: "office@sow.org.au", year: YEAR, assignments: [] });
+      await ctx.db.insert("admins", { email: "office@sow.org.au", addedBy: ADMIN, addedAt: 0 });
+    });
+    const office = await account(t, "office@sow.org.au", "Olive Office");
+    await office.mutation(api.reapGroups.join, { token: await linkOf(leader, groupId), name: "Olive Office" });
+    const olive = (await seen(leader, groupId)).people.find(({ name }) => name === "Olive Office");
+    if (!olive) throw new Error("not in the group");
+    expect(olive.mayLead).toBe(true);
+    await leader.mutation(api.reapGroups.setLeader, { groupId, memberId: olive.memberId, leads: true });
+    await leader.mutation(api.reapGroups.leave, { groupId });
+    expect(await seen(office, groupId)).toMatchObject({ canLead: true });
+  });
+
+  test("nobody can be in more groups than their list shows", async () => {
+    const { t, leader } = await setup();
+    const memberId = await memberOf(t, LEADER);
+    await t.run(async (ctx) => {
+      for (let n = 1; n < REAP_LIMITS.groups; n++) {
+        const groupId = await ctx.db.insert("reapGroups", { name: `Group ${n}`, pastStudyIds: [] });
+        await ctx.db.insert("reapGroupPeople", { groupId, memberId, status: "in", isLeader: true });
+      }
+    });
+    await expect(leader.mutation(api.reapGroups.start, { name: "One more", campus: null, studyId: null })).rejects.toThrow(/at most 200 REAP groups/);
   });
 
   test("someone who isn't a leader in SOW can't be made one", async () => {

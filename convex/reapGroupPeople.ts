@@ -19,12 +19,12 @@ export const placesIn = (ctx: Ctx, groupId: GroupId, status: Place["status"]): P
     .withIndex("by_groupId_and_status", (q) => q.eq("groupId", groupId).eq("status", status))
     .take(REAP_LIMITS.people);
 
-export const placesOf = (ctx: Ctx, memberId: MemberId): Promise<Place[]> =>
+export const placesOf = (ctx: Ctx, memberId: MemberId, most: number = REAP_LIMITS.groups): Promise<Place[]> =>
   ctx.db
     .query("reapGroupPeople")
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .order("desc")
-    .take(REAP_LIMITS.groups);
+    .take(most);
 
 async function eachPlaceOf(ctx: MutationCtx, memberId: MemberId, move: (place: Place) => Promise<void>) {
   for (let places = await placesOf(ctx, memberId); places.length > 0; places = await placesOf(ctx, memberId)) {

@@ -50,12 +50,13 @@ export const YourGroups = () => {
           key={group._id}
           title={group.name}
           note={group.study ?? "No study picked yet"}
-          label={[group.name, group.campus, group.study, group.ended ? "Ended" : null].filter(Boolean).join(", ")}
+          label={[group.name, group.news ? "New" : null, group.campus, group.study, group.ended ? "Ended" : null].filter(Boolean).join(", ")}
           href={{ pathname: "/reap/group/[id]", params: { id: group._id } }}
           testID="reap-group-card"
         >
-          {group.campus || group.ended ? (
+          {group.news || group.campus || group.ended ? (
             <View style={styles.pills}>
+              {group.news ? <StatusPill label="New" tone="done" /> : null}
               {group.campus ? <StatusPill label={group.campus} tone="info" /> : null}
               {group.ended ? <StatusPill label="Ended" tone="quiet" /> : null}
             </View>

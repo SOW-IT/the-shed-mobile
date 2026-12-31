@@ -21,9 +21,9 @@ import { logAttendanceAction } from "./attendanceAudit";
 import { allMetadataFields, staffDisplayName } from "./attendanceMembers";
 import { keepAccountsOn, memberOfUser, signInEmailsOf } from "./memberAccounts";
 import { insertMember } from "./memberCount";
-import { type CallerContext, type Ctx, currentStaffYear, optionalUser } from "./model";
+import { type CallerContext, type Ctx, currentStaffYear, getProfile, isAdminProfile, optionalUser } from "./model";
 import { placeOf, placesIn, placesOf } from "./reapGroupPeople";
-import { latestProfileOfMember, optionalLeader, personName, staffMemberForEmail, staffProfileOfMember } from "./staffMembers";
+import { isAssigned, latestProfileOfMember, optionalLeader, staffMemberForEmail, staffProfileOfMember } from "./staffMembers";
 import { studyPartValidator } from "./studyData";
 
 type Group = Doc<"reapGroups">;
@@ -125,28 +125,53 @@ const inboxesOf = async (ctx: MutationCtx, memberId: MemberId) => {
   return member ? (await signInEmailsOf(ctx, member)).filter(Boolean) : [];
 };
 
+const isLeaderNow = async (ctx: Ctx, memberId: MemberId) => {
+  const year = currentStaffYear();
+  if (await staffProfileOfMember(ctx, memberId, year)) return true;
+  const member = await ctx.db.get("attendanceMembers", memberId);
+  for (const email of member ? await signInEmailsOf(ctx, member) : []) {
+    const profile = await getProfile(ctx, email, year);
+    if (profile && (isAssigned(profile) || (await isAdminProfile(ctx, profile)))) return true;
+  }
+  return false;
+};
+
 const tell = async (ctx: MutationCtx, members: readonly MemberId[], group: Group, notice: { title: string; body: string }) => {
   const emails = new Set<string>();
   for (const memberId of members) for (const email of await inboxesOf(ctx, memberId)) emails.add(email);
   if (emails.size === 0) return;
   const url = groupUrl(group);
-  for (const userEmail of emails) await ctx.db.insert("notifications", { userEmail, ...notice, url, read: false });
+  for (const userEmail of emails) await ctx.db.insert("notifications", { userEmail, ...notice, url, reapGroupId: group._id, read: false });
   await ctx.scheduler.runAfter(0, internal.push.sendMany, { to: [...emails], ...notice, url });
 };
 
-const unreadAbout = async (ctx: MutationCtx, email: string, group: Group) =>
-  (
-    await ctx.db
-      .query("notifications")
-      .withIndex("by_user_and_read", (q) => q.eq("userEmail", email).eq("read", false))
-      .order("desc")
-      .take(UNREAD_MAX)
-  ).filter((row) => row.url === groupUrl(group));
+const unreadAbout = (ctx: MutationCtx, email: string, group: Group) =>
+  ctx.db
+    .query("notifications")
+    .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).eq("reapGroupId", group._id))
+    .take(UNREAD_MAX);
+
+const groupsWithNews = async (ctx: Ctx, user: Doc<"users"> | null) => {
+  const email = user?.email?.toLowerCase();
+  const unread = email
+    ? await ctx.db
+        .query("notifications")
+        .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).gt("reapGroupId", undefined))
+        .take(UNREAD_MAX)
+    : [];
+  return new Set(unread.map(({ reapGroupId }) => reapGroupId));
+};
 
 const withdraw = async (ctx: MutationCtx, group: Group, place: Doc<"reapGroupPeople">) => {
   await ctx.db.delete("reapGroupPeople", place._id);
   for (const email of await inboxesOf(ctx, place.memberId)) {
     for (const row of await unreadAbout(ctx, email, group)) await ctx.db.delete("notifications", row._id);
+  }
+};
+
+const requireRoomFor = async (ctx: MutationCtx, memberId: MemberId) => {
+  if ((await placesOf(ctx, memberId)).length >= REAP_LIMITS.groups) {
+    throw new ConvexError(`Someone can be in at most ${REAP_LIMITS.groups} REAP groups. Leave one first.`);
   }
 };
 
@@ -162,23 +187,24 @@ const seat = async (ctx: MutationCtx, group: Group, memberId: MemberId) => {
     return;
   }
   await requireRoom(ctx, group._id);
+  await requireRoomFor(ctx, memberId);
   await ctx.db.insert("reapGroupPeople", { groupId: group._id, memberId, status: "in", isLeader: false });
 };
 
 const requireAnotherLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">, except: MemberId) => {
-  if (!(await placesIn(ctx, groupId, "in")).some((place) => place.isLeader && place.memberId !== except)) {
-    throw new ConvexError("The group needs a leader. Make someone else a group leader first, or end the group.");
+  for (const { memberId, isLeader } of await placesIn(ctx, groupId, "in")) {
+    if (isLeader && memberId !== except && (await isLeaderNow(ctx, memberId))) return;
   }
+  throw new ConvexError("The group needs a leader. Make someone else a group leader first, or end the group.");
 };
 
-const isLeaderNow = async (ctx: Ctx, memberId: MemberId) => (await staffProfileOfMember(ctx, memberId, currentStaffYear())) !== null;
-
-export const belongs = query({
+export const menu = query({
   args: {},
-  returns: v.boolean(),
+  returns: v.object({ inGroup: v.boolean(), news: v.number() }),
   handler: async (ctx) => {
-    const me = await myMember(ctx);
-    return me !== null && (await placesOf(ctx, me._id)).length > 0;
+    const user = await optionalUser(ctx);
+    const me = await memberOfUser(ctx, user);
+    return { inGroup: me !== null && (await placesOf(ctx, me._id, 1)).length > 0, news: (await groupsWithNews(ctx, user)).size };
   },
 });
 
@@ -196,6 +222,7 @@ export const mine = query({
           campus: v.union(v.string(), v.null()),
           study: v.union(v.string(), v.null()),
           ended: v.boolean(),
+          news: v.boolean(),
         })
       ),
     })
@@ -205,6 +232,7 @@ export const mine = query({
     if (!user) return null;
     const canStart = (await optionalLeader(ctx)) !== null;
     const me = await memberOfUser(ctx, user);
+    const news = await groupsWithNews(ctx, user);
     const invitations = [];
     const groups = [];
     for (const place of me ? await placesOf(ctx, me._id) : []) {
@@ -222,6 +250,7 @@ export const mine = query({
         campus: campusLabel(group.campus),
         study: study?.title ?? null,
         ended: group.endedAt !== undefined,
+        news: news.has(group._id),
       });
     }
     groups.sort((a, b) => a.name.localeCompare(b.name));
@@ -417,6 +446,7 @@ export const start = mutation({
     const memberId =
       (await memberOfUser(ctx, user))?._id ?? (await staffMemberForEmail(ctx, email, year, email))?.memberId ?? (user && (await newMember(ctx, user, user.name, campus)));
     if (!memberId) throw new ConvexError("We couldn't tell who you are. Sign out, sign in again and try once more.");
+    await requireRoomFor(ctx, memberId);
     const groupId = await ctx.db.insert("reapGroups", { name, campus, studyId: args.studyId ?? undefined, pastStudyIds: [], linkToken: newToken() });
     await ctx.db.insert("reapGroupPeople", { groupId, memberId, status: "in", isLeader: true });
     return groupId;
@@ -478,6 +508,7 @@ export const addPerson = mutation({
       return "in";
     }
     await requireRoom(ctx, groupId);
+    await requireRoomFor(ctx, memberId);
     await ctx.db.insert("reapGroupPeople", { groupId, memberId, status: "invited", isLeader: false, invitedBy: me._id });
     await tell(ctx, [memberId], group, inviteNotice(await nameOf(ctx, me), group.name));
     return "invited";
@@ -571,12 +602,16 @@ const groupWithLink = async (ctx: Ctx, token: string) => {
     : null;
 };
 
-const accountOwnName = (user: Doc<"users">): string | null =>
-  user.name === APPLE_FALLBACK_NAME || user.name === user.email?.split("@")[0] ? null : personName(user.name);
+const isFullName = (name: string) => name.length >= NAME_MIN && name.length <= NAME_MAX && !name.includes("@");
+
+const accountOwnName = (user: Doc<"users">): string | null => {
+  const name = typedMemberName(user.name ?? "");
+  return user.name === APPLE_FALLBACK_NAME || user.name === user.email?.split("@")[0] || !isFullName(name) ? null : name;
+};
 
 const newMember = async (ctx: MutationCtx, user: Doc<"users">, rawName: string | undefined, campus: string | undefined): Promise<MemberId> => {
   const name = typedMemberName(rawName ?? "");
-  if (name.length < NAME_MIN || name.length > NAME_MAX || name.includes("@")) throw new ConvexError("Please enter your full name.");
+  if (!isFullName(name)) throw new ConvexError("Please enter your full name.");
   const email = user.emailVerificationTime === undefined ? undefined : user.email?.trim().toLowerCase();
   const campusField = campus ? (await allMetadataFields(ctx)).find(({ key }) => key === CAMPUS_FIELD_KEY) : undefined;
   const memberId = await insertMember(ctx, {

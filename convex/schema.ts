@@ -1160,6 +1160,7 @@ export default defineSchema({
     announcementId: v.optional(v.id("announcements")),
     grievanceId: v.optional(v.id("grievances")),
     devotionalGroupId: v.optional(v.id("devotionalGroups")),
+    reapGroupId: v.optional(v.id("reapGroups")),
     read: v.boolean(),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- the feed paginates newest first, which no longer index can give
@@ -1191,6 +1192,7 @@ export default defineSchema({
       "devotionalGroupId",
       "read",
     ])
+    .index("by_user_and_read_and_reapGroup", ["userEmail", "read", "reapGroupId"])
     .index("by_announcement_and_read", ["announcementId", "read"])
     .index("by_request", ["requestId"])
     .index("by_grievance", ["grievanceId"])
