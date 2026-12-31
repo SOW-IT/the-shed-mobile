@@ -141,12 +141,12 @@ describe("how many there are", () => {
   const here = ["desert1", "caverns2", "desert2", "caverns3", "desert3", "caverns4"] as const;
 
   test.each([
-    ["desert1", 15, { scorpion: 7, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 }, { scorpion: 2, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 7 }],
-    ["caverns2", 15, { firefly: 7, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 2 }, { firefly: 2, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 7 }],
+    ["desert1", 14, { scorpion: 6, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 }, { scorpion: 2, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 6 }],
+    ["caverns2", 14, { firefly: 6, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 2 }, { firefly: 2, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 6 }],
     ["desert2", 9, { "sand-worm": 5, "prickly-pear": 2, vulture: 2 }, { "sand-worm": 2, "prickly-pear": 2, vulture: 5 }],
-    ["caverns3", 12, { "crystal-crab": 6, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2 }, { "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 6 }],
-    ["desert3", 12, { vulture: 6, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 2 }, { vulture: 2, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 6 }],
-    ["caverns4", 15, { pangolin: 7, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 2 }, { pangolin: 2, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 7 }],
+    ["caverns3", 11, { "crystal-crab": 5, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2 }, { "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 5 }],
+    ["desert3", 11, { vulture: 5, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 2 }, { vulture: 2, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 5 }],
+    ["caverns4", 14, { pangolin: 6, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 2 }, { pangolin: 2, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 6 }],
   ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
     expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
@@ -155,15 +155,15 @@ describe("how many there are", () => {
 
   test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [15, 17, 21, 24, 24, 24, 24],
-      [15, 16, 20, 23, 24, 24, 24],
+      [14, 17, 21, 24, 24, 24, 24],
+      [14, 16, 20, 23, 24, 24, 24],
       [12, 16, 21, 24, 24, 24, 24],
-      [12, 14, 18, 20, 23, 24, 24],
-      [12, 14, 17, 20, 22, 24, 24],
-      [15, 16, 20, 23, 24, 24, 24],
+      [11, 14, 18, 20, 23, 24, 24],
+      [11, 14, 17, 20, 22, 24, 24],
+      [14, 16, 20, 23, 24, 24, 24],
     ]);
     expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
-      { scorpion: 7, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
+      { scorpion: 6, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
       { scorpion: 13, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
       { scorpion: 16, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
     ]);
@@ -171,12 +171,12 @@ describe("how many there are", () => {
 
   test("a phone from before alone gets the map's number of the kinds it knows", () => {
     expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { scorpion: 11, mole: 2, "sand-worm": 2 },
-      { mole: 11, "sand-worm": 2, "pale-newt": 2 },
+      { scorpion: 10, mole: 2, "sand-worm": 2 },
+      { mole: 10, "sand-worm": 2, "pale-newt": 2 },
       { "sand-worm": 7, vulture: 2 },
-      { "crystal-crab": 10, "boulder-bug": 2 },
-      { vulture: 10, "boulder-bug": 2 },
-      { "cave-wisp": 12, spiderling: 3 },
+      { "crystal-crab": 9, "boulder-bug": 2 },
+      { vulture: 9, "boulder-bug": 2 },
+      { "cave-wisp": 11, spiderling: 3 },
     ]);
   });
 });

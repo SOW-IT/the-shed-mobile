@@ -415,24 +415,24 @@ describe("Ruins quests and spoils", () => {
       [0, 0, 0, 0],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
-      [4695, 5635, 6765, 8115],
-      [5705, 6845, 8210, 9855],
-      [7555, 9070, 10885, 13060],
+      [4815, 5775, 6930, 8320],
+      [6125, 7350, 8815, 10580],
+      [8050, 9660, 11590, 13910],
     ]);
-    expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
-    expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
-    expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
-    expect(questGoal("stone-cold")).toBe("Beat 36 mummies and 18 stone golems in The Ruins 3");
+    expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("boar-hunt"));
+    expect(questGoal("bats-in-the-belfry")).toBe("Beat 9 bats, 3 skeletons and 3 cairns in The Ruins 1");
+    expect(questGoal("heart-of-stone")).toBe("Beat 11 jackals, 10 asps and 27 stone golems in The Ruins 3");
+    expect(questGoal("stone-cold")).toBe("Beat 12 jackals, 12 asps and 30 stone golems in The Ruins 3");
   });
 
   test("four new spoils, 1 coin from the maps under Lv. 30 and 2 from The Ruins 3, and Convex keeps a map's own kills only", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["bat-wing", "old-bone", "linen-wrap", "golem-core"]);
-    expect(KINDS.map((kind) => spoilPrice(MONSTERS[kind].spoil.id))).toEqual([1, 1, 2, 2]);
+    expect(KINDS.map((kind) => spoilPrice(MONSTERS[kind].spoil.id))).toEqual([1, 1, 1, 2]);
     for (const kind of KINDS) {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("ruins3", saved, { batch: 1, exp: 800, kills: 5, killsBy: { mummy: 3, "stone-golem": 1, bat: 1 }, spoils: { "golem-core": 1 }, died: false }, START);
-    expect(after.killsBy).toEqual({ mummy: 3, "stone-golem": 1 });
+    const after = acceptClaim("ruins3", saved, { batch: 1, exp: 800, kills: 5, killsBy: { jackal: 3, "stone-golem": 1, mummy: 1 }, spoils: { "golem-core": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ jackal: 3, "stone-golem": 1 });
   });
 });

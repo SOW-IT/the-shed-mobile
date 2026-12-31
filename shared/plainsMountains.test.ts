@@ -623,9 +623,9 @@ describe("Mountains quests and spoils", () => {
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
-    expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
-    expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
-    expect(questGoal("abominable")).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
+    expect(questGoal("old-goats")).toBe("Beat 9 mountain goats, 3 wolves and 3 marmots in The Mountains 1");
+    expect(questGoal("peak-season")).toBe("Beat 11 snow foxes, 10 snowmen and 27 yetis in The Mountains 3");
+    expect(questGoal("abominable")).toBe("Beat 12 snow foxes, 12 snowmen and 30 yetis in The Mountains 3");
   });
 
   test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
@@ -635,7 +635,7 @@ describe("Mountains quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { eagle: 3, yeti: 1, wolf: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
-    expect(after.killsBy).toEqual({ eagle: 3, yeti: 1 });
+    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { snowman: 3, yeti: 1, eagle: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ snowman: 3, yeti: 1 });
   });
 });

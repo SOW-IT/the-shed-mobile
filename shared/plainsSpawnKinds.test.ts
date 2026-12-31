@@ -151,13 +151,13 @@ describe("monster shares", () => {
       }
     }
     expect([1, 2, 3].map((people) => Object.fromEntries(monsterShares("plains1", monstersFor("plains1", people))))).toEqual([{ "green-snail": 5, sprout: 2, "blue-snail": 2 }, { "green-snail": 5, sprout: 2, "blue-snail": 2 }, { "green-snail": 7, sprout: 2, "blue-snail": 2 }]);
-    expect([0, 1, 2].map((people) => monstersFor("plains2", people))).toEqual([12, 12, 12]);
-    expect(Object.fromEntries(monsterShares("plains2", monstersFor("plains2", 1)))).toEqual({ "blue-snail": 4, ladybug: 3, "red-snail": 3, hedgehog: 2 });
-    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ hedgehog: 3, stump: 4, "leaf-pile": 3, mushroom: 2 });
+    expect([0, 1, 2].map((people) => monstersFor("plains2", people))).toEqual([11, 11, 11]);
+    expect(Object.fromEntries(monsterShares("plains2", monstersFor("plains2", 1)))).toEqual({ "blue-snail": 4, ladybug: 3, "red-snail": 2, hedgehog: 2 });
+    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ hedgehog: 3, stump: 4, "leaf-pile": 2, mushroom: 2 });
     // As many places as kinds: one of each.
     PLAINS.plains3.monsters = ["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"];
     expect([...monsterShares("plains3", 7).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
-    expect(monstersFor("plains3", 1)).toBe(16);
+    expect(monstersFor("plains3", 1)).toBe(15);
     // Few places for a list that names one kind more than another: one each, then two each, the rest by the list.
     thirdListing(["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"]);
     expect([3, 6, 7, 12].map((want) => [...monsterShares("plains3", want).values()])).toEqual([[1, 1, 1], [2, 2, 2], [3, 2, 2], [6, 4, 2]]);
@@ -170,7 +170,7 @@ describe("monster shares", () => {
     }
   });
 
-  test("alone on The Plains 2, two of each of its four kinds, and four more of the kind nearest your level, so more of that kind than before at every level of the map", () => {
+  test("alone on The Plains 2, two of each of its four kinds, and three more of the kind nearest your level, so more of that kind than before at every level of the map", () => {
     const hunt = (level: number) => {
       const field = newField("plains2", T0, 5);
       field.miniAt = null;
@@ -186,13 +186,13 @@ describe("monster shares", () => {
       return field;
     };
     const mix = (level: number) => Object.fromEntries([...counts(hunt(level))].sort(([a], [b]) => a.localeCompare(b)));
-    for (const level of [1, 3]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 6, hedgehog: 2, ladybug: 2, "red-snail": 2 });
-    expect(mix(4)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 6, "red-snail": 2 });
-    expect(mix(5)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 2, "red-snail": 6 });
-    for (const level of [6, 9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 6, ladybug: 2, "red-snail": 2 });
+    for (const level of [1, 3]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 5, hedgehog: 2, ladybug: 2, "red-snail": 2 });
+    expect(mix(4)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 5, "red-snail": 2 });
+    expect(mix(5)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 2, "red-snail": 5 });
+    for (const level of [6, 9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 5, ladybug: 2, "red-snail": 2 });
     const joined = hunt(3);
     addFighter(joined, newFighter("p1", { level: 6, exp: 0 }, PLAINS.plains2.start, joined.now));
-    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 2, "red-snail": 2, hedgehog: 4 });
+    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 2, "red-snail": 2, hedgehog: 3 });
   });
 
   test("someone joining fills the new places by share, and after they leave kills bring the field back to the smaller shares", () => {

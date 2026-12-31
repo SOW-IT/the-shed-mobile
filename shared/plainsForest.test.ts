@@ -76,7 +76,7 @@ describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
     expect(questsOn("forest2")).toEqual(["horns-and-goo", "more-horns-and-goo", "the-dark-woods"]);
     expect(questsOn("forest3")).toEqual(["monkey-business", "snakes-in-the-grass", "king-of-the-jungle"]);
     expect(QUESTS["more-horns-and-goo"].after).toBe("horns-and-goo");
-    expect(QUESTS["king-of-the-jungle"]).toMatchObject({ goal: { monkey: 32, snake: 16 }, after: "snakes-in-the-grass" });
+    expect(QUESTS["king-of-the-jungle"]).toMatchObject({ goal: { monkey: 11, "tree-frog": 10, snake: 27 }, after: "snakes-in-the-grass" });
   });
 });
 

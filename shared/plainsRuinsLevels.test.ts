@@ -108,8 +108,8 @@ describe("how many there are", () => {
   const here = ["ruins2", "ruins3"] as const;
 
   test.each([
-    ["ruins2", 15, { cairn: 7, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 }, { cairn: 2, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 7 }],
-    ["ruins3", 12, { gargoyle: 6, jackal: 2, asp: 2, "stone-golem": 2 }, { gargoyle: 2, jackal: 2, asp: 2, "stone-golem": 6 }],
+    ["ruins2", 14, { cairn: 6, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 }, { cairn: 2, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 6 }],
+    ["ruins3", 11, { gargoyle: 5, jackal: 2, asp: 2, "stone-golem": 2 }, { gargoyle: 2, jackal: 2, asp: 2, "stone-golem": 5 }],
   ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
     expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
@@ -118,11 +118,11 @@ describe("how many there are", () => {
 
   test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [15, 15, 17, 20, 22, 24, 24],
-      [12, 12, 15, 17, 20, 22, 22],
+      [14, 14, 17, 20, 22, 24, 24],
+      [11, 12, 15, 17, 20, 22, 22],
     ]);
     expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
-      { cairn: 7, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 },
+      { cairn: 6, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 },
       { cairn: 9, "canopic-jar": 2, scarab: 2, mummy: 2, gargoyle: 2 },
       { cairn: 15, "canopic-jar": 3, scarab: 2, mummy: 2, gargoyle: 2 },
     ]);
@@ -130,8 +130,8 @@ describe("how many there are", () => {
 
   test("a phone from before alone gets the map's number of the kinds it knows", () => {
     expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { cairn: 13, mummy: 2 },
-      { "stone-golem": 12 },
+      { cairn: 12, mummy: 2 },
+      { "stone-golem": 11 },
     ]);
   });
 });

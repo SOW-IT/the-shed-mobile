@@ -22,9 +22,9 @@ const NEW: readonly { kind: MonsterKind; map: PlainsMap }[] = [
 ];
 
 describe("a monster for Lv. 39, 41, 43 and 45", () => {
-  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 42 to 46", () => {
+  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 43 to 46", () => {
     const levelsOn = (map: PlainsMap) => [...new Set(PLAINS[map].monsters.map((kind) => MONSTERS[kind].level))].sort((a, b) => a - b);
-    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [42, 43, 44, 45, 46]]);
+    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [43, 44, 45, 46]]);
   });
 
   test("the parasol spins three turns then wobbles to a stop; the dango taps twice on the spot then bounds; the penguin waddles, flops and slides slower and slower; the snowman leans back, then heaves itself over", () => {
@@ -71,10 +71,10 @@ describe("the quests of The Terraces 3 and 4 and The Mountains 3", () => {
   });
 });
 
-test("alone, you meet one of each new kind, and at least two of each kind the quests ask for", () => {
+test("alone, you meet at least two of each kind, every one of them a quest's since 31 Dec 2026", () => {
   for (const map of ["terraces3", "terraces4", "mountains3"] as const) {
     const shares = monsterShares(map, monstersFor(map, 1));
-    for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBe(1);
+    for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
     for (const kind of questsOn(map).flatMap((id) => Object.keys(QUESTS[id].goal) as MonsterKind[])) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
   }
 });

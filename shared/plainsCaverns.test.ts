@@ -99,9 +99,9 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
     expect(gaitLift("scorpion", 3, 500)).toBe(0);
   });
 
-  test("three quests at its signpost (it spans 2 levels, and every signpost has at least three): 15, 30 and 48 glow-worms, paying 2 coins each", () => {
+  test("three quests at its signpost (it spans 2 levels, and every signpost has at least three): 15, 30 and 48 antlions and glow-worms, paying 2 coins each", () => {
     const quests = questsOn("caverns1");
-    expect(quests.map((id) => QUESTS[id].goal)).toEqual([{ "glow-worm": 15 }, { "glow-worm": 30 }, { "glow-worm": 48 }]);
+    expect(quests.map((id) => QUESTS[id].goal)).toEqual([{ antlion: 11, "glow-worm": 4 }, { antlion: 9, "glow-worm": 21 }, { antlion: 14, "glow-worm": 34 }]);
     expect(quests.map((id) => QUESTS[id].coins)).toEqual([2, 2, 2]);
   });
 

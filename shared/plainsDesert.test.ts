@@ -175,9 +175,9 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
 
 describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
   test.each([
-    ["desert1", [10, 12, 21, 24]],
-    ["desert2", [8, 12, 21, 24]],
-    ["desert3", [10, 10, 17, 24]],
+    ["desert1", [14, 14, 21, 24]],
+    ["desert2", [9, 12, 21, 24]],
+    ["desert3", [11, 11, 17, 24]],
   ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {
     expect([1, 2, 4, 7].map((people) => monstersFor(map, people))).toEqual(counts);
     for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.max(people === 1 ? (PLAINS[map].alone ?? 0) : 0, Math.ceil(monstersFor("plains1", people) * 1.55)));
@@ -482,9 +482,9 @@ describe("Desert quests and spoils", () => {
     const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
     expect(DESERT.map(total)).toEqual([5, 5, 5]);
     expect(total("desert1")).toBeGreaterThan(total("mountains3"));
-    expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");
-    expect(questGoal("lord-of-the-dunes")).toBe("Beat 32 vultures and 16 sand worms in The Desert 3");
-    expect(questGoal("mirage")).toBe("Beat 44 vultures and 22 sand worms in The Desert 3");
+    expect(questGoal("sting-operation")).toBe("Beat 9 scorpions, 3 antlions and 3 tumbleweeds in The Desert 1");
+    expect(questGoal("lord-of-the-dunes")).toBe("Beat 11 boulder bugs, 27 quartz tortoises and 10 dust devils in The Desert 3");
+    expect(questGoal("mirage")).toBe("Beat 14 boulder bugs, 14 quartz tortoises and 38 dust devils in The Desert 3");
   });
 
   test("three new 2-coin spoils, and Convex keeps a map's own kills only", () => {
