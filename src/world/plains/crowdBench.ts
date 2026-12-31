@@ -1,4 +1,4 @@
-import { HIT_AT_MS, miniOn, MONSTER_SET, monsterSetOf, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { HIT_AT_MS, miniOn, monsterSetOf, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { DUNGEON_SPECS, dungeonKinds, isLastBoss } from "../../../shared/plainsDungeon";
@@ -262,7 +262,7 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
   const attack = warning === "breath" || warning === "avalanche" || warning === "leap" ? { move: { kind: warning, at, from, to } } : warning === "stomp" ? { stompAt: at } : {};
   const cast = underIt(now, under, { x: me.x, z: me.z });
   const drop = { x: 3.4, z: 2.6 };
-  const newest = ownMonsters(map).kinds.find((kind) => monsterSetOf(kind) === MONSTER_SET);
+  const newest = [...ownMonsters(map).kinds].sort((a, b) => monsterSetOf(b) - monsterSetOf(a)).find((kind) => monsterSetOf(kind) > 0);
   const effects: Effect[] =
     warning === "pickups"
       ? [
