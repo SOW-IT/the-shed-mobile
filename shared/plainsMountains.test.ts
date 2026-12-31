@@ -98,8 +98,8 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   });
 
   test("two of the easier monster spawn for each harder one: goats and wolves, wolves and eagles, eagles and yetis (Q6)", () => {
-    expect(PLAINS.mountains1.monsters).toEqual(["mountain-goat", "mountain-goat", "mountain-goat", "mountain-goat", "wolf", "wolf", "marmot"]);
-    expect(PLAINS.mountains2.monsters).toEqual(["marmot", "marmot", "marmot", "eagle", "eagle", "eagle", "snow-penguin", "snow-penguin"]);
+    expect(PLAINS.mountains1.monsters).toEqual(["blossom-hare", "blossom-hare", "mountain-goat", "mountain-goat", "mountain-goat", "wolf", "wolf", "marmot"]);
+    expect(PLAINS.mountains2.monsters).toEqual(["marmot", "marmot", "marmot", "dango", "dango", "eagle", "eagle", "snow-penguin", "snow-penguin"]);
     expect(PLAINS.mountains3.monsters).toEqual(["snow-penguin", "snow-penguin", "snow-penguin", "snow-fox", "snow-fox", "snow-fox", "snowman", "snowman", "yeti", "yeti"]);
   });
 
@@ -174,7 +174,7 @@ describe("the mountain goat butts (Q6: \"Goats butt (bull charge)\")", () => {
 describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
   test("every Mountains monster is slower than the wolf", () => {
     const kinds = new Set(MOUNTAINS.flatMap((map) => [...PLAINS[map].monsters]));
-    expect([...kinds].sort()).toEqual([...KINDS, "snow-penguin", "snowman", "snow-fox", "marmot"].sort());
+    expect([...kinds].sort()).toEqual([...KINDS, "snow-penguin", "snowman", "snow-fox", "marmot", "blossom-hare", "dango"].sort());
     for (const kind of kinds) if (kind !== "wolf") expect(MONSTERS[kind].chaseSpeed, kind).toBeLessThan(MONSTERS.wolf.chaseSpeed);
   });
 
@@ -623,7 +623,7 @@ describe("Mountains quests and spoils", () => {
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
-    expect(questGoal("old-goats")).toBe("Beat 9 mountain goats, 3 wolves and 3 marmots in The Mountains 1");
+    expect(questGoal("old-goats")).toBe("Beat 9 blossom hares, 3 mountain goats and 3 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 11 snow foxes, 10 snowmen and 27 yetis in The Mountains 3");
     expect(questGoal("abominable")).toBe("Beat 12 snow foxes, 12 snowmen and 30 yetis in The Mountains 3");
   });

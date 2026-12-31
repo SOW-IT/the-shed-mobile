@@ -136,21 +136,18 @@ test("every level a map recommends has an ordinary monster on its list, but thes
   });
   expect(Object.fromEntries(missing)).toEqual({
     forest2: [13],
-    ruins1: [23, 25],
     ruins3: [35],
-    mountains1: [35, 37],
-    mountains2: [40, 41],
+    mountains1: [37],
+    mountains2: [40],
     mountains3: [47],
     desert1: [49],
-    desert2: [53, 54, 56],
-    desert3: [60, 61],
-    caverns1: [50],
+    desert2: [54],
+    desert3: [61],
     caverns2: [55],
     caverns3: [57],
     caverns4: [62],
     metro3: [73],
     cloudtop3: [74],
-    terraces1: [34],
   });
 });
 

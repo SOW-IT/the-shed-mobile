@@ -162,7 +162,7 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
@@ -196,6 +196,17 @@ describe("what must be read on a lit map", () => {
     for (const ground of measured["field-desert-3"].darkToLight.slice(0, -1)) {
       const disc = over(colours.duskDisc, ground);
       for (const inside of [disc, over(colours.duskFill, disc)]) expect(against(lightness(hex(colours.duskRing)), lightness(inside)), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the hawk's bold red mark on The Ruins 1 is 3 to 1 on every tone of its ground, by its dark inside or by its rim, empty or full", () => {
+    expect([...new Set(warnersOn("ruins1").filter(inPlainRed))]).toEqual(["hawk"]);
+    for (const ground of measured["field-ruins-1"].darkToLight) {
+      const disc = over(colours.duskDisc, ground);
+      for (const inside of [disc, over(colours.duskFill, disc)]) {
+        const shows = [against(lightness(inside), lightness(ground)), against(lightness(hex(colours.duskRing)), lightness(inside))];
+        expect(Math.max(...shows), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 

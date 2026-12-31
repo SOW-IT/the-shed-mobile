@@ -33,7 +33,7 @@ describe("the monsters of your level stand nearest where you come in (Daniel, 28
   });
 
   test("someone joining moves only the monsters added for them: the ones already there keep their kinds", () => {
-    const map: PlainsMap = "mountains1";
+    const map: PlainsMap = "terraces1";
     const [low, high] = bands(map);
     const field = enter(map, low);
     const there = field.monsters.map(({ id, kind }) => ({ id, kind }));

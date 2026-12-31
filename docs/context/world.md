@@ -300,8 +300,8 @@ _Avoid_: hills
 
 **The Ruins**:
 The fourth field on the main road, for levels 23 to 35, through The Highlands
-2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out, skeletons
-that throw bones and cairns), The Ruins 2 (Lv. 27-31, cairns, canopic jars that
+2's branch gate: The Ruins 1 (Lv. 23-27, hawks that
+dive, bats that dart in and out, haggises, skeletons that throw bones and cairns), The Ruins 2 (Lv. 27-31, cairns, canopic jars that
 spray sand along four lines, scarabs that run at you, mummies that breathe grave
 dust and gargoyles that leap onto where you stand) and The Ruins 3 (Lv. 31-35,
 gargoyles, jackals that run at you, asps that lunge and stone golems that slam),
@@ -309,8 +309,8 @@ each reached through the far portal of the one before. The Golem King is The Rui
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt, wolves that lunge and marmots that burrow up under you),
-The Mountains 2 (Lv. 39-43, marmots, eagles that dive and penguins, with a Big
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, blossom hares, mountain goats that butt, wolves that lunge and marmots that burrow up under you),
+The Mountains 2 (Lv. 39-43, marmots, dangos, eagles that dive and penguins, with a Big
 Wolf for its mini boss though its wolves moved to The Mountains 1) and The Mountains 3
 (Lv. 43-47, penguins that slide at you on their bellies, snow foxes that
 lunge, snowmen that throw snowballs and yetis that slam), each reached through the far portal of
@@ -320,8 +320,8 @@ _Avoid_: peaks, the mountain, snowfield
 
 **The Blossom Terraces**:
 The hillside for levels 34 to 42, through The Outpost's west gate, whose maps
-are called The Terraces 1 to 4: The Terraces 1 (Lv. 34-36, blossom hares and
-stray kites), The Terraces 2 (Lv. 36-38, stray kites, lantern keepers and drum
+are called The Terraces 1 to 4: The Terraces 1 (Lv. 34-36, stone golems, blossom
+hares and stray kites), The Terraces 2 (Lv. 36-38, stray kites, lantern keepers and drum
 pandas), The Terraces 3 (Lv. 38-40, drum pandas, paper parasols that spin rain
 out in five lines and tile geckos) and The Terraces 4 (Lv. 40-42, tile geckos,
 dangos that bounce onto you and petal mantises). The Paper Dragon is The
@@ -353,9 +353,9 @@ The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons, antlions that flick sand,
 tumbleweeds that roll at you, moles and sand worms that burrow), The Desert 2
-(Lv. 52-57, sand worms, prickly pears that throw their fruit and vultures that
-circle and dive) and The Desert 3 (Lv. 57-62, vultures, boulder bugs, quartz
-tortoises and dust devils that dart at you), each reached
+(Lv. 52-57, sand worms, pale newts and crystal crabs up from the sinkhole, prickly
+pears that throw their fruit and vultures that circle and dive) and The Desert 3 (Lv. 57-62, vultures, boulder bugs, quartz
+tortoises, pangolins and dust devils that dart at you), each reached
 through the far portal of the one before. The Sand Wyrm is The Desert 3's boss.
 Cacti stand where other fields have trees.
 _Avoid_: dunes, wasteland, sands
@@ -376,7 +376,7 @@ _Avoid_: dig, tunnel
 **The Caverns**:
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
-antlions and glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
+antlions, glow-worms and fireflies), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
 fireflies, moles, sand worms, pale newts and glowcaps that puff spores), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, cave
 slugs that splat slime in a cross, crystal crabs, boulder bugs, quartz tortoises

@@ -243,8 +243,8 @@ describe("a picture in the wrong place is caught", () => {
   });
 });
 
-it("of the maps lit as day, only The Mountains 2 has a bold circle for its bird", () => {
+it("of the maps lit as day, only The Ruins 1 and The Mountains 2 have a bold mark for their bird", () => {
   const moods = Object.entries(MAP_MOODS).filter(([, mood]) => mood);
-  expect(moods.filter(([, mood]) => !mood.dusk && birdsStandOut(mood)).map(([map]) => map)).toEqual(["mountains2"]);
+  expect(moods.filter(([, mood]) => !mood.dusk && birdsStandOut(mood)).map(([map]) => map)).toEqual(["ruins1", "mountains2"]);
   expect(MAP_MOODS.mountains3).toSatisfy(birdsStandOut);
 });
