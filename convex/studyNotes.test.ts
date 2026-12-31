@@ -58,12 +58,17 @@ type Who = Base["ann"]["as"];
 const write = ({ groupId, studyId }: Base, who: Who, text: string, { shared = false, questionId = "q1" } = {}) =>
   who.mutation(api.studyNotes.save, { groupId, studyId, questionId, text, shared });
 const read = async ({ groupId, studyId }: Base, who: Who) => {
-  const own = await who.query(api.studyNotes.mine, { groupId, studyId });
+  const mine = [];
+  const merged = [];
   const shared = [];
   for (const questionId of ["q1", "q2"]) {
-    for (const { name, text } of await who.query(api.studyNotes.answers, { groupId, studyId, questionId })) shared.push({ questionId, name, text });
+    const notes = await who.query(api.studyNotes.onQuestion, { groupId, studyId, questionId });
+    if (!notes) return null;
+    if (notes.mine) mine.push({ questionId, text: notes.mine.text, shared: notes.mine.shared });
+    for (const { text, shared } of notes.merged) merged.push({ questionId, text, shared });
+    for (const { name, text } of notes.answers) shared.push({ questionId, name, text });
   }
-  return own && { mine: own.notes.map(({ questionId, text, shared }) => ({ questionId, text, shared })), removed: own.removed, shared };
+  return { mine, merged, removed: await who.query(api.studyNotes.removedQuestions, { groupId, studyId }), shared };
 };
 const stored = (t: T) => t.run((ctx) => ctx.db.query("studyNotes").collect());
 const setParts = ({ t, studyId }: Base, parts: StudyPart[]) =>
@@ -76,7 +81,7 @@ describe("private notes", () => {
   test("only the writer sees one, not the group's leader or an admin, until they share it, and again once they stop", async () => {
     const base = await setup();
     const { t, ann, bo, leader } = base;
-    const nothing = { mine: [], removed: [], shared: [] };
+    const nothing = { mine: [], merged: [], removed: [], shared: [] };
     await write(base, ann.as, "  Because it grows.  ");
     const text = "Because it grows.";
     expect(await read(base, ann.as)).toEqual({ ...nothing, mine: [{ questionId: "q1", text, shared: false }] });
@@ -102,7 +107,7 @@ describe("private notes", () => {
     const { t, ann, bo, groupId } = base;
     await write(base, ann.as, "Shared", { shared: true });
     await ann.as.mutation(api.reapGroups.leave, { groupId });
-    expect(await read(base, bo.as)).toEqual({ mine: [], removed: [], shared: [] });
+    expect(await read(base, bo.as)).toEqual({ mine: [], merged: [], removed: [], shared: [] });
     expect(await read(base, ann.as)).toBeNull();
     await expect(write(base, ann.as, "Again")).rejects.toThrow(/not in this group/);
     await t.run((ctx) => ctx.db.insert("reapGroupPeople", { groupId, memberId: ann.memberId, status: "in", isLeader: false }));
@@ -113,7 +118,8 @@ describe("private notes", () => {
     const base = await setup();
     await expect(write(base, base.ann.as, "x".repeat(REAP_LIMITS.note + 1))).rejects.toThrow(/at most 4000/);
     for (const questionId of ["t1", "nonsense"]) await expect(write(base, base.ann.as, "Mine", { questionId })).rejects.toThrow(/question was removed/);
-    expect(await base.ann.as.query(api.studyNotes.mine, { groupId: base.groupId, studyId: "nonsense" })).toBeNull();
+    expect(await base.ann.as.query(api.studyNotes.onQuestion, { groupId: base.groupId, studyId: "nonsense", questionId: "q1" })).toBeNull();
+    expect(await base.ann.as.query(api.studyNotes.removedQuestions, { groupId: base.groupId, studyId: "nonsense" })).toEqual([]);
     await base.t.run((ctx) => ctx.db.patch("reapGroups", base.groupId, { studyId: undefined }));
     await expect(write(base, base.ann.as, "Mine")).rejects.toThrow(/isn't reading this study/);
   });
@@ -175,14 +181,18 @@ describe("notes belong to the member", () => {
     await write(base, bo.as, "From Bo");
     await write(base, bo.as, "Only Bo", { questionId: "q2" });
     await merge(t, bo.memberId, ann.memberId);
-    const both = [
-      { questionId: "q1", text: "From Ann", shared: true },
-      { questionId: "q2", text: "Only Bo", shared: false },
-      { questionId: "q1", text: "From Bo", shared: false },
-    ];
-    for (const account of [ann.as, bo.as]) expect((await read(base, account))?.mine).toEqual(both);
+    const both = {
+      mine: [
+        { questionId: "q1", text: "From Ann", shared: true },
+        { questionId: "q2", text: "Only Bo", shared: false },
+      ],
+      merged: [{ questionId: "q1", text: "From Bo", shared: false }],
+    };
+    for (const account of [ann.as, bo.as]) expect(await read(base, account)).toMatchObject(both);
     expect((await read(base, leader.as))?.shared).toEqual([{ questionId: "q1", name: "Ann Lee", text: "From Ann" }]);
     await write(base, ann.as, "Ann again", { shared: false });
+    await setParts(base, []);
+    expect((await read(base, ann.as))?.removed.map(({ questionId }) => questionId)).toEqual(["q1", "q2"]);
     expect((await stored(t)).map(({ text }) => text).sort()).toEqual(["Ann again", "From Bo", "Only Bo"]);
     await t.mutation(internal.account.wipe, { userId: bo.userId });
     expect((await stored(t)).map(({ text }) => text)).toEqual(["Ann again"]);

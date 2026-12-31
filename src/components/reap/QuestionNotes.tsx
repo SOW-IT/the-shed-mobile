@@ -10,13 +10,13 @@ import { spacing, typography, useAppTheme } from "@/theme";
 import { useAttempt } from "./useAttempt";
 import { useSavedNote } from "./useSavedNote";
 
-type Notes = NonNullable<FunctionReturnType<typeof api.studyNotes.mine>>;
+type Note = NonNullable<FunctionReturnType<typeof api.studyNotes.onQuestion>>["merged"][number];
 type Reading = { groupId: Id<"reapGroups">; studyId: Id<"studies">; ended: boolean };
 
 const SHOWN_STATE = { idle: null, saving: "Saving…", saved: "Saved", failed: null };
 const NO_NOTE = { text: "", shared: false };
 
-const MyNote = ({ reading, questionId, stored }: { reading: Reading; questionId: string; stored: Notes["notes"][number] | undefined }) => {
+const MyNote = ({ reading, questionId, stored }: { reading: Reading; questionId: string; stored: Note | null }) => {
   const save = useMutation(api.studyNotes.save);
   const { note, state, error, change, saveNow } = useSavedNote(stored ? { text: stored.text, shared: stored.shared } : NO_NOTE, (next) =>
     save({ groupId: reading.groupId, studyId: reading.studyId, questionId, ...next })
@@ -51,7 +51,7 @@ const Written = ({ who, text }: { who: string; text: string }) => {
   );
 };
 
-const MergedNote = ({ note, ended }: { note: Notes["notes"][number]; ended: boolean }) => {
+const MergedNote = ({ note, ended }: { note: Note; ended: boolean }) => {
   const remove = useMutation(api.studyNotes.removeMerged);
   const { error, busy, attempt } = useAttempt();
   const [asking, setAsking] = useState(false);
@@ -78,24 +78,27 @@ const MergedNote = ({ note, ended }: { note: Notes["notes"][number]; ended: bool
   );
 };
 
-export const QuestionNotes = ({ reading, notes, questionId }: { reading: Reading; notes: Notes; questionId: string }) => {
+export const QuestionNotes = ({ reading, questionId }: { reading: Reading; questionId: string }) => {
   const { groupId, studyId, ended } = reading;
-  const answers = useQuery(api.studyNotes.answers, { groupId, studyId, questionId });
-  const own = notes.notes.filter((note) => note.questionId === questionId);
-  const stored = own.find(({ fromMerge }) => !fromMerge);
+  const notes = useQuery(api.studyNotes.onQuestion, { groupId, studyId, questionId });
+  if (!notes) return null;
+  const { mine, merged, answers } = notes;
   return (
     <View style={styles.notes}>
-      {!ended ? <MyNote reading={reading} questionId={questionId} stored={stored} /> : stored ? <Written who="Your note" text={stored.text} /> : null}
-      {own.map((note) => (note.fromMerge ? <MergedNote key={note._id} note={note} ended={ended} /> : null))}
-      {answers?.map(({ _id, name, text }) => (
+      {!ended ? <MyNote reading={reading} questionId={questionId} stored={mine} /> : mine ? <Written who="Your note" text={mine.text} /> : null}
+      {merged.map((note) => (
+        <MergedNote key={note._id} note={note} ended={ended} />
+      ))}
+      {answers.map(({ _id, name, text }) => (
         <Written key={_id} who={name} text={text} />
       ))}
     </View>
   );
 };
 
-export const RemovedQuestions = ({ reading, notes, here }: { reading: Reading; notes: Notes; here: (partId: string) => boolean }) => {
-  const removed = notes.removed.filter(({ partId }) => here(partId));
+export const RemovedQuestions = ({ reading, here }: { reading: Reading; here: (partId: string) => boolean }) => {
+  const { groupId, studyId } = reading;
+  const removed = useQuery(api.studyNotes.removedQuestions, { groupId, studyId })?.filter(({ partId }) => here(partId)) ?? [];
   if (removed.length === 0) return null;
   return (
     <>
@@ -103,7 +106,7 @@ export const RemovedQuestions = ({ reading, notes, here }: { reading: Reading; n
       {removed.map(({ questionId, question }) => (
         <Card key={questionId} style={styles.notes}>
           <Txt style={{ fontWeight: "600" }}>{question}</Txt>
-          <QuestionNotes reading={reading} notes={notes} questionId={questionId} />
+          <QuestionNotes reading={reading} questionId={questionId} />
         </Card>
       ))}
     </>
