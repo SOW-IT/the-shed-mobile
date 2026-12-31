@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.410] - 2026-12-31
+
+### Added
+- **Write your own notes beside a REAP study's questions.** They save as you type, and only you can see them. Tick "Share with the group" on an answer to show it to everyone in your group, and untick it to take it back.
+- **Notes stay with you.** They're there when your group moves on to another study or ends, and when a question is taken out of the study.
+
 ## [2.17.409] - 2026-12-31
 
 ### Changed
