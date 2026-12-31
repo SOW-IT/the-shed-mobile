@@ -202,7 +202,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "bagpipe" | "canopic-jar" | "jackal" | "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
+type ListedKind = "snow-fox" | "antlion" | "bagpipe" | "canopic-jar" | "jackal" | "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "sky-ray" | "thunderhead" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
@@ -276,8 +276,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "pipe-reed" | "painted-shard" | "gold-collar" | "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind" | "wheeze" | "rattle" | "lope";
+export type SpoilId = "frost-tuft" | "antlion-jaw" | "pipe-reed" | "painted-shard" | "gold-collar" | "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind" | "wheeze" | "rattle" | "lope" | "pounce" | "dig";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -1975,6 +1975,32 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     gait: "lope",
     move: { kind: "charge", windupMs: 900, flightMs: 400, gapMs: { min: 6000, max: 9000 }, triggerRange: 4.5, minRange: 2, reach: 4.5, past: 1, radius: 0.7, damage: { min: 78, max: 88 }, knockback: 1, recoverMs: 700 },
   },
+  "snow-fox": {
+    name: "Snow fox",
+    plural: "snow foxes",
+    level: 44,
+    hp: 3080,
+    touch: { min: 93, max: 104 },
+    exp: monsterExp(44),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.52,
+    spoil: { id: "frost-tuft", chance: 0.025 },
+    gait: "pounce",
+    move: { kind: "lunge", windupMs: 850, flightMs: 300, gapMs: { min: 5000, max: 8000 }, triggerRange: 3, reach: 3, radius: 0.7, damage: { min: 104, max: 116 }, knockback: 1.1, recoverMs: 700 },
+  },
+  antlion: {
+    name: "Antlion",
+    plural: "antlions",
+    level: 48,
+    hp: 4250,
+    touch: { min: 101, max: 114 },
+    exp: monsterExp(48),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "antlion-jaw", chance: 0.025 },
+    gait: "dig",
+    move: { kind: "breath", windupMs: 900, flightMs: 150, gapMs: { min: 7000, max: 10000 }, triggerRange: 2.6, reach: 2.8, radius: 2.8, cone: 0.5, damage: { min: 96, max: 108 }, knockback: 0.5 },
+  },
   "tile-gecko": {
     name: "Tile gecko",
     plural: "tile geckos",
@@ -2276,8 +2302,8 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
 };
 
 /** The monsters a phone can't draw: those newer than its version, and the bosses and mini bosses it didn't say it knows in its hello. */
-export const MONSTER_SET = 8;
-const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7, bagpipe: 8, "canopic-jar": 8, jackal: 8 };
+export const MONSTER_SET = 9;
+const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7, bagpipe: 8, "canopic-jar": 8, jackal: 8, "snow-fox": 9, antlion: 9 };
 export const SET_KINDS = Object.keys(MONSTER_SETS) as MonsterKind[];
 export const monsterSetOf = (kind: MonsterKind) => MONSTER_SETS[kind] ?? 0;
 export const unseenBy = (version: string | undefined, saysBosses = false, saysMinis = false, monsterSet = 0): MonsterKind[] =>
@@ -2467,6 +2493,15 @@ const LOPE_STEPS: readonly (readonly [number, number])[] = [[0, 0.16], [0.2, 0.3
 const LOPE_ON = LOPE_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
 const LOPE_LIFT = 0.2;
 const LOPE_LEAN = 8;
+const POUNCE_MS = 1500;
+const POUNCE_STEPS: readonly (readonly [number, number])[] = [[0, 0.18], [0.3, 0.48]];
+const POUNCE_ON = POUNCE_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
+const POUNCE_LIFT = 0.28;
+const POUNCE_LEAN = 9;
+const DIG_MS = 1200;
+const DIG_STEPS: readonly (readonly [number, number])[] = [[0, 0.12], [0.2, 0.32], [0.4, 0.52]];
+const DIG_ON = DIG_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
+const DIG_WOBBLE = 4;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 const stepAt = (steps: readonly (readonly [number, number])[], phase: number) => {
@@ -2531,6 +2566,8 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "wheeze") return 1 + WHEEZE_SURGE * Math.sin(4 * Math.PI * gaitPhase(WHEEZE_MS, id, now));
   if (gait === "rattle") return stepAt(RATTLE_STEPS, gaitPhase(RATTLE_MS, id, now)) ? 1 / RATTLE_ON : 0;
   if (gait === "lope") return stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now)) ? 1 / LOPE_ON : 0;
+  if (gait === "pounce") return stepAt(POUNCE_STEPS, gaitPhase(POUNCE_MS, id, now)) ? 1 / POUNCE_ON : 0;
+  if (gait === "dig") return stepAt(DIG_STEPS, gaitPhase(DIG_MS, id, now)) ? 1 / DIG_ON : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -2649,6 +2686,10 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "lope") {
     const step = stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now));
     return step ? LOPE_LIFT * Math.sin(Math.PI * step.through) : 0;
+  }
+  if (gait === "pounce") {
+    const step = stepAt(POUNCE_STEPS, gaitPhase(POUNCE_MS, id, now));
+    return step ? POUNCE_LIFT * Math.sin(Math.PI * step.through) : 0;
   }
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
@@ -2785,6 +2826,14 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     const step = stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now));
     return step ? LOPE_LEAN * Math.sin(Math.PI * step.through) : 0;
   }
+  if (gait === "pounce") {
+    const step = stepAt(POUNCE_STEPS, gaitPhase(POUNCE_MS, id, now));
+    return step ? POUNCE_LEAN * Math.sin(Math.PI * step.through) : 0;
+  }
+  if (gait === "dig") {
+    const step = stepAt(DIG_STEPS, gaitPhase(DIG_MS, id, now));
+    return step ? (step.index % 2 === 0 ? 1 : -1) * DIG_WOBBLE * Math.sin(Math.PI * step.through) : 0;
+  }
   if (gait === "sway") {
     const phase = gaitPhase(SWAY_MS, id, now);
     return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
@@ -2804,7 +2853,7 @@ export const pulseRise = (lift: number) => {
 };
 export const tiltsForward = (gait: string) => {
   "worklet";
-  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap" || gait === "lope";
+  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap" || gait === "lope" || gait === "pounce";
 };
 
 export const SPOILS: Record<SpoilId, { name: string }> = {
@@ -2854,6 +2903,8 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "pipe-reed": { name: "Pipe reed" },
   "painted-shard": { name: "Painted shard" },
   "gold-collar": { name: "Gold collar" },
+  "frost-tuft": { name: "Frost tuft" },
+  "antlion-jaw": { name: "Antlion jaw" },
   "goat-horn": { name: "Goat horn" },
   "wolf-pelt": { name: "Wolf pelt" },
   "eagle-talon": { name: "Eagle talon" },
@@ -3551,7 +3602,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Mountains 3",
     layout: SUMMIT_SHELF.layout,
     recommended: [43, 47],
-    monsters: ["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman"],
+    monsters: ["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman", "snow-fox"],
     start: SUMMIT_SHELF.at(3.3, 13.6),
     portals: [
       { to: "mountains2", ...SUMMIT_SHELF.at(3.5, 17.2), side: "S", title: "The Mountains 2" },
@@ -3572,7 +3623,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Desert 1",
     layout: OASIS.layout,
     recommended: [47, 52],
-    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole"],
+    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole", "antlion"],
     guests: ["mole"],
     start: OASIS.at(29.2, 13.6),
     portals: [
@@ -3638,7 +3689,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Caverns 1",
     layout: CAVERNS_1.layout,
     recommended: [48, 50],
-    monsters: ["glow-worm"],
+    monsters: ["glow-worm", "glow-worm", "antlion"],
     start: CAVERNS_1.at(27, 6.6),
     portals: [
       { to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" },

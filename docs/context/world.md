@@ -315,8 +315,8 @@ _Avoid_: dungeon, temple, tomb
 The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
 The Mountains 2 (Lv. 39-43, wolves and eagles that dive, with penguins as
 guests) and The Mountains 3
-(Lv. 43-47, eagles, penguins that slide at you on their bellies, snowmen that
-throw snowballs and yetis that slam), each reached through the far portal of
+(Lv. 43-47, eagles, penguins that slide at you on their bellies, snow foxes that
+lunge, snowmen that throw snowballs and yetis that slam), each reached through the far portal of
 the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
 far gate leads on to The Desert 1.
 _Avoid_: peaks, the mountain, snowfield
@@ -355,7 +355,7 @@ _Avoid_: group, party (a party is people)
 The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons, sand worms that burrow and
-tumbleweeds that roll at you, with moles as guests), The Desert 2 (Lv. 52-57,
+tumbleweeds that roll at you and antlions that flick sand, with moles as guests), The Desert 2 (Lv. 52-57,
 sand worms, vultures that circle and dive, and prickly pears that throw their
 fruit) and The Desert 3 (Lv. 57-62, vultures, sand worms and dust devils that
 dart at you, with boulder bugs and quartz tortoises as guests), each reached
@@ -379,7 +379,7 @@ _Avoid_: dig, tunnel
 **The Caverns**:
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
-glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
+glow-worms and antlions), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
 glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
 guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
@@ -645,7 +645,7 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Guest**:

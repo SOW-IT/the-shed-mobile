@@ -141,7 +141,7 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["desert1", 9, { scorpion: 5, "sand-worm": 2, tumbleweed: 1, mole: 1 }, { scorpion: 2, "sand-worm": 5, tumbleweed: 1, mole: 1 }],
+    ["desert1", 10, { scorpion: 5, "sand-worm": 2, tumbleweed: 1, mole: 1, antlion: 1 }, { scorpion: 2, "sand-worm": 5, tumbleweed: 1, mole: 1, antlion: 1 }],
     ["caverns2", 11, { "glow-worm": 4, mole: 3, "pale-newt": 2, glowcap: 1, "sand-worm": 1 }, { "glow-worm": 2, mole: 2, "pale-newt": 2, glowcap: 4, "sand-worm": 1 }],
     ["desert2", 8, { "sand-worm": 5, vulture: 2, "prickly-pear": 1 }, { "sand-worm": 2, vulture: 5, "prickly-pear": 1 }],
     ["caverns3", 10, { "pale-newt": 2, "crystal-crab": 5, "boulder-bug": 2, "quartz-tortoise": 1 }, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 4 }],
@@ -163,9 +163,9 @@ describe("how many there are", () => {
       [11, 16, 20, 23, 24, 24, 24],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("desert1", Array.from({ length: people }, () => 47)))).toEqual([
-      { scorpion: 8, "sand-worm": 2, tumbleweed: 1, mole: 1 },
-      { scorpion: 17, "sand-worm": 2, tumbleweed: 1, mole: 1 },
-      { scorpion: 19, "sand-worm": 3, tumbleweed: 1, mole: 1 },
+      { scorpion: 7, "sand-worm": 2, tumbleweed: 1, mole: 1, antlion: 1 },
+      { scorpion: 16, "sand-worm": 2, tumbleweed: 1, mole: 1, antlion: 1 },
+      { scorpion: 19, "sand-worm": 2, tumbleweed: 1, mole: 1, antlion: 1 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("caverns4", Array.from({ length: people }, () => 60)))).toEqual([
       { "boulder-bug": 2, "cave-wisp": 6, spiderling: 2, stalagmite: 1 },
@@ -176,7 +176,7 @@ describe("how many there are", () => {
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
     expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([
-      { scorpion: 6, "sand-worm": 2, mole: 1 },
+      { scorpion: 7, "sand-worm": 2, mole: 1 },
       { "glow-worm": 4, mole: 4, "pale-newt": 2, "sand-worm": 1 },
       { "sand-worm": 6, vulture: 2 },
       { "pale-newt": 2, "crystal-crab": 6, "boulder-bug": 2 },

@@ -100,7 +100,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   test("two of the easier monster spawn for each harder one: goats and wolves, wolves and eagles, eagles and yetis (Q6)", () => {
     expect(PLAINS.mountains1.monsters).toEqual(["mountain-goat", "mountain-goat", "wolf"]);
     expect(PLAINS.mountains2.monsters).toEqual(["wolf", "wolf", "wolf", "wolf", "eagle", "eagle", "snow-penguin"]);
-    expect(PLAINS.mountains3.monsters).toEqual(["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman"]);
+    expect(PLAINS.mountains3.monsters).toEqual(["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman", "snow-fox"]);
   });
 
   test("pines along the edges", () => {
@@ -174,7 +174,7 @@ describe("the mountain goat butts (Q6: \"Goats butt (bull charge)\")", () => {
 describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
   test("every Mountains monster is slower than the wolf", () => {
     const kinds = new Set(MOUNTAINS.flatMap((map) => [...PLAINS[map].monsters]));
-    expect([...kinds].sort()).toEqual([...KINDS, "snow-penguin", "snowman"].sort());
+    expect([...kinds].sort()).toEqual([...KINDS, "snow-penguin", "snowman", "snow-fox"].sort());
     for (const kind of kinds) if (kind !== "wolf") expect(MONSTERS[kind].chaseSpeed, kind).toBeLessThan(MONSTERS.wolf.chaseSpeed);
   });
 

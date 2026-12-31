@@ -39,7 +39,7 @@ import { WALK_SPEED } from "./world";
 
 const T0 = 1_000_000;
 
-type Row = { set: number; kind: MonsterKind; level: number; map: PlainsMap; below: MonsterKind; above: MonsterKind; coins: number; move: MoveKind | null; off: number; period: number; tips: boolean };
+type Row = { set: number; kind: MonsterKind; level: number; map: PlainsMap; also?: readonly PlainsMap[]; below: MonsterKind; above: MonsterKind; coins: number; move: MoveKind | null; off: number; period: number; tips: boolean };
 const NEW: readonly Row[] = [
   { set: 2, kind: "pinecone", level: 10, map: "forest1", below: "mushroom", above: "slime", coins: 1, move: null, off: 0, period: 1300, tips: true },
   { set: 2, kind: "tree-frog", level: 17, map: "forest3", below: "monkey", above: "snake", coins: 1, move: "leap", off: 3, period: 1600, tips: true },
@@ -65,6 +65,8 @@ const NEW: readonly Row[] = [
   { set: 8, kind: "bagpipe", level: 20, map: "highlands1", below: "deer", above: "boar", coins: 1, move: "breath", off: 2, period: 1500, tips: false },
   { set: 8, kind: "canopic-jar", level: 28, map: "ruins2", below: "cairn", above: "scarab", coins: 1, move: "star", off: 2.6, period: 1700, tips: false },
   { set: 8, kind: "jackal", level: 32, map: "ruins3", below: "gargoyle", above: "asp", coins: 2, move: "charge", off: 3.5, period: 1300, tips: true },
+  { set: 9, kind: "snow-fox", level: 44, map: "mountains3", below: "snow-penguin", above: "snowman", coins: 2, move: "lunge", off: 2.6, period: 1500, tips: true },
+  { set: 9, kind: "antlion", level: 48, map: "desert1", also: ["caverns1"], below: "scorpion", above: "tumbleweed", coins: 2, move: "breath", off: 2, period: 1200, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -74,6 +76,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 6, before: "2.17.350", hunts: [["metro1", 8, 0], ["metro2", 4, 5], ["cloudtop", 2, 3]] },
   { set: 7, before: "2.17.350", hunts: [["ruins2", 8, 0], ["ruins3", 2, 6]] },
   { set: 8, before: "2.17.406", hunts: [["highlands1", 4, 7], ["ruins2", 2, 7], ["ruins3", 8, 0]] },
+  { set: 9, before: "2.17.406", hunts: [["mountains3", 2, 8], ["desert1", 4, 8], ["caverns1", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -107,9 +110,9 @@ const alone = (map: PlainsMap, kind: MonsterKind, off: number) => {
   return { field, m, me: field.fighters.me, at };
 };
 
-test("every level from 9 to 75 has an ordinary monster on a map's list but Lv. 44, 48, 60 and 64", () => {
+test("every level from 9 to 75 has an ordinary monster on a map's list but Lv. 60 and 64", () => {
   const levels = new Set(PLAINS_MAPS.filter((map) => !PLAINS[map].dungeon).flatMap((map) => PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level)));
-  expect(Array.from({ length: 67 }, (_, i) => 9 + i).filter((level) => !levels.has(level))).toEqual([44, 48, 60, 64]);
+  expect(Array.from({ length: 67 }, (_, i) => 9 + i).filter((level) => !levels.has(level))).toEqual([60, 64]);
 });
 
 const levelsOf = (map: PlainsMap) => {
@@ -131,11 +134,11 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     ruins3: [35],
     mountains1: [35, 37, 39],
     mountains2: [39, 40, 41],
-    mountains3: [44, 47],
-    desert1: [48, 49],
+    mountains3: [47],
+    desert1: [49],
     desert2: [53, 54, 56],
     desert3: [60, 61],
-    caverns1: [48, 50],
+    caverns1: [50],
     caverns2: [50, 55],
     caverns3: [55, 57, 60],
     caverns4: [60, 62, 64],
@@ -163,11 +166,13 @@ describe.each(HUNTING_MAPS.flatMap((map) => (PLAINS[map].guests ?? []).map((kind
   });
 });
 
-describe.each(NEW)("the $kind", ({ set, kind, level, map, below, above, coins, move, off, period, tips }) => {
-  test("lives on one map, whose levels hold its own, and visits any other only as a guest", () => {
-    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map]);
-    expect(level).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
-    expect(level).toBeLessThanOrEqual(levelOn(map));
+describe.each(NEW)("the $kind", ({ set, kind, level, map, also = [], below, above, coins, move, off, period, tips }) => {
+  test("lives on its maps, whose levels hold its own, and visits any other only as a guest", () => {
+    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map, ...also]);
+    for (const home of [map, ...also]) {
+      expect(level, home).toBeGreaterThanOrEqual(PLAINS[home].recommended[0]);
+      expect(level, home).toBeLessThanOrEqual(levelOn(home));
+    }
   });
 
   test(`sits between the ${below} and the ${above}: HP listed and in play, touch and EXP, its spoil no likelier and no dearer`, () => {
@@ -188,11 +193,13 @@ describe.each(NEW)("the $kind", ({ set, kind, level, map, below, above, coins, m
     expect(me.chaseSpeed).toBeLessThanOrEqual(Math.max(low.chaseSpeed, high.chaseSpeed));
   });
 
-  test("has a move no other ordinary monster of its map has", () => {
+  test("has a move no other ordinary monster of its maps has", () => {
     expect(movesOf(kind)).toEqual(move ? [move] : []);
-    const others = new Set([...PLAINS[map].monsters, ...(PLAINS[map].drains ? (["drain-eel"] as const) : [])]);
-    others.delete(kind);
-    if (move) for (const other of others) expect(movesOf(other), other).not.toContain(move);
+    for (const home of [map, ...also]) {
+      const others = new Set([...PLAINS[home].monsters, ...(PLAINS[home].drains ? (["drain-eel"] as const) : [])]);
+      others.delete(kind);
+      if (move) for (const other of others) expect(movesOf(other), `${home}: ${other}`).not.toContain(move);
+    }
   });
 
   test("walks its own way, without a jump, and keeps its own speed on average", () => {

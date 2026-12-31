@@ -4562,3 +4562,36 @@ bodies, not 3 and its lit bodies.
   clipped at the sheet's scale, lit maps on their lit bodies, a dropped spoil's cell); `plains-monster-crowds` on
   iPhone (an unlit map and a dropped spoil); the Outpost buyer's first seeded spoil is a gold collar, so `plains-outpost`
   shows and sells a packed spoil.
+
+## Lv. 44 and 48 as built (31 Dec 2026, `feat/plains-monsters-44-48`)
+
+Two more of the levels no ordinary monster had anywhere, both packed (one sheet each, `PACKED`). Lv. 60 and 64 follow.
+
+| Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Snow fox | 44 | The Mountains 3 | 3,080, 14,589 | 93-104 | 353 | Frost tuft, 2 coins | `pounce` | `lunge`, 104-116 |
+| Antlion | 48 | The Desert 1, The Caverns 1 | 4,250, 20,926 | 101-114 | 468 | Antlion jaw, 2 coins | `dig` | `breath`, 96-108 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the snow penguin and the snowman for the snow fox, the scorpion and the tumbleweed for the antlion
+  (the glow-worm, at Lv. 49, has the scorpion's HP), on HP listed and in play, touch and EXP. Spoils at their neighbours'
+  chance; both maps price at 2 coins. Neither chases faster than its faster neighbour. Moves within their neighbours':
+  the fox's lunge between the snowman's snowballs and the penguin's slide, the antlion's sand between the glow-worm's
+  throw and the tumbleweed's roll.
+- **Moves**: existing kinds, none that another ordinary monster on any of its maps has (The Mountains 3: dive, slam, slide
+  and snowballs; The Desert 1: burrows and a roll, the scorpion's sting is a poison, not a move; The Caverns 1: the
+  glow-worm's throw). The fox crouches for 0.85 s and lunges 3 at you. The antlion flicks a cone of sand 2.8 long in front
+  of it after 0.9 s. Walking aside as the mark shows dodges each (tested).
+- **Walks**, each new: the fox pounces in two springs, leaning into each (`tiltsForward`), then stands; the antlion digs
+  along in three short shuffles, rocking from side to side, with no lift. Each averages its own speed.
+- **The antlion lives on two maps** as its own kind (not a guest), so `plainsNewMonsters.test.ts` takes an `also` list
+  for it: listed there, at a level both maps recommend, with a move no other monster on either has. The Caverns 1 lists
+  two glow-worms to the antlion.
+- **Older apps**: set 9 (`MONSTER_SET` 9).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet: the fox's outline was too thin and
+  it washed out on unlit snow, so it got a heavier outline and blue-grey shading; the antlion was a tan lump on the sand,
+  so it became rust-brown with big dark pincers, standing on a thin crescent of sand instead of a mound; the beaten
+  antlion now lies on its back; the frost tuft lost its hair tie and the antlion jaw became a slim hooked pincer. Lit
+  bodies: `snow-fox-body` (`snowyDusk`) and `desert-antlion-body`; The Caverns 1 isn't painted.
+- **Files**: 4 (2 sheets, 2 lit bodies).

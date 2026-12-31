@@ -18,6 +18,8 @@ const PACKED_SHEETS = {
   bagpipe: require("../../../assets/images/plains/bagpipe-sheet.png") as ImageSourcePropType,
   canopic_jar: require("../../../assets/images/plains/canopic-jar-sheet.png") as ImageSourcePropType,
   jackal: require("../../../assets/images/plains/jackal-sheet.png") as ImageSourcePropType,
+  snow_fox: require("../../../assets/images/plains/snow-fox-sheet.png") as ImageSourcePropType,
+  antlion: require("../../../assets/images/plains/antlion-sheet.png") as ImageSourcePropType,
 };
 const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
 const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
@@ -295,6 +297,16 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     ...packed(PACKED_SHEETS.jackal, "jackal"),
     aspect: 1,
     width: 1.2,
+  },
+  "snow-fox": {
+    ...packed(PACKED_SHEETS.snow_fox, "snow-fox"),
+    aspect: 1,
+    width: 1.15,
+  },
+  antlion: {
+    ...packed(PACKED_SHEETS.antlion, "antlion"),
+    aspect: 1,
+    width: 1.1,
   },
   tumbleweed: {
     source: require("../../../assets/images/plains/tumbleweed.png") as ImageSourcePropType,
@@ -692,6 +704,8 @@ export const SPOIL_ART: Record<SpoilId, Picture> = {
   "pipe-reed": packedSpoil(PACKED_SHEETS.bagpipe, "bagpipe"),
   "painted-shard": packedSpoil(PACKED_SHEETS.canopic_jar, "canopic-jar"),
   "gold-collar": packedSpoil(PACKED_SHEETS.jackal, "jackal"),
+  "frost-tuft": packedSpoil(PACKED_SHEETS.snow_fox, "snow-fox"),
+  "antlion-jaw": packedSpoil(PACKED_SHEETS.antlion, "antlion"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,

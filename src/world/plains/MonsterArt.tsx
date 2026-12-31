@@ -59,7 +59,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const raised = motion.high * k;
   const gaitLiftNow = posing ? 0 : motion.lift;
   const inching = gait === "inch" && !posing;
-  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "lollop" || gait === "drift" || gait === "plod" || gait === "flap" || gait === "rattle" || gait === "lope" ? 0.45 : 0.16) * k;
+  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "lollop" || gait === "drift" || gait === "plod" || gait === "flap" || gait === "rattle" || gait === "lope" || gait === "pounce" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = (moveKind === "dive" || moveKind === "charge") && flown !== null && flown > 0 && flown < 1;
