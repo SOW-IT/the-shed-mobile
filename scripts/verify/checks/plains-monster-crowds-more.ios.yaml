@@ -1,0 +1,34 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-highlands2"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-more-highlands2"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-mountains1"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-more-mountains1"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-mountains1&mood=off"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-more-mountains1-unlit"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-caverns2"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-more-caverns2"

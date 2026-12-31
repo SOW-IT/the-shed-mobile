@@ -4632,3 +4632,44 @@ EXP is before `killExpShare`, as in `monsterExp`.
   rounded plate.
 - **Light**: The Caverns aren't painted, so no lit bodies.
 - **Files**: 2 (2 sheets).
+
+## Lv. 24, 39 and 50 as built (31 Dec 2026, `feat/plains-monsters-24-39-50`)
+
+Three of the six levels missing on two maps each, packed.
+
+| Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Wildcat | 24 | The Highlands 2, The Highlands 3 | 690, 2,750 | 54-61 | 86 | Wool ball, 1 coin | `stalk` | `lunge`, 62-70 |
+| Marmot | 39 | The Mountains 1 (The Mountains 2 as a guest) | 2,150, 10,038 | 83-94 | 248 | Edelweiss, 2 coins | `scamper` | `burrow`, 98-110 |
+| Firefly | 50 | The Caverns 2, as a guest only | 4,300, 20,681 | 105-118 | 539 | Wing case, 2 coins | `crawl` | `star`, 100-113 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the hawk and the haggis, the wolf and the eagle, the glow-worm and the mole, on HP listed and in
+  play, touch and EXP. Spoils at their neighbours' chance and price. None chases faster than its faster neighbour; the
+  marmot and firefly are slower than the wolf, as every Mountains monster is. The wildcat has the bat's HP (the other
+  Lv. 24): at 575 it made Lv. 22 on The Highlands 2 quicker and so Lv. 23 13.6% longer than Lv. 22, over the pace
+  test's 13%; at 690 it passes.
+- **Moves**: existing kinds no other ordinary monster on their maps has. The wildcat crouches for 0.8 s and lunges 3
+  at you; the marmot dives into the ground and comes up under you (a ring where you stand) after 1 s, as the mole does in
+  The Caverns; the firefly flashes six sparks out in two rings after 1 s, drawn as wisp embers. Walking aside as the
+  mark shows dodges each (tested).
+- **Walks**, each new: the wildcat creeps low, then darts (`stalk`, leaning into the dart); the marmot scampers twice,
+  then sits up (`scamper`); the firefly crawls in three surges a step, its body rising a little with each (`crawl`).
+  It glows (`glows`), so it shows in the dark like the glow-worm.
+- **Where they live**, by the 30% rule: the wildcat is an own kind on both Highlands maps (quests alone at most 16%
+  longer than main), the marmot on The Mountains 1 (at most 2%). On The Mountains 2 the marmot as an own kind made Lv. 40
+  quests 163% longer (it took all the spare places: no quest kind is within a level of 40), so it is a guest there: 29% to
+  32%, the snow penguin guest already accounting for 16% to 18%. The firefly was 60% at Lv. 50 as an own kind on The
+  Caverns 2 and 75% on The Caverns 1; as a guest it is 16% to 20% on The Caverns 2 and still 40% on The Caverns 1 beside
+  the antlion, so it only visits The Caverns 2 and The Caverns 1 keeps its Lv. 50 gap. `plainsNewMonsters.test.ts` takes
+  `guestOnly` for a new monster that lives nowhere as an own kind.
+- **Older apps**: set 11 (`MONSTER_SET` 11).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet: the beaten wildcat lay like a
+  resting loaf and now flops on its side, tongue out; the firefly's black head and legs vanished into the cave floor, so
+  they became slate blue with a pale rim, and it is drawn 15% larger; the beaten firefly became belly up with light
+  crosses for eyes; the edelweiss got the monsters' dark outline; the wing case lost its bean shape for ridges and a
+  pointed tip.
+- **Light**: lit bodies `highlands-wildcat-body` and `alpine-marmot-body`; The Caverns aren't painted.
+- **Files**: 5 (3 sheets, 2 lit bodies).
+

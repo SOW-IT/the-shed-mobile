@@ -22,6 +22,9 @@ const PACKED_SHEETS = {
   antlion: require("../../../assets/images/plains/antlion-sheet.png") as ImageSourcePropType,
   pangolin: require("../../../assets/images/plains/pangolin-sheet.png") as ImageSourcePropType,
   cave_toad: require("../../../assets/images/plains/cave-toad-sheet.png") as ImageSourcePropType,
+  wildcat: require("../../../assets/images/plains/wildcat-sheet.png") as ImageSourcePropType,
+  marmot: require("../../../assets/images/plains/marmot-sheet.png") as ImageSourcePropType,
+  firefly: require("../../../assets/images/plains/firefly-sheet.png") as ImageSourcePropType,
 };
 const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
 const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
@@ -319,6 +322,21 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     ...packed(PACKED_SHEETS.cave_toad, "cave-toad"),
     aspect: 1,
     width: 1.3,
+  },
+  wildcat: {
+    ...packed(PACKED_SHEETS.wildcat, "wildcat"),
+    aspect: 1,
+    width: 1.2,
+  },
+  marmot: {
+    ...packed(PACKED_SHEETS.marmot, "marmot"),
+    aspect: 1,
+    width: 1.1,
+  },
+  firefly: {
+    ...packed(PACKED_SHEETS.firefly, "firefly"),
+    aspect: 1,
+    width: 1.35,
   },
   tumbleweed: {
     source: require("../../../assets/images/plains/tumbleweed.png") as ImageSourcePropType,
@@ -720,6 +738,9 @@ export const SPOIL_ART: Record<SpoilId, Picture> = {
   "antlion-jaw": packedSpoil(PACKED_SHEETS.antlion, "antlion"),
   "pangolin-scale": packedSpoil(PACKED_SHEETS.pangolin, "pangolin"),
   "toad-spawn": packedSpoil(PACKED_SHEETS.cave_toad, "cave-toad"),
+  "wool-ball": packedSpoil(PACKED_SHEETS.wildcat, "wildcat"),
+  edelweiss: packedSpoil(PACKED_SHEETS.marmot, "marmot"),
+  "wing-case": packedSpoil(PACKED_SHEETS.firefly, "firefly"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,

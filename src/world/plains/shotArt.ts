@@ -28,6 +28,7 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "glow-worm": { source: SPOIL_ART["glow-sac"], size: 0.4, leaf: false },
   "tile-gecko": { source: SPOIL_ART["roof-tile"], size: 0.5, leaf: false },
   pangolin: { source: SPOIL_ART["pangolin-scale"], size: 0.42, leaf: false },
+  firefly: { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
   "paper-parasol": { source: RAINDROP, size: 0.42, leaf: false },
   "mop-bucket": { source: RAINDROP, size: 0.4, leaf: false },
   snowman: { source: SNOWBALL, size: 0.46, leaf: false },
