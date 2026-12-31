@@ -26,6 +26,9 @@ const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true 
 const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "golem-king": { source: BOULDER, size: 0.62, leaf: false },
   "sand-wyrm": { source: SAND_CLUMP, size: 0.6, leaf: false },
+  spiderling: { source: SPOIL_ART["spider-silk"], size: 0.44, leaf: false },
+  "crystal-spider": { source: SPOIL_ART["spider-silk"], size: 0.72, leaf: false },
+  "runaway-engine": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "canopic-jar": { source: SAND_CLUMP, size: 0.4, leaf: false },
   "giant-snail": { source: SPOIL_ART["slime-gel"], size: 0.5, leaf: false },
   "giant-bull": { source: BOULDER, size: 0.5, leaf: false },
@@ -56,6 +59,7 @@ const shotArtOf = (kind: MonsterKind) => {
   const art = SHOT_ART[plainKind(kind)] ?? COCONUT_SHOT;
   return isMiniKind(kind) ? { ...art, size: (art.size * MONSTER_ART[kind].width) / MONSTER_ART[plainKind(kind)].width } : art;
 };
+export const throwsCoconuts = (kind: MonsterKind) => SHOT_ART[plainKind(kind)] === undefined;
 /** Leaves the monkey's hand this high and lands on the ground; the arc's peak grows with the throw, up to COCONUT_ARC. */
 const COCONUT_HAND = 0.97;
 const COCONUT_SIDE = 0.54;
