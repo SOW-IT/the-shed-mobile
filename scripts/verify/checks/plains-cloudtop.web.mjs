@@ -20,7 +20,7 @@ const LANDSCAPE = { width: 844, height: 390 };
 const LINE = [
   { map: "cloudtop", title: "The Cloudtop 1", kinds: ["sky-jelly", "cloud-lamb", "sky-snail"], mini: "big-cloud-lamb" },
   { map: "cloudtop2", title: "The Cloudtop 2", kinds: ["cloud-lamb", "sky-ray", "sky-snail"], mini: "big-sky-ray" },
-  { map: "cloudtop3", title: "The Cloudtop 3", kinds: ["sky-ray", "thunderhead"], mini: "big-thunderhead" },
+  { map: "cloudtop3", title: "The Cloudtop 3", kinds: ["sky-ray", "sky-koi", "thunderhead"], mini: "big-thunderhead" },
 ];
 const DRINK_BELOW = 2500;
 const GATE_TRIES = 3;

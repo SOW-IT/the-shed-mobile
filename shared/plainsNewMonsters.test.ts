@@ -72,6 +72,9 @@ const NEW: readonly Row[] = [
   { set: 12, kind: "cave-slug", level: 55, map: "caverns3", below: "glowcap", above: "crystal-crab", coins: 2, move: "cross", off: 2, period: 2000, tips: true },
   { set: 12, kind: "raccoon", level: 70, map: "metro2", below: "mop-bucket", above: "track-cricket", coins: 2, move: "fan", off: 4, period: 1600, tips: false },
   { set: 12, kind: "sky-snail", level: 72, map: "cloudtop", below: "cloud-lamb", above: "sky-ray", coins: 2, move: "barrage", off: 4, period: 1800, tips: false },
+  { set: 13, kind: "ice-beetle", level: 40, map: "mountains2", below: "marmot", above: "dango", coins: 2, move: "star", off: 2.5, period: 1600, tips: false },
+  { set: 13, kind: "spanner-crab", level: 73, map: "metro3", below: "rust-centipede", above: "clockwork-porter", coins: 2, move: "throw", off: 3.5, period: 1400, tips: false },
+  { set: 13, kind: "sky-koi", level: 74, map: "cloudtop3", below: "sky-ray", above: "thunderhead", coins: 2, move: "lunge", off: 2.6, period: 1600, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -85,6 +88,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 10, before: "2.17.406", hunts: [["caverns3", 2, 9], ["caverns4", 4, 9], ["caverns4", 8, 0]] },
   { set: 11, before: "2.17.406", hunts: [["highlands2", 2, 10], ["highlands3", 4, 10], ["mountains1", 8, 0]] },
   { set: 12, before: "2.17.406", hunts: [["caverns3", 2, 11], ["metro2", 2, 11], ["cloudtop", 8, 0]] },
+  { set: 13, before: "2.17.406", hunts: [["mountains2", 2, 12], ["metro3", 2, 12], ["cloudtop3", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -138,7 +142,6 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     forest2: [13],
     ruins3: [35],
     mountains1: [37],
-    mountains2: [40],
     mountains3: [47],
     desert1: [49],
     desert2: [54],
@@ -146,8 +149,6 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     caverns2: [55],
     caverns3: [57],
     caverns4: [62],
-    metro3: [73],
-    cloudtop3: [74],
   });
 });
 

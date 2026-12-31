@@ -28,6 +28,9 @@ const PACKED_SHEETS = {
   cave_slug: require("../../../assets/images/plains/cave-slug-sheet.png") as ImageSourcePropType,
   raccoon: require("../../../assets/images/plains/raccoon-sheet.png") as ImageSourcePropType,
   sky_snail: require("../../../assets/images/plains/sky-snail-sheet.png") as ImageSourcePropType,
+  ice_beetle: require("../../../assets/images/plains/ice-beetle-sheet.png") as ImageSourcePropType,
+  spanner_crab: require("../../../assets/images/plains/spanner-crab-sheet.png") as ImageSourcePropType,
+  sky_koi: require("../../../assets/images/plains/sky-koi-sheet.png") as ImageSourcePropType,
 };
 const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
 const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
@@ -355,6 +358,21 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     ...packed(PACKED_SHEETS.sky_snail, "sky-snail"),
     aspect: 1,
     width: 1.6,
+  },
+  "ice-beetle": {
+    ...packed(PACKED_SHEETS.ice_beetle, "ice-beetle"),
+    aspect: 1,
+    width: 1.35,
+  },
+  "spanner-crab": {
+    ...packed(PACKED_SHEETS.spanner_crab, "spanner-crab"),
+    aspect: 1,
+    width: 1.45,
+  },
+  "sky-koi": {
+    ...packed(PACKED_SHEETS.sky_koi, "sky-koi"),
+    aspect: 1,
+    width: 1.9,
   },
   tumbleweed: {
     source: require("../../../assets/images/plains/tumbleweed.png") as ImageSourcePropType,
@@ -762,6 +780,9 @@ export const SPOIL_ART: Record<SpoilId, Picture> = {
   "cave-moss": packedSpoil(PACKED_SHEETS.cave_slug, "cave-slug"),
   "bottle-cap": packedSpoil(PACKED_SHEETS.raccoon, "raccoon"),
   "rain-pearl": packedSpoil(PACKED_SHEETS.sky_snail, "sky-snail"),
+  "frost-shell": packedSpoil(PACKED_SHEETS.ice_beetle, "ice-beetle"),
+  "rusty-bolt": packedSpoil(PACKED_SHEETS.spanner_crab, "spanner-crab"),
+  "koi-scale": packedSpoil(PACKED_SHEETS.sky_koi, "sky-koi"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,

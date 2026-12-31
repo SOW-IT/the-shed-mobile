@@ -154,6 +154,7 @@ const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
   marmot: { body: require("../../../assets/images/plains/mood/alpine-marmot-body.webp") as ImageSourcePropType },
   "blossom-hare": { body: require("../../../assets/images/plains/mood/alpine-blossom-hare-body.webp") as ImageSourcePropType },
   dango: { body: require("../../../assets/images/plains/mood/alpine-dango-body.webp") as ImageSourcePropType },
+  "ice-beetle": { body: require("../../../assets/images/plains/mood/alpine-ice-beetle-body.webp") as ImageSourcePropType },
 };
 
 const DESERT: Look = {
@@ -250,6 +251,7 @@ const CLOUDTOP_MONSTERS: MapMood["monsters"] = {
   thunderhead: { body: require("../../../assets/images/plains/mood/cloudtop-thunderhead-body.webp") as ImageSourcePropType },
   "sky-jelly": { body: require("../../../assets/images/plains/mood/cloudtop-sky-jelly-body.webp") as ImageSourcePropType },
   "sky-snail": { body: require("../../../assets/images/plains/mood/cloudtop-sky-snail-body.webp") as ImageSourcePropType },
+  "sky-koi": { body: require("../../../assets/images/plains/mood/cloudtop-sky-koi-body.webp") as ImageSourcePropType },
 };
 
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {

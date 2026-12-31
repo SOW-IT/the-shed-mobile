@@ -4863,3 +4863,38 @@ Existing monsters first, as asked, each only where it fits the place and its lev
 - **Mood bodies** baked for the new kinds on lit maps: `ruins-hawk`, `ruins-haggis`, `alpine-blossom-hare`,
   `alpine-dango`, `desert-pale-newt`, `desert-crystal-crab`, `desert3-pangolin`, `terraces1-stone-golem` (8 files; the
   update estimate is 909 for iOS).
+
+## Lv. 40, 73 and 74 as built (1 Jan 2027, `feat/plains-new-gap-monsters`)
+
+New monsters for the first gaps no monster we had could fill, packed. The Desert 2 (54) and The Desert 3 (61) stay open:
+each is at its crowd cap (14 alone, 1.55 times The Plains 1's), and a sixth kind would take it to 17.
+
+| Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ice beetle | 40 | The Mountains 2 | 2,290, 10,345 | 85-96 | 266 | Frost shell, 2 coins | `skate` | `star`, 102-115 |
+| Spanner crab | 73 | The Metro 3 | 26,800, 132,457 | 148-164 | 2,737 | Rusty bolt, 2 coins | `sidle` | `throw`, 150-166 |
+| Sky koi | 74 | The Cloudtop 3 | 28,200, 139,697 | 151-167 | 2,938 | Koi scale, 2 coins | `swim` | `lunge`, 165-183 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the marmot and the dango, the rust centipede and the clockwork porter, the sky ray and the
+  thunderhead. The spanner crab's HP is under the suitcase mimic's, so the Lv. 73 yardstick is still the mimic. None
+  chases faster than its faster neighbour, and the ice beetle is slower than the wolf, as every Mountains monster is.
+- **Moves**, each one no other ordinary monster on its map has: the ice beetle shoots five icicles in a star after 1.1 s
+  (calm, as The Mountains' are); the spanner crab flings a rusty bolt where you stand after 0.9 s (its line in
+  `shotArt.ts` is its own spoil); the sky koi darts 3 at you along a lane after 0.9 s. Walking aside as the mark shows
+  dodges each (tested).
+- **Walks**, each new: the ice beetle skates in pushes, leaning side to side (`skate`); the spanner crab steps twice, then
+  stops, rocking with each step (`sidle`); the sky koi swims on, its tail swishing and its body bobbing (`swim`).
+- **Where they live**: one map each. The spanner crab would suit The Metro 4 too, but it would take the lead of Lost luggage
+  from the suitcase mimic.
+- **Quest steps**: by the same rule as before. Renamed to fit: Spanner in the works (was Shunting yard), Something fishy
+  (Steal their thunder). Storm in a teacup joins `QUEST_GOALS_BEFORE`. Solo quests at their own level are no slower than
+  on `main`, but for The Mountains 2's second (5%).
+- **Older apps**: set 13 (`MONSTER_SET` 13).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet. The ice beetle's pale shell was
+  lost on the snow, so it is a step deeper blue (the beaten one too); the spanner crab was redrawn redder than the rust
+  centipede beside it with a bigger, brighter spanner, and its beaten pose flipped on its back with the same spanner;
+  the sky koi is drawn 1.9 wide (was 1.6) with blue-grey shading on its whites; the frost shell got the beetle's
+  icicles, the rusty bolt more rust, and the koi scale became a fan-shaped scale instead of a gem.
+- **Light**: lit bodies `alpine-ice-beetle` and `cloudtop-sky-koi`; The Metro isn't painted.

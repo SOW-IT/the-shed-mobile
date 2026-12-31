@@ -44,7 +44,7 @@ const IN_GRATE = 0.2;
 const EELS_HOME_WITHIN_MS = 15_000;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
-const KINDS = ["track-cricket", "rust-centipede", "drain-eel", "raccoon"];
+const KINDS = ["track-cricket", "rust-centipede", "drain-eel", "raccoon", "spanner-crab"];
 
 const email = person(METRO_THREE_PERSON).email;
 console.log(`signed in as ${email}`);
@@ -127,7 +127,7 @@ try {
   await expect(page, "The Metro 3 has stairs up to The Cloudtop 1 on its south platform", await page.getByTestId("plains-minimap-portal-cloudtop").waitFor({ state: "attached" }).then(() => ground.gates.some((gate) => gate.to === "cloudtop" && gate.side === "S"), () => false));
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
-  await expect(page, `crickets, centipedes, drain eels and raccoons live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));
+  await expect(page, `crickets, centipedes, drain eels, raccoons and spanner crabs live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));
   const eels = monsters.filter((m) => m.kind === "drain-eel");
   // Each at some moment, not all at once: one near the Warrior lunges out of its grate and is back within about 3 s, and
   // a run starts where the last one ended (1 of 20 runs, 25 Dec).
