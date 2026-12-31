@@ -7,8 +7,8 @@ import {
   monstersFor,
   MONSTERS,
   PLAINS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   type MonsterKind,
   type PlainsMap,
@@ -22,9 +22,9 @@ const NEW: readonly { kind: MonsterKind; map: PlainsMap }[] = [
 ];
 
 describe("a monster for Lv. 39, 41, 43 and 45", () => {
-  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 42 to 46", () => {
+  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 43 to 46", () => {
     const levelsOn = (map: PlainsMap) => [...new Set(PLAINS[map].monsters.map((kind) => MONSTERS[kind].level))].sort((a, b) => a - b);
-    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [42, 43, 44, 45, 46]]);
+    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [43, 44, 45, 46]]);
   });
 
   test("the parasol spins three turns then wobbles to a stop; the dango taps twice on the spot then bounds; the penguin waddles, flops and slides slower and slower; the snowman leans back, then heaves itself over", () => {
@@ -55,26 +55,26 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Terraces 3 and 4 and The Mountains 3", () => {
-  test("keep their goals and EXP: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id) }]))).toEqual({
-      "drum-roll": { goal: { "drum-panda": 10, "tile-gecko": 5 }, exp: 12620 },
-      "on-the-tiles": { goal: { "drum-panda": 20, "tile-gecko": 10 }, exp: 15140 },
-      "beat-the-drum": { goal: { "drum-panda": 32, "tile-gecko": 16 }, exp: 18170 },
-      "cut-flowers": { goal: { "petal-mantis": 10, "tile-gecko": 5 }, exp: 15255 },
-      "praying-for-rain": { goal: { "petal-mantis": 20, "tile-gecko": 10 }, exp: 18305 },
-      "festival-night": { goal: { "petal-mantis": 32, "tile-gecko": 16 }, exp: 21965 },
-      "snow-blind": { goal: { eagle: 10, yeti: 5 }, exp: 20955 },
-      "big-foot": { goal: { eagle: 20, yeti: 10 }, exp: 25145 },
-      "peak-season": { goal: { eagle: 32, yeti: 16 }, exp: 30175 },
-      abominable: { goal: { eagle: 36, yeti: 18 }, exp: 36210 },
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal }]))).toEqual({
+      "drum-roll": { goal: { "drum-panda": 10, "tile-gecko": 5 } },
+      "on-the-tiles": { goal: { "drum-panda": 20, "tile-gecko": 10 } },
+      "beat-the-drum": { goal: { "drum-panda": 32, "tile-gecko": 16 } },
+      "cut-flowers": { goal: { "petal-mantis": 10, "tile-gecko": 5 } },
+      "praying-for-rain": { goal: { "petal-mantis": 20, "tile-gecko": 10 } },
+      "festival-night": { goal: { "petal-mantis": 32, "tile-gecko": 16 } },
+      "snow-blind": { goal: { eagle: 10, yeti: 5 } },
+      "big-foot": { goal: { eagle: 20, yeti: 10 } },
+      "peak-season": { goal: { eagle: 32, yeti: 16 } },
+      abominable: { goal: { eagle: 36, yeti: 18 } },
     });
   });
 });
 
-test("alone, you meet one of each new kind, and at least two of each kind the quests ask for", () => {
+test("alone, you meet at least two of each kind, every one of them a quest's since 31 Dec 2026", () => {
   for (const map of ["terraces3", "terraces4", "mountains3"] as const) {
     const shares = monsterShares(map, monstersFor(map, 1));
-    for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBe(1);
+    for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
     for (const kind of questsOn(map).flatMap((id) => Object.keys(QUESTS[id].goal) as MonsterKind[])) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
   }
 });

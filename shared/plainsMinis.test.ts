@@ -66,11 +66,11 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
     expect([...seen].filter(isMiniKind)).toEqual([]);
   });
 
-  test("each is one of its map's own monsters, no two in an area alike, bigger in everything and never a final boss", () => {
+  test("each is one of its map's own monsters, but the Big Wolf, which stayed on The Mountains 2 when its wolves moved to The Mountains 1 (31 Dec 2026), no two in an area alike, bigger in everything and never a final boss", () => {
     for (const map of MINI_MAPS) {
       const kind = mini(map);
       const [big, plain] = [MONSTERS[kind], MONSTERS[plainKind(kind)]];
-      expect(PLAINS[map].monsters, map).toContain(plainKind(kind));
+      if (kind !== "big-wolf") expect(PLAINS[map].monsters, map).toContain(plainKind(kind));
       expect(isBossKind(kind)).toBe(false);
       expect(big).toMatchObject({ level: plain.level, gait: plain.gait, spoil: { id: plain.spoil.id } });
       expect(big.hp / plain.hp, kind).toBeGreaterThanOrEqual(1.9);
@@ -233,7 +233,7 @@ describe("what a mini boss is worth", () => {
     const added = MINI_MAPS.map((map) => {
       const level = middle(map);
       const big = MONSTERS[mini(map)];
-      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined && !PLAINS[map].guests?.includes(kind));
+      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined);
       const seconds = kinds.reduce((sum, kind) => sum + secondsToBeat(level, kind) + WALK_S, 0);
       const more = (ordinary: number, once: number) => (wait + once / (ordinary / seconds)) / (wait + secondsToBeat(level, mini(map)) + WALK_S) - 1;
       return { map, spoils: more(kinds.reduce((sum, kind) => sum + MONSTERS[kind].spoil.chance, 0), big.spoil.chance), gear: more(kinds.length, big.loot ?? 1) };

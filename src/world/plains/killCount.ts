@@ -1,4 +1,4 @@
-import { plainKind, questProgress, questsOn, questTargets, type FieldEvent, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
+import { plainKind, questProgress, questReady, questsOn, questTargetsOf, type FieldEvent, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
 
 export type KillCount = { unsaved: number; unsavedBy: Kills; lastAt: number | null; lastBatch: Kills };
 export const NO_KILLS: KillCount = { unsaved: 0, unsavedBy: {}, lastAt: null, lastBatch: {} };
@@ -32,7 +32,7 @@ export const questsThisKillCounts = (map: PlainsMap, quests: Quests | undefined,
   questsOn(map).filter((id) => {
     const saved = quests?.[id];
     if (!saved || saved.doneAt !== undefined) return false;
-    return questTargets(id).some(([kind, count]) => {
+    return questTargetsOf(id, saved).some(([kind, count]) => {
       const killed = kills.lastBatch[kind] ?? 0;
       if (killed === 0) return false;
       const before = questProgress(id, saved, { ...kills.unsavedBy, [kind]: Math.max(0, (kills.unsavedBy[kind] ?? 0) - killed) });
@@ -47,5 +47,5 @@ export const trackedQuests = (ids: readonly QuestId[], quests: Quests | undefine
     const saved = quests?.[id];
     const progress = saved?.doneAt === undefined ? questProgress(id, saved, unsaved) : null;
     if (!progress) return [];
-    return [{ id, kills: progress, ready: questTargets(id).every(([kind, count]) => (progress[kind] ?? 0) >= count) }];
+    return [{ id, kills: progress, ready: questReady(id, saved, unsaved) }];
   });

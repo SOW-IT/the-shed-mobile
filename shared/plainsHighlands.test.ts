@@ -73,9 +73,9 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
   });
 
   test("two of the easier monster spawn for each harder one: deer and boars, boars and hawks, hawks and bulls", () => {
-    expect(PLAINS.highlands1.monsters).toEqual(["deer", "deer", "deer", "deer", "boar", "boar", "snake", "bagpipe"]);
-    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle", "wildcat"]);
-    expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn", "wildcat"]);
+    expect(PLAINS.highlands1.monsters).toEqual(["snake", "snake", "snake", "deer", "deer", "deer", "bagpipe", "bagpipe", "boar", "boar"]);
+    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "thistle", "thistle", "hawk", "hawk", "wildcat"]);
+    expect(PLAINS.highlands3.monsters).toEqual(["wildcat", "wildcat", "wildcat", "haggis", "haggis", "haggis", "bull", "bull", "cairn"]);
   });
 
   test("pines and round trees stand along the edges", () => {
@@ -754,8 +754,8 @@ describe("Highlands quests and spoils", () => {
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));
     expect(questExp("seeing-red")).toBeGreaterThan(questExp("boar-hunt"));
-    expect(questGoal("oh-deer")).toBe("Beat 10 deer and 5 boars in The Highlands 1");
-    expect(questGoal("top-of-the-world")).toBe("Beat 32 hawks and 16 bulls in The Highlands 3");
+    expect(questGoal("oh-deer")).toBe("Beat 9 snakes, 3 deer and 3 bagpipes in The Highlands 1");
+    expect(questGoal("top-of-the-world")).toBe("Beat 11 haggises, 10 bulls and 27 cairns in The Highlands 3");
   });
 
   test("four new 1-coin spoils (Lv. 18-27, under 30), and Convex keeps a map's own kills only", () => {
@@ -767,8 +767,8 @@ describe("Highlands quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: 24, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("highlands3", saved, { batch: 1, exp: 400, kills: 5, killsBy: { hawk: 3, bull: 1, deer: 1 }, spoils: { "bull-horn": 1 }, died: false }, START);
-    expect(after.killsBy).toEqual({ hawk: 3, bull: 1 });
+    const after = acceptClaim("highlands3", saved, { batch: 1, exp: 400, kills: 5, killsBy: { haggis: 3, bull: 1, deer: 1 }, spoils: { "bull-horn": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ haggis: 3, bull: 1 });
     // The map's best kill is its boss's, the Giant Bull, as The Plains 3's is the Giant Snail's: its EXP before 10 Dec
     // (960), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
     expect(acceptClaim("highlands3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(MONSTERS["giant-bull"].exp, 960));

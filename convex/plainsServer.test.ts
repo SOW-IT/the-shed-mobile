@@ -153,16 +153,19 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/join", { userId, map: "plains1" })).status).toBe(401);
   });
 
-  test("a signed claim pays a ready quest once and refuses unsigned, bad or not-ready claims", async () => {
+  test("a signed claim pays a ready quest once and refuses unsigned, bad or not-ready claims; a save from an app that can't see a quest's monster counts its other kills toward it", async () => {
     const { t, anna, userId } = await annaInThePlains();
-    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble", showsSavedGoal: true });
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" }, "forged")).status).toBe(401);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: 5 })).status).toBe(400);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
-    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, killsBy: { "green-snail": 12 }, spoils: {}, died: false });
+    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, killsBy: { "green-snail": 12 }, unseen: [], spoils: {}, died: false });
+    expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
+    vi.setSystemTime(Date.now() + 60_000);
+    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 2, exp: 15, kills: 5, killsBy: { "green-snail": 5 }, unseen: ["sprout", "blue-snail"], spoils: {}, died: false });
     const paid = await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" });
     expect(paid.status).toBe(200);
-    expect(paid.body).toMatchObject({ coins: 0, expGained: questExp("snail-trouble"), ...settledProgress({ level: 1, exp: 36 + questExp("snail-trouble") }), levelled: true });
+    expect(paid.body).toMatchObject({ coins: 0, expGained: questExp("snail-trouble"), ...settledProgress({ level: 1, exp: 51 + questExp("snail-trouble") }), levelled: true });
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
   });
 });

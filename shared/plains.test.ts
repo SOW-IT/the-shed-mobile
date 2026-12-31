@@ -24,6 +24,10 @@ import {
   questProgressText,
   questReady,
   questTargets,
+  questTargetsOf,
+  questCountOf,
+  questOthers,
+  questAccepted,
   settledProgress,
   tooLowFor,
   tooLowNotice,
@@ -40,7 +44,6 @@ import {
   questsOn,
   QUESTS,
   QUEST_IDS,
-  firstKinds,
   SPOILS,
   spoilPrice,
   expToNext,
@@ -49,6 +52,8 @@ import {
   walkStep,
   isQuestId,
   questsAfterKills,
+  QUEST_GOALS_BEFORE,
+  questTargetsBefore,
   acceptClaim,
   addFighter,
   advance,
@@ -89,7 +94,9 @@ import {
   type MonsterKind,
   type SpoilId,
   type PlainsMap,
+  type Kills,
   type QuestId,
+  type QuestState,
   LOCK_RANGE,
   KNOCK_MS,
   PORTAL_STAND_MS,
@@ -430,11 +437,11 @@ describe("levels and EXP", () => {
 });
 
 describe("snails", () => {
-  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026); The Plains 1 holds 7 alone, its kinds' least and 3 more", () => {
+  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026); The Plains 1 holds 9 alone, its kinds' least and 3 more", () => {
     expect([1, 2, 3, 4, 6, 20].map((people) => monsterCount(people))).toEqual([5, 8, 11, 14, 18, 20]);
     // An empty room counts as one person's.
     expect(monsterCount(0)).toBe(5);
-    expect(fieldWith().monsters).toHaveLength(7);
+    expect(fieldWith().monsters).toHaveLength(9);
   });
 
   test("they spawn away from everyone", () => {
@@ -1204,37 +1211,36 @@ describe("when the phone saves", () => {
 
 describe("quests", () => {
   test("kills count toward accepted quests for their own monster only, cap at the goal and stay ready until claimed", () => {
-    expect(questsAfterKills({}, { "green-snail": 5 })).toEqual({ quests: {}, ready: [] });
-    const started = { "snail-trouble": { kills: 10, acceptedAt: 1 } };
+    expect(questsAfterKills({}, { crab: 5 })).toEqual({ quests: {}, ready: [] });
+    const started = { "pinch-and-oink": { kills: 12, killsBy: { crab: 9, pig: 3 }, acceptedAt: 1 } };
     expect(questsAfterKills(started, {})).toEqual({ quests: started, ready: [] });
-    expect(questsAfterKills(started, { "blue-snail": 9 })).toEqual({ quests: started, ready: [] });
-    expect(questsAfterKills(started, { "green-snail": 1 })).toEqual({ quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } }, ready: [] });
-    const reached = questsAfterKills(started, { "green-snail": 5 });
-    expect(reached).toEqual({ quests: { "snail-trouble": { kills: 12, acceptedAt: 1 } }, ready: ["snail-trouble"] });
-    expect(questReady("snail-trouble", reached.quests["snail-trouble"])).toBe(true);
-    expect(questsAfterKills(reached.quests, { "green-snail": 4 })).toEqual({ quests: reached.quests, ready: [] });
-    expect(questReady("snail-trouble", { kills: 12, acceptedAt: 1, doneAt: 3 })).toBe(false);
+    expect(questsAfterKills(started, { "ribboned-pig": 9 })).toEqual({ quests: started, ready: [] });
+    expect(questsAfterKills(started, { crab: 1 })).toEqual({ quests: { "pinch-and-oink": { kills: 13, killsBy: { crab: 10, pig: 3 }, acceptedAt: 1, progress: { crab: 10, pig: 3 }, goal: QUESTS["pinch-and-oink"].goal } }, ready: [] });
+    const reached = questsAfterKills(started, { crab: 4, pig: 2 });
+    expect(reached).toEqual({ quests: { "pinch-and-oink": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 1, progress: { crab: 10, pig: 5 }, goal: QUESTS["pinch-and-oink"].goal } }, ready: ["pinch-and-oink"] });
+    expect(questReady("pinch-and-oink", reached.quests["pinch-and-oink"])).toBe(true);
+    expect(questsAfterKills(reached.quests, { crab: 4 })).toEqual({ quests: reached.quests, ready: [] });
+    expect(questReady("pinch-and-oink", { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 1, doneAt: 3 })).toBe(false);
     expect(isQuestId("snail-trouble")).toBe(true);
     expect(isQuestId("toString")).toBe(false);
     expect(isQuestId(5)).toBe(false);
   });
 
-  test("a save's kills count only toward quests of the map they were made on: red snails in The Plains 3 don't move The Plains 2's quest", () => {
-    const quests = { "still-feeling-blue": { kills: 0, killsBy: { "blue-snail": 0, "red-snail": 0 }, acceptedAt: 1 }, "still-stumped": { kills: 0, killsBy: { stump: 0, "red-snail": 0 }, acceptedAt: 1 } };
-    const after = questsAfterKills(quests, { "red-snail": 2 }, undefined, "plains3");
+  test("a save's kills count only toward quests of the map they were made on: hedgehogs in The Plains 3 don't move The Plains 2's quest", () => {
+    const quests = { "still-feeling-blue": { kills: 0, acceptedAt: 1, progress: { ladybug: 0, "red-snail": 0, hedgehog: 0 } }, stumped: { kills: 0, acceptedAt: 1, progress: { hedgehog: 0, stump: 0, "leaf-pile": 0 } } };
+    const after = questsAfterKills(quests, { hedgehog: 2 }, undefined, "plains3");
     expect(after.quests["still-feeling-blue"]).toBe(quests["still-feeling-blue"]);
-    expect(after.quests["still-stumped"]).toMatchObject({ kills: 2, killsBy: { stump: 0, "red-snail": 2 } });
-    expect(questsAfterKills(quests, { "red-snail": 2 }).quests["still-feeling-blue"]).toMatchObject({ kills: 2 });
+    expect(after.quests.stumped).toMatchObject({ progress: { hedgehog: 2, stump: 0, "leaf-pile": 0 } });
+    expect(questsAfterKills(quests, { hedgehog: 2 }).quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 0, "red-snail": 0, hedgehog: 2 } });
   });
 
-  test("every map has three quests; follow-ups mix both monsters where a map has two, grow, and pay no coins", () => {
+  test("every map has three quests; each asks for two or three of its monsters, grows, and pays no coins", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next, last] = questsOn(map);
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questBefore(last)).toBe(next);
-      const kinds = new Set(firstKinds(map));
-      for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
+      for (const id of questsOn(map)) expect([2, 3]).toContain(questTargets(id).length);
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
       for (const id of questsOn(map)) {
@@ -1242,17 +1248,144 @@ describe("quests", () => {
         for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
       }
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 0 });
-    expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
-    expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
-    expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
-    expect(questGoal("still-stumped")).toBe("Beat 20 stumps and 10 red snails in The Plains 3");
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 5, sprout: 14, "blue-snail": 5 }, coins: 0 });
+    expect(QUESTS["still-feeling-blue"]).toMatchObject({ title: "Red alert", goal: { ladybug: 7, "red-snail": 17, hedgehog: 6 } });
+    expect(QUESTS["stumped-for-good"]).toMatchObject({ title: "Mushrooming", goal: { stump: 10, "leaf-pile": 10, mushroom: 25 } });
+    expect(questGoal("more-snail-trouble")).toBe("Beat 5 green snails, 14 sprouts and 5 blue snails in The Plains 1");
+    expect(questGoal("still-stumped")).toBe("Beat 7 stumps, 17 leaf piles and 6 mushrooms in The Plains 3");
   });
 
-  test("a quest saved before it mixed in a second monster keeps its kills for its first monster, capped at that goal", () => {
-    expect(questProgress("still-feeling-blue", { kills: 15, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 15, "red-snail": 0 });
-    expect(questProgress("still-feeling-blue", { kills: 24, acceptedAt: 0 }, {})).toEqual({ "blue-snail": 20, "red-snail": 0 });
-    expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
+  test("a quest taken before its goal changed (31 Dec 2026) counts what was beaten toward the new goal in proportion, never fewer kills in all than its share, and one that was ready stays ready", () => {
+    expect(QUEST_GOALS_BEFORE["still-feeling-blue"]).toEqual({ "blue-snail": 20, "red-snail": 10 });
+    expect(questProgress("still-feeling-blue", { kills: 15, killsBy: { "blue-snail": 10, "red-snail": 5 }, acceptedAt: 0 }, {})).toEqual({ ladybug: 4, "red-snail": 8, hedgehog: 3 });
+    expect(questProgress("still-feeling-blue", { kills: 15, acceptedAt: 0 }, {})).toEqual({ ladybug: 4, "red-snail": 8, hedgehog: 3 });
+    expect(questProgress("still-feeling-blue", { kills: 24, acceptedAt: 0 }, {})).toEqual({ ladybug: 5, "red-snail": 11, hedgehog: 4 });
+    expect(questProgress("snail-trouble", { kills: 6, acceptedAt: 0 }, {})).toEqual({ "green-snail": 4, sprout: 1, "blue-snail": 1 });
+    expect(questProgress("snail-trouble", { kills: 1, acceptedAt: 0 }, {})).toEqual({ "green-snail": 1, sprout: 0, "blue-snail": 0 });
+    expect(questProgress("snail-trouble", { kills: 11, acceptedAt: 0 }, {})).toEqual({ "green-snail": 6, sprout: 3, "blue-snail": 2 });
+    expect(questReady("still-feeling-blue", { kills: 30, killsBy: { "blue-snail": 20, "red-snail": 10 }, acceptedAt: 0 })).toBe(true);
+    expect(questReady("still-feeling-blue", { kills: 29, killsBy: { "blue-snail": 20, "red-snail": 9 }, acceptedAt: 0 })).toBe(false);
+    expect(questProgress("pinch-and-oink", { kills: 9, killsBy: { crab: 6, pig: 3 }, acceptedAt: 0 }, {})).toEqual({ crab: 6, pig: 3 });
+    expect(questTargetsBefore("snail-trouble")).toEqual([["green-snail", 12]]);
+    expect(questTargetsBefore("pinch-and-oink")).toBeNull();
+  });
+
+  test("a save keeps an older app's view of a changed quest in kills and killsBy, by its old goal and in step with the new, full only once the new one is met; the new progress goes in progress", () => {
+    const old = { kills: 15, killsBy: { "blue-snail": 10, "red-snail": 5 }, acceptedAt: 0 };
+    const next = questsAfterKills({ "still-feeling-blue": old }, { "red-snail": 3, hedgehog: 3 }, undefined, "plains2", []).quests["still-feeling-blue"];
+    expect(next).toEqual({ kills: 21, killsBy: { "blue-snail": 14, "red-snail": 7 }, acceptedAt: 0, progress: { ladybug: 4, "red-snail": 11, hedgehog: 6 }, goal: QUESTS["still-feeling-blue"].goal, oldGoal: true });
+    const done = questsAfterKills({ "still-feeling-blue": next ?? old }, { ladybug: 3, "red-snail": 6 }, undefined, "plains2", []);
+    expect(done.ready).toEqual(["still-feeling-blue"]);
+    expect(done.quests["still-feeling-blue"]).toMatchObject({ kills: 30, killsBy: { "blue-snail": 20, "red-snail": 10 }, progress: { ladybug: 7, "red-snail": 17, hedgehog: 6 } });
+  });
+
+  test("a quest saves the goal its progress is measured against, so the app shows and counts a taken quest by that goal even after a later release changes it", () => {
+    const goal = QUESTS["still-feeling-blue"].goal;
+    expect(questAccepted("still-feeling-blue", 5, true)).toEqual({ kills: 0, acceptedAt: 5, progress: { ladybug: 0, "red-snail": 0, hedgehog: 0 }, goal });
+    const later = { kills: 6, acceptedAt: 0, progress: { ladybug: 2, hedgehog: 4 }, goal: { ladybug: 4, hedgehog: 4 } };
+    expect(questTargetsOf("still-feeling-blue", later)).toEqual([["ladybug", 4], ["hedgehog", 4]]);
+    expect(questCountOf("still-feeling-blue", later)).toBe(8);
+    expect(questGoal("still-feeling-blue", later)).toBe("Beat 4 ladybugs and 4 hedgehogs in The Plains 2");
+    expect(questProgress("still-feeling-blue", later, { ladybug: 1 })).toEqual({ ladybug: 3, hedgehog: 4 });
+    expect(questProgressText("still-feeling-blue", { ladybug: 3, hedgehog: 4 }, later)).toBe("3 / 4 ladybugs, 4 / 4 hedgehogs");
+    expect(questReady("still-feeling-blue", later, { ladybug: 1 })).toBe(false);
+    expect(questReady("still-feeling-blue", later, { ladybug: 2 })).toBe(true);
+    const carried = questsAfterKills({ "still-feeling-blue": later }, { "red-snail": 1 }, undefined, "plains2", []).quests["still-feeling-blue"];
+    expect(carried).toMatchObject({ progress: { ladybug: 5, "red-snail": 14, hedgehog: 5 }, goal });
+    expect(questsAfterKills({ "still-feeling-blue": { ...later, progress: { ladybug: 4, hedgehog: 4 } } }, {}, undefined, "plains2", []).quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 4, hedgehog: 4 } });
+    const moved = questsAfterKills({ "still-feeling-blue": { kills: 0, acceptedAt: 0, progress: { ladybug: 0, "red-snail": 0, hedgehog: 0, "blue-snail": 0 }, goal: { ...goal, "blue-snail": 10 } } }, { "blue-snail": 8 }, undefined, "plains2", []);
+    expect(moved.quests["still-feeling-blue"]).toMatchObject({ progress: { ladybug: 6, "red-snail": 0, hedgehog: 0 }, goal });
+  });
+
+  test("the monsters a quest used to ask for count only for someone whose app still shows that goal", () => {
+    const beaten = (quest: QuestState) => questsAfterKills({ "still-feeling-blue": quest }, { "blue-snail": 30 }, undefined, "plains2", []);
+    const shown = beaten(questAccepted("still-feeling-blue", 0, true));
+    expect(shown.ready).toEqual([]);
+    expect(shown.quests["still-feeling-blue"]).toMatchObject({ kills: 0 });
+    const older = questAccepted("still-feeling-blue", 0);
+    expect(older.oldGoal).toBe(true);
+    const some = questsAfterKills({ "still-feeling-blue": older }, { "blue-snail": 15 }, undefined, "plains2", []).quests["still-feeling-blue"];
+    expect(some?.oldGoal).toBe(true);
+    expect(beaten(some ?? older).ready).toEqual(["still-feeling-blue"]);
+    expect(beaten({ kills: 0, acceptedAt: 0 })).toMatchObject({ ready: ["still-feeling-blue"], quests: { "still-feeling-blue": { oldGoal: true } } });
+  });
+
+  test("a card that asks for 12 green snails can be finished with green snails alone, in one go or one at a time", () => {
+    const older = questAccepted("snail-trouble", 0);
+    expect(questsAfterKills({ "snail-trouble": older }, { "green-snail": 12 }, undefined, "plains1", []).ready).toEqual(["snail-trouble"]);
+    let quest: QuestState = older;
+    for (let i = 0; i < 12; i++) quest = questsAfterKills({ "snail-trouble": quest }, { "green-snail": 1 }, undefined, "plains1", []).quests["snail-trouble"] ?? quest;
+    expect(questReady("snail-trouble", quest)).toBe(true);
+    const newer = questsAfterKills({ "snail-trouble": questAccepted("snail-trouble", 0, true) }, { "green-snail": 12 }, undefined, "plains1", []);
+    expect(newer.ready).toEqual([]);
+    expect(newer.quests["snail-trouble"]?.progress).toEqual({ "green-snail": 7, sprout: 0, "blue-snail": 0 });
+  });
+
+  test("every quest whose goal climbed can still be finished by beating just what its older card asks for", () => {
+    for (const [id, goal] of Object.entries(QUEST_GOALS_BEFORE) as [QuestId, Kills][]) {
+      let quest: QuestState = questAccepted(id, 0);
+      for (let round = 0; round < 3 && !questReady(id, quest); round++) quest = questsAfterKills({ [id]: quest }, goal, undefined, QUESTS[id].map, []).quests[id] ?? quest;
+      expect(questReady(id, quest), id).toBe(true);
+    }
+  });
+
+  test("kills carried over spread one at a time to the largest shares left", () => {
+    expect(questProgress("snail-trouble", { kills: 5, acceptedAt: 0 }, {})).toEqual({ "green-snail": 3, sprout: 1, "blue-snail": 1 });
+  });
+
+  test("a quest's monsters keep their order when Convex hands the saved goal back in A to Z order", () => {
+    const saved = { kills: 0, acceptedAt: 0, progress: {}, goal: { "blue-snail": 2, "green-snail": 7, sprout: 3 } };
+    expect(questGoal("snail-trouble", saved)).toBe(questGoal("snail-trouble"));
+    const changed = { ...saved, goal: { hedgehog: 1, "blue-snail": 2, mushroom: 1, "green-snail": 7, "red-snail": 1 } };
+    expect(questTargetsOf("snail-trouble", changed).map(([kind]) => kind)).toEqual(["green-snail", "blue-snail", ...(["hedgehog", "mushroom", "red-snail"] as const).toSorted((a, b) => MONSTERS[a].level - MONSTERS[b].level)]);
+  });
+
+  test("a saved goal naming a monster this app doesn't know is shown as other monsters and counted from the saved progress, so it never looks ready before it is", () => {
+    const saved = { kills: 3, acceptedAt: 0, progress: { ladybug: 7, "moon-moth": 3 }, goal: { ladybug: 7, "moon-moth": 5 } };
+    expect(questTargetsOf("still-feeling-blue", saved)).toEqual([["ladybug", 7]]);
+    expect(questOthers("still-feeling-blue", saved)).toEqual({ got: 3, need: 5 });
+    expect(questGoal("still-feeling-blue", saved)).toBe("Beat 7 ladybugs and 5 other monsters in The Plains 2");
+    expect(questProgressText("still-feeling-blue", questProgress("still-feeling-blue", saved, {}) ?? {}, saved)).toBe("7 / 7 ladybugs, 3 / 5 other monsters");
+    expect(questReady("still-feeling-blue", saved, { ladybug: 9 })).toBe(false);
+    expect(questReady("still-feeling-blue", { ...saved, progress: { ladybug: 7, "moon-moth": 5 } })).toBe(true);
+    const onlyUnknown = { kills: 0, acceptedAt: 0, goal: { "moon-moth": 5 } };
+    expect(questTargetsOf("still-feeling-blue", onlyUnknown)).toEqual([]);
+    expect(questOthers("still-feeling-blue", onlyUnknown)).toEqual({ got: 0, need: 5 });
+    expect(questGoal("still-feeling-blue", onlyUnknown)).toBe("Beat 5 other monsters in The Plains 2");
+    expect(questReady("still-feeling-blue", onlyUnknown)).toBe(false);
+    expect(questOthers("still-feeling-blue", { ...onlyUnknown, doneAt: 1 })).toEqual({ got: 5, need: 5 });
+    expect(questOthers("still-feeling-blue", undefined)).toBeNull();
+    expect(questOthers("still-feeling-blue", { kills: 0, acceptedAt: 0, goal: QUESTS["still-feeling-blue"].goal })).toBeNull();
+  });
+
+  test("a save with no goal is measured against the bundled goal, and a finished quest shows its saved goal met", () => {
+    const bare = { kills: 4, killsBy: { crab: 3, pig: 1 }, acceptedAt: 0 };
+    expect(questTargetsOf("pinch-and-oink", bare)).toEqual(questTargets("pinch-and-oink"));
+    expect(questGoal("pinch-and-oink", bare)).toBe(questGoal("pinch-and-oink"));
+    expect(questProgress("pinch-and-oink", bare, {})).toEqual({ crab: 3, pig: 1 });
+    const finished = { kills: 8, acceptedAt: 0, doneAt: 9, progress: { ladybug: 4, hedgehog: 4 }, goal: { ladybug: 4, hedgehog: 4 } };
+    expect(questProgress("still-feeling-blue", finished, {})).toEqual({ ladybug: 4, hedgehog: 4 });
+    expect(questReady("still-feeling-blue", finished)).toBe(false);
+    expect(questsAfterKills({ "still-feeling-blue": finished }, { ladybug: 5 }, undefined, "plains2", []).quests["still-feeling-blue"]).toBe(finished);
+  });
+
+  test("kills of a monster that used to live on a map, from a room older than the move, still count there: toward the quest by the same share, as kills for EXP and for their gear (31 Dec 2026)", () => {
+    const quests = { "still-stumped": { kills: 0, acceptedAt: 0 } };
+    expect(questsAfterKills(quests, { "red-snail": 3 }, undefined, "plains3", []).quests["still-stumped"]).toMatchObject({ progress: { stump: 3, "leaf-pile": 0, mushroom: 0 } });
+    const saved = { level: 8, exp: 0, credit: 30, creditAt: 0, batch: 0 };
+    expect(acceptClaim("plains3", saved, { batch: 1, exp: 30, kills: 3, killsBy: { "red-snail": 3 }, spoils: {}, died: false }, 0).killsBy).toEqual({ "red-snail": 3 });
+    const desert = { level: 58, exp: 0, credit: 30, creditAt: 0, batch: 0 };
+    expect(acceptClaim("desert3", desert, { batch: 1, exp: 500, kills: 1, killsBy: { "sand-worm": 1 }, spoils: {}, gear: { "dragonscale-helmet": 1 }, died: false }, 0)).toMatchObject({ killsBy: { "sand-worm": 1 }, gear: { "dragonscale-helmet": 1 } });
+  });
+
+  test("an app that can't see a monster a quest asks for counts its other kills on that map toward it, after the ones it can see", () => {
+    const quests = { stumped: { kills: 0, acceptedAt: 0 } };
+    const shown = questsAfterKills(quests, { stump: 10 }, undefined, "plains3", ["hedgehog", "leaf-pile"]);
+    expect(shown.ready).toEqual(["stumped"]);
+    expect(shown.quests.stumped).toMatchObject({ progress: { hedgehog: 6, stump: 2, "leaf-pile": 2 } });
+    expect(questsAfterKills({ stumped: questAccepted("stumped", 0, true) }, { stump: 10 }, undefined, "plains3", []).quests.stumped).toMatchObject({ progress: { hedgehog: 0, stump: 2, "leaf-pile": 0 } });
+    expect(questsAfterKills(quests, { stump: 10 }, undefined, "plains3").ready).toEqual(["stumped"]);
+    expect(questsAfterKills(quests, { stump: 3 }, undefined, "plains3", ["hedgehog"]).quests.stumped).toMatchObject({ progress: { hedgehog: 1, stump: 2, "leaf-pile": 0 } });
   });
 
   test("quest EXP is a share of the bar at the map's middle level on every map: 90% at Lv. 1 tapering to 35%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 53 kills' worth (at most 52) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\"; 15 Dec: \"overall let quests give more exp, and taper off at 35% instead of lower before\", from 72% toward 24% and at most 39 kills' worth)", () => {
@@ -1267,10 +1400,10 @@ describe("quests", () => {
       beach2: [1935, 2320, 2785],
       highlands1: [2880, 3455, 4145],
       highlands2: [3815, 4575, 5490],
-      highlands3: [4490, 5385, 6465],
+      highlands3: [4840, 5810, 6970],
       ruins1: [4695, 5635, 6765, 8115],
-      ruins2: [5705, 6845, 8210, 9855],
-      ruins3: [7555, 9070, 10885, 13060],
+      ruins2: [6125, 7350, 8815, 10580],
+      ruins3: [8050, 9660, 11590, 13910],
       mountains1: [10970, 13165, 15800, 18960],
       mountains2: [14845, 17815, 21375, 25655],
       mountains3: [20955, 25145, 30175, 36210],
@@ -1319,8 +1452,8 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    // The branches beside the road: the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
-    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("cloudtop") && !map.startsWith("caverns") && !map.startsWith("terraces"));
+    // The branches beside the road: The Highlands 3, the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
+    const mainRoad = HUNTING_MAPS.filter((map) => map !== "highlands3" && !map.startsWith("beach") && !map.startsWith("cloudtop") && !map.startsWith("caverns") && !map.startsWith("terraces"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
@@ -1336,8 +1469,8 @@ describe("quests", () => {
       expect(paid(here[0]), map).toBeGreaterThanOrEqual(0.35 - 0.0001);
       for (const id of here) expect(paid(id), id).toBeLessThanOrEqual(1);
     }
-    // The floor holds the top maps: every first quest from The Mountains 2 up is 35% of its bar, to the nearest 5.
-    for (const map of ["mountains2", "mountains3", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "metro1"] as const) expect(paid(questsOn(map)[0]), map).toBeCloseTo(0.35, 3);
+    // The floor holds the top maps: every first quest from The Mountains 3 up is 35% of its bar, to the nearest 5.
+    for (const map of ["mountains3", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "metro1"] as const) expect(paid(questsOn(map)[0]), map).toBeCloseTo(0.35, 3);
     // The one-bar cap holds The Plains 1 to 3 only: Snail trouble pays one bar, not 105%.
     expect(QUEST_IDS.filter((id) => paid(id) === 1)).toEqual(["snail-trouble", "more-snail-trouble", "still-feeling-blue", "snail-season", "deep-blue", "stumped-for-good"]);
   });
@@ -1354,7 +1487,7 @@ describe("quests", () => {
     expect(questMark({}, "plains1")).toBe("gold");
     expect(questMark({ "snail-trouble": { kills: 3, acceptedAt: 1 } }, "plains1")).toBe("grey");
     expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1 } }, "plains1")).toBe("ready");
-    expect(questMark({ "snail-trouble": { kills: 10, acceptedAt: 1 } }, "plains1", { "green-snail": 2 })).toBe("ready");
+    expect(questMark({ "snail-trouble": { kills: 10, acceptedAt: 1, progress: { "green-snail": 7, sprout: 3, "blue-snail": 0 } } }, "plains1", { "blue-snail": 2 })).toBe("ready");
     expect(questMark({ "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 } }, "plains1")).toBe("gold");
     const both = { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 2 }, "more-snail-trouble": { kills: 5, acceptedAt: 3 } };
     expect(questMark(both, "plains1")).toBe("grey");
@@ -1392,7 +1525,7 @@ describe("The Plains 2 and 3", () => {
     expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6] });
     expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "ladybug", "red-snail", "hedgehog"]));
     expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9] });
-    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump", "leaf-pile", "hedgehog", "mushroom"]));
+    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["stump", "leaf-pile", "hedgehog", "mushroom"]));
     expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
     expect(isPlainsMap("plains3")).toBe(true);
   });
@@ -1696,34 +1829,34 @@ describe("The Forest 1", () => {
     expect(after.spoils).toEqual({ "mushroom-cap": 1 });
   });
 
-  test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
-    expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
+  test("a three-kind quest counts each kind to its own goal, and becomes ready when all are met", () => {
+    expect(questGoal("into-the-woods")).toBe("Beat 9 mushrooms, 3 pinecones and 3 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
     expect(QUESTS["into-the-woods"].coins).toBe(0);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 0 });
-    const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
-    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
-    expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });
-    expect(questsAfterKills(some.quests, { mushroom: 3 }).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
-    const reached = questsAfterKills(some.quests, { slime: 4 });
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { pinecone: 7, slime: 17, "horned-mushroom": 6 }, coins: 0 });
+    const started = { "into-the-woods": questAccepted("into-the-woods", 1, true) };
+    const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 }, undefined, "forest1", []);
+    expect(some).toEqual({ quests: { "into-the-woods": { kills: 11, killsBy: { mushroom: 7, slime: 4 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 0, slime: 2 }, goal: QUESTS["into-the-woods"].goal } }, ready: [] });
+    expect(questsAfterKills(some.quests, { mushroom: 3 }, undefined, "forest1", []).quests["into-the-woods"]).toEqual(some.quests["into-the-woods"]);
+    const reached = questsAfterKills(some.quests, { slime: 4, pinecone: 3 }, undefined, "forest1", []);
     expect(reached.ready).toEqual(["into-the-woods"]);
-    expect(reached.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1 });
+    expect(reached.quests["into-the-woods"]).toEqual({ kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: 1, progress: { mushroom: 9, pinecone: 3, slime: 3 }, goal: QUESTS["into-the-woods"].goal });
     expect(questReady("into-the-woods", reached.quests["into-the-woods"])).toBe(true);
     expect(questsAfterKills(reached.quests, { mushroom: 5, slime: 5 })).toEqual({ quests: reached.quests, ready: [] });
   });
 
   test("quest progress adds kills not yet saved, per kind, and reads as one line", () => {
     expect(questProgress("into-the-woods", undefined, {})).toBeNull();
-    const going = { kills: 7, killsBy: { mushroom: 6, slime: 1 }, acceptedAt: 1 };
+    const going = { kills: 7, acceptedAt: 1, progress: { mushroom: 6, pinecone: 0, slime: 1 } };
     const progress = questProgress("into-the-woods", going, { mushroom: 9, slime: 1 });
-    expect(progress).toEqual({ mushroom: 10, slime: 2 });
-    expect(progressTotal(progress ?? {})).toBe(12);
-    expect(questProgressText("into-the-woods", progress ?? {})).toBe("10 / 10 mushrooms, 2 / 5 slimes");
-    expect(questProgress("into-the-woods", { kills: 0, acceptedAt: 1 }, {})).toEqual({ mushroom: 0, slime: 0 });
-    expect(questProgress("into-the-woods", { ...going, doneAt: 2 }, {})).toEqual({ mushroom: 10, slime: 5 });
-    expect(questProgress("snail-trouble", { kills: 4, acceptedAt: 1 }, { "green-snail": 2, mushroom: 5 })).toEqual({ "green-snail": 6 });
-    expect(questProgressText("snail-trouble", { "green-snail": 6 })).toBe("6 / 12 green snails");
-    expect(questProgressText("snail-trouble", {})).toBe("0 / 12 green snails");
+    expect(progress).toEqual({ mushroom: 9, pinecone: 0, slime: 2 });
+    expect(progressTotal(progress ?? {})).toBe(11);
+    expect(questProgressText("into-the-woods", progress ?? {})).toBe("9 / 9 mushrooms, 0 / 3 pinecones, 2 / 3 slimes");
+    expect(questProgress("into-the-woods", { kills: 0, acceptedAt: 1 }, {})).toEqual({ mushroom: 0, pinecone: 0, slime: 0 });
+    expect(questProgress("into-the-woods", { ...going, doneAt: 2 }, {})).toEqual({ mushroom: 9, pinecone: 3, slime: 3 });
+    expect(questProgress("pinch-and-oink", { kills: 4, killsBy: { crab: 4, pig: 0 }, acceptedAt: 1 }, { crab: 2, mushroom: 5 })).toEqual({ crab: 6, pig: 0 });
+    expect(questProgressText("pinch-and-oink", { crab: 6 })).toBe("6 / 10 crabs, 0 / 5 pigs");
+    expect(questProgressText("snail-trouble", {})).toBe("0 / 7 green snails, 0 / 3 sprouts, 0 / 2 blue snails");
   });
 
   test("the signpost by The Plains 3's far portal shows a gold mark for the forest quests until accepted", () => {

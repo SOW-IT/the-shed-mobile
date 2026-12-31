@@ -1097,12 +1097,14 @@ export class PlainsRoom<Conn> {
     const party = player.partyPeak;
     player.partyPeak = 1 + (this.field ? matesIn(this.field, player.id).length : 0);
     const run = Object.entries(claim.killsBy).some(([kind, n]) => isLastBoss(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
+    const unseenHere = [...new Set(PLAINS[this.map].monsters)].filter((kind) => this.field?.fighters[player.id]?.unseen?.includes(kind));
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
       exp: claim.exp,
       kills: claim.kills,
       ...(claim.kills > 0 ? { killsBy: claim.killsBy, killedAt } : {}),
+      ...(claim.kills > 0 ? { unseen: unseenHere } : {}),
       spoils: claim.spoils,
       ...(run === undefined ? {} : { run }),
       died: claim.died,

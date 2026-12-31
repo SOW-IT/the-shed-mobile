@@ -40,9 +40,10 @@ describe("the Quests tab's map groups", () => {
   });
 
   test("counts a quest as ready once this map's unsaved kills finish it", () => {
-    const groups = questMaps({ "snail-trouble": { kills: 10, acceptedAt: DAY } }, 1, "plains1", { "green-snail": 2 });
+    const going = { "snail-trouble": { kills: 10, acceptedAt: DAY, progress: { "green-snail": 5, sprout: 3, "blue-snail": 2 } } };
+    const groups = questMaps(going, 1, "plains1", { "green-snail": 2 });
     expect(groups.find((group) => group.map === "plains1")?.ready).toBe(1);
-    expect(questMaps({ "snail-trouble": { kills: 10, acceptedAt: DAY } }, 1, "plains2", { "green-snail": 2 }).find((group) => group.map === "plains1")?.ready).toBe(0);
+    expect(questMaps(going, 1, "plains2", { "green-snail": 2 }).find((group) => group.map === "plains1")?.ready).toBe(0);
   });
 
   test("locks the maps above your level", () => {
@@ -58,7 +59,7 @@ describe("the Quests tab's map groups", () => {
   });
 
   test("adds up the quests ready to claim across every map for the Quests tab's badge", () => {
-    const saved = { "snail-trouble": { kills: 12, acceptedAt: DAY }, "feeling-blue": { kills: 12, acceptedAt: DAY }, stumped: { kills: 2, acceptedAt: DAY } };
+    const saved = { "snail-trouble": { kills: 12, acceptedAt: DAY }, "feeling-blue": { kills: 12, acceptedAt: DAY }, stumped: { kills: 8, acceptedAt: DAY, progress: { hedgehog: 6, stump: 0, "leaf-pile": 2 } } };
     expect(questsReadyIn(saved, 10, "plains3", {})).toBe(2);
     expect(questsReadyIn(saved, 10, "plains3", { stump: 8 })).toBe(3);
   });
@@ -81,6 +82,15 @@ describe("a claimed quest's defeated monsters", () => {
     expect(questDefeated("snail-trouble", { kills: 0, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 12]]);
   });
 
+  test("shows the goal the quest was saved with, not the one this app was built with", () => {
+    expect(questDefeated("still-feeling-blue", { kills: 8, acceptedAt: DAY, doneAt: DAY, progress: { ladybug: 4, hedgehog: 4 }, goal: { ladybug: 4, hedgehog: 4, "moon-moth": 2 } })).toEqual([["ladybug", 4], ["hedgehog", 4]]);
+  });
+
+  test("names the monsters this app doesn't know as other monsters", () => {
+    expect(questDefeatedLabel([["ladybug", 4]], 2)).toBe("Claimed. Defeated 4 ladybugs and 2 other monsters.");
+    expect(questDefeatedLabel([], 5)).toBe("Claimed. Defeated 5 other monsters.");
+  });
+
   test("never shows less than the goal, and shows more if a save holds more", () => {
     expect(questDefeated("into-the-woods", { kills: 15, killsBy: { mushroom: 14, slime: 1 }, acceptedAt: DAY, doneAt: DAY })).toEqual([["mushroom", 14], ["slime", 5]]);
     expect(questDefeated("snail-trouble", { kills: 13, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 13]]);
@@ -91,6 +101,11 @@ describe("a claimed quest's defeated monsters", () => {
     const defeated = questDefeated("lost-luggage", claimed);
     expect(defeated).toEqual([["rust-centipede", 10], ["clockwork-porter", 6]]);
     expect(questDefeatedLabel(defeated)).toBe("Claimed. Defeated 10 rust centipedes and 6 clockwork porters.");
+  });
+
+  test("a claim saved since the goals climbed (31 Dec 2026) shows its new goal's kills, not the older apps' view", () => {
+    const claimed = { kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: DAY, doneAt: DAY, progress: { mushroom: 9, pinecone: 3, slime: 3 } };
+    expect(questDefeated("into-the-woods", claimed)).toEqual([["mushroom", 9], ["pinecone", 3], ["slime", 3]]);
   });
 
   test("a claim since then lists all three", () => {

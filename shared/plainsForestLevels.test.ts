@@ -10,8 +10,8 @@ import {
   newField,
   newFighter,
   PLAINS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   SET_KINDS,
   STEP_MS,
@@ -87,14 +87,14 @@ describe("the tree frog and a phone from before it", () => {
 });
 
 describe("The Forest's quests", () => {
-  test("keep their goals and EXP and pay no coins: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["forest1", "forest3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
-      "into-the-woods": { goal: { mushroom: 10, slime: 5 }, coins: 0, exp: 1180 },
-      "deeper-into-the-woods": { goal: { mushroom: 20, slime: 10 }, coins: 0, exp: 1415 },
-      "lost-in-the-woods": { goal: { mushroom: 32, slime: 16 }, coins: 0, exp: 1695 },
-      "monkey-business": { goal: { monkey: 10, snake: 5 }, coins: 0, exp: 2130 },
-      "snakes-in-the-grass": { goal: { monkey: 20, snake: 10 }, coins: 0, exp: 2560 },
-      "king-of-the-jungle": { goal: { monkey: 32, snake: 16 }, coins: 0, exp: 3070 },
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    expect(Object.fromEntries((["forest1", "forest3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal, coins: QUESTS[id].coins }]))).toEqual({
+      "into-the-woods": { goal: { mushroom: 10, slime: 5 }, coins: 0 },
+      "deeper-into-the-woods": { goal: { mushroom: 20, slime: 10 }, coins: 0 },
+      "lost-in-the-woods": { goal: { mushroom: 32, slime: 16 }, coins: 0 },
+      "monkey-business": { goal: { monkey: 10, snake: 5 }, coins: 0 },
+      "snakes-in-the-grass": { goal: { monkey: 20, snake: 10 }, coins: 0 },
+      "king-of-the-jungle": { goal: { monkey: 32, snake: 16 }, coins: 0 },
     });
   });
 });

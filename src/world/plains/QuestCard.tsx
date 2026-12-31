@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { levelToEnter, MONSTERS, PLAINS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { levelToEnter, MONSTERS, PLAINS, progressTotal, questCountOf, questExp, questGoal, questOpen, questOthers, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargetsOf, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, glass, hud, menu, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
@@ -40,7 +40,7 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
   const [claiming, setClaiming] = useState<QuestId | null>(null);
   const take = (quest: QuestId) => {
     setProblem(null);
-    accept({ quest })
+    accept({ quest, showsSavedGoal: true })
       .then(() => playEffect("quest-accept"))
       .catch(() => setProblem("Couldn't accept that quest. Try again."));
   };
@@ -254,12 +254,14 @@ type RowProps = {
 const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming, onAccept, onClaim }: RowProps) => {
   const quest = QUESTS[id];
   const progress = questProgress(id, saved, unsaved);
-  const count = questCount(id);
+  const others = progress === null ? null : questOthers(id, saved);
+  const count = questCountOf(id, saved) + (others?.need ?? 0);
   const done = saved?.doneAt !== undefined;
   const readyToClaim = questReady(id, saved, unsaved);
-  const targets = questTargets(id);
-  const hasActions = readyToClaim || (!done && progress !== null && targets.length > 1);
-  const goalLabel = `${questGoal(id)}. ${progress === null ? "" : `${questProgressText(id, progress)}.`}`.trim();
+  const targets = questTargetsOf(id, saved);
+  const bars = targets.length + (others ? 1 : 0);
+  const hasActions = readyToClaim || (!done && progress !== null && bars > 1);
+  const goalLabel = `${questGoal(id, saved)}. ${progress === null ? "" : `${questProgressText(id, progress, saved)}.`}`.trim();
   const defeated = saved && done ? questDefeated(id, saved) : null;
   return (
     <View style={[styles.quest, readyToClaim ? styles.questReady : done ? styles.questDone : null, grouped ? styles.questFlat : null]} testID={`quest-${id}`}>
@@ -299,19 +301,20 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
           )}
         </View>
       ) : defeated ? (
-        <View style={styles.offer} accessible role={LABELLED} accessibilityLabel={questDefeatedLabel(defeated)} testID={`quest-defeated-${id}`}>
+        <View style={styles.offer} accessible role={LABELLED} accessibilityLabel={questDefeatedLabel(defeated, others?.got)} testID={`quest-defeated-${id}`}>
           <View style={styles.chips}>
             {defeated.map(([kind, count]) => (
               <MonsterChip key={kind} kind={kind} count={count} finished />
             ))}
+            {others ? <Text style={styles.count} testID={`quest-defeated-others-${id}`}>{`${others.got} other monsters`}</Text> : null}
           </View>
           <View style={styles.defeatedTotal}>
             <Ionicons name="checkmark-circle" size={14} color={hud.primary} />
-            <Text style={styles.count} testID={`quest-defeated-total-${id}`}>{`${defeated.reduce((sum, [, n]) => sum + n, 0)} defeated`}</Text>
+            <Text style={styles.count} testID={`quest-defeated-total-${id}`}>{`${defeated.reduce((sum, [, n]) => sum + n, others?.got ?? 0)} defeated`}</Text>
           </View>
         </View>
       ) : (
-      <View style={styles.targets} accessible role={LABELLED} accessibilityLabel={goalLabel} testID={!readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
+      <View style={styles.targets} accessible role={LABELLED} accessibilityLabel={goalLabel} testID={!readyToClaim && bars > 1 ? `quest-progress-by-${id}` : undefined}>
         {targets.map(([kind, goal]) => {
           const art = MONSTER_ART[kind];
           const got = progress[kind] ?? 0;
@@ -323,12 +326,25 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
               <View style={styles.track}>
                 <View style={[styles.fill, got >= goal ? styles.fillDone : null, { width: `${(100 * got) / goal}%` }]} />
               </View>
-              <Text style={styles.targetCount} testID={targets.length === 1 ? `quest-progress-${id}` : undefined}>
+              <Text style={styles.targetCount} testID={bars === 1 ? `quest-progress-${id}` : undefined}>
                 {`${got} / ${goal}`}
               </Text>
             </View>
           );
         })}
+        {others ? (
+          <View style={styles.target} testID={`quest-others-${id}`}>
+            <View style={styles.targetArt}>
+              <Ionicons name="help-circle" size={22} color={hud.primary} accessibilityLabel="Other monsters" />
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, others.got >= others.need ? styles.fillDone : null, { width: `${(100 * others.got) / others.need}%` }]} />
+            </View>
+            <Text style={styles.targetCount} testID={bars === 1 ? `quest-progress-${id}` : undefined}>
+              {`${others.got} / ${others.need}`}
+            </Text>
+          </View>
+        ) : null}
       </View>
       )}
       {hasActions ? (
@@ -346,10 +362,10 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
             </View>
           )
         ) : null}
-        {done || progress === null || targets.length === 1 ? null : (
+        {done || progress === null || bars === 1 ? null : (
           <View style={styles.total}>
             <Text style={styles.count} testID={`quest-progress-${id}`}>
-              {`${progressTotal(progress)} / ${count}`}
+              {`${progressTotal(progress) + (others?.got ?? 0)} / ${count}`}
             </Text>
           </View>
         )}

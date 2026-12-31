@@ -630,7 +630,7 @@ export default defineSchema({
     credit: v.number(),
     creditAt: v.number(),
     savedAt: v.number(),
-    quests: v.optional(v.record(v.string(), v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) }))),
+    quests: v.optional(v.record(v.string(), v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())), goal: v.optional(v.record(v.string(), v.number())), oldGoal: v.optional(v.boolean()) }))),
     gear: v.optional(v.record(v.string(), v.number())),
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
     potions: v.optional(v.record(v.string(), v.number())),

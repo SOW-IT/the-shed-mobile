@@ -99,8 +99,8 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
 
   test("two of the easier monster spawn for each harder one: goats and wolves, wolves and eagles, eagles and yetis (Q6)", () => {
     expect(PLAINS.mountains1.monsters).toEqual(["mountain-goat", "mountain-goat", "mountain-goat", "mountain-goat", "wolf", "wolf", "marmot"]);
-    expect(PLAINS.mountains2.monsters).toEqual(["wolf", "wolf", "wolf", "wolf", "eagle", "eagle", "snow-penguin", "marmot"]);
-    expect(PLAINS.mountains3.monsters).toEqual(["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman", "snow-fox"]);
+    expect(PLAINS.mountains2.monsters).toEqual(["marmot", "marmot", "marmot", "eagle", "eagle", "eagle", "snow-penguin", "snow-penguin"]);
+    expect(PLAINS.mountains3.monsters).toEqual(["snow-penguin", "snow-penguin", "snow-penguin", "snow-fox", "snow-fox", "snow-fox", "snowman", "snowman", "yeti", "yeti"]);
   });
 
   test("pines along the edges", () => {
@@ -257,8 +257,8 @@ describe("wolves hunt in packs (Daniel, 9 Dec, 5:31pm: \"wolf packs\")", () => {
 
   test("wolves spawn near each other: each new wolf beside one already there, unless that is too close to someone", () => {
     for (const seed of [1, 7, 42, 99, 2024]) {
-      const field = newField("mountains2", START, seed);
-      addFighter(field, newFighter("a", { level: MONSTERS.wolf.level, exp: 0 }, PLAINS.mountains2.start, START));
+      const field = newField("mountains1", START, seed);
+      addFighter(field, newFighter("a", { level: MONSTERS.wolf.level, exp: 0 }, PLAINS.mountains1.start, START));
       const wolves = field.monsters.filter((m) => m.kind === "wolf");
       expect(wolves.length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
       const alone = wolves.filter((w) => !wolves.some((other) => other !== w && distance(w, other) <= 2.4 + 1e-9));
@@ -623,9 +623,9 @@ describe("Mountains quests and spoils", () => {
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
-    expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
-    expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
-    expect(questGoal("abominable")).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
+    expect(questGoal("old-goats")).toBe("Beat 9 mountain goats, 3 wolves and 3 marmots in The Mountains 1");
+    expect(questGoal("peak-season")).toBe("Beat 11 snow foxes, 10 snowmen and 27 yetis in The Mountains 3");
+    expect(questGoal("abominable")).toBe("Beat 12 snow foxes, 12 snowmen and 30 yetis in The Mountains 3");
   });
 
   test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
@@ -635,7 +635,7 @@ describe("Mountains quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { eagle: 3, yeti: 1, wolf: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
-    expect(after.killsBy).toEqual({ eagle: 3, yeti: 1 });
+    const after = acceptClaim("mountains3", saved, { batch: 1, exp: 3000, kills: 5, killsBy: { snowman: 3, yeti: 1, wolf: 1 }, spoils: { "yeti-fur": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ snowman: 3, yeti: 1 });
   });
 });

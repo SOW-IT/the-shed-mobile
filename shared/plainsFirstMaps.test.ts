@@ -11,6 +11,7 @@ import {
   newField,
   newFighter,
   removeFighter,
+  sharesHere,
   RESPAWN_MS,
   STEP_MS,
   type Field,
@@ -23,8 +24,8 @@ import {
   MONSTERS,
   PLAINS,
   PLAINS_MAPS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   SET_KINDS,
   spoilPrice,
@@ -46,10 +47,10 @@ describe("a monster for every level of The Plains 1 to 3", () => {
   test("Lv. 2, 4, 6 and 8 each have their own monster, so every level from 1 to 9 has one; The Plains 1 and 3 borrow the blue snail, the hedgehog and the mushroom for every level they recommend", () => {
     expect(levelsOn("plains1")).toEqual([1, 2, 3]);
     expect(levelsOn("plains2")).toEqual([3, 4, 5, 6]);
-    expect(levelsOn("plains3")).toEqual([5, 6, 7, 8, 9]);
+    expect(levelsOn("plains3")).toEqual([6, 7, 8, 9]);
     const levels = new Set(PLAINS_MAPS.flatMap((map) => PLAINS[map].monsters.map((kind) => MONSTERS[kind].level)));
     for (let level = 1; level <= 9; level++) expect(levels.has(level), `Lv. ${level}`).toBe(true);
-    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map]);
+    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind))).toContain(map);
   });
 
   test.each(NEW)("the $kind sits between the $below and the $above: HP, touch and EXP on the same curves, spoils no likelier than either, and 1 coin", ({ kind, level, below, above }) => {
@@ -100,17 +101,17 @@ describe("a monster for every level of The Plains 1 to 3", () => {
 });
 
 describe("the quests of The Plains 1 to 3", () => {
-  test("keep their goals and EXP and pay no coins: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["plains1", "plains2", "plains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
-      "snail-trouble": { goal: { "green-snail": 12 }, coins: 0, exp: 95 },
-      "more-snail-trouble": { goal: { "green-snail": 24 }, coins: 0, exp: 95 },
-      "snail-season": { goal: { "green-snail": 40 }, coins: 0, exp: 95 },
-      "feeling-blue": { goal: { "blue-snail": 12 }, coins: 0, exp: 190 },
-      "still-feeling-blue": { goal: { "blue-snail": 20, "red-snail": 10 }, coins: 0, exp: 210 },
-      "deep-blue": { goal: { "blue-snail": 30, "red-snail": 20 }, coins: 0, exp: 210 },
-      stumped: { goal: { stump: 10 }, coins: 0, exp: 470 },
-      "still-stumped": { goal: { stump: 20, "red-snail": 10 }, coins: 0, exp: 560 },
-      "stumped-for-good": { goal: { stump: 25, "red-snail": 20 }, coins: 0, exp: 599 },
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    expect(Object.fromEntries((["plains1", "plains2", "plains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal, coins: QUESTS[id].coins }]))).toEqual({
+      "snail-trouble": { goal: { "green-snail": 12 }, coins: 0 },
+      "more-snail-trouble": { goal: { "green-snail": 24 }, coins: 0 },
+      "snail-season": { goal: { "green-snail": 40 }, coins: 0 },
+      "feeling-blue": { goal: { "blue-snail": 12 }, coins: 0 },
+      "still-feeling-blue": { goal: { "blue-snail": 20, "red-snail": 10 }, coins: 0 },
+      "deep-blue": { goal: { "blue-snail": 30, "red-snail": 20 }, coins: 0 },
+      stumped: { goal: { stump: 10 }, coins: 0 },
+      "still-stumped": { goal: { stump: 20, "red-snail": 10 }, coins: 0 },
+      "stumped-for-good": { goal: { stump: 25, "red-snail": 20 }, coins: 0 },
     });
   });
 });
@@ -195,11 +196,11 @@ describe("a phone from before them is never left short of monsters it can fight"
     expect(counts(field, "a").seen).toBe(monstersFor("plains2", 2));
   });
 
-  test("with an updated phone there, nothing changes: the new monsters count and spawn as any; when it drops out and comes back, nothing goes and nothing extra comes", () => {
+  test("with an updated phone there, the new monsters take their share as places come free; when it drops out and comes back, nothing goes and nothing extra comes", () => {
     const field = roomOf("plains1", 2);
     const total = () => field.monsters.filter((m) => listed(m.kind)).length;
     expect(total()).toBe(monstersFor("plains1", 2));
-    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(1);
+    expect(sharesHere(field).get("sprout")).toBe(2);
     const there = field.monsters.map((m) => m.id);
     removeFighter(field, "p1");
     advance(field, field.now + 1000);
@@ -207,7 +208,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     addFighter(field, newFighter("p1", { level: 30, exp: 0 }, PLAINS.plains1.start, field.now));
     advance(field, field.now + 1000);
     expect(field.monsters.map((m) => m.id)).toEqual(there);
-    expect(counts(field, "old")).toEqual({ seen: 7, hidden: 1 });
+    expect(counts(field, "old")).toEqual({ seen: 9, hidden: 0 });
   });
 
   test("an older Warrior's War Cry turns the monsters it can see, not the ones it can't", () => {

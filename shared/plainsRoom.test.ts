@@ -187,10 +187,11 @@ describe("the map room", () => {
       expect(made.closed).toHaveLength(1);
     });
 
-    test("those are every map where a monster or boss got a new move", () => {
+    test("those are every map where a monster or boss got a new move, and the four those monsters left on 31 Dec 2026", () => {
       const moved: readonly MonsterKind[] = ["lobster", "boar", "skeleton", "mummy", "wolf", "glow-worm", "tunnel-rat", "fuse-sprite", "giant-snail", "giant-monkey", "giant-bull", "great-yeti", "sand-wyrm", "crystal-spider", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis", "suitcase-mimic"];
       const maps = (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].monsters.some((kind) => moved.includes(kind)) || moved.some((kind) => kind === PLAINS[map].boss?.kind));
-      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual(maps.sort());
+      const leftSince: readonly PlainsMap[] = ["caverns2", "metro2", "mountains2", "ruins3"];
+      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual([...maps, ...leftSince].sort());
     });
 
     test("an app ahead of the room is closed without an answer, so it tries again", async () => {
@@ -582,6 +583,21 @@ describe("the map room", () => {
       expect(acceptClaim("plains1", { level: 1, exp: 0, credit: 60, creditAt: 0, batch: 0 }, saves[0].claim, 60_000)).toMatchObject({ exp: MONSTERS["green-snail"].exp, lost: 0 });
       expect(closed).toEqual([{ conn: "a", reason: "left" }]);
     }
+  });
+
+  test("a save says which of the map's kinds the phone can't see, so a quest asking for one counts its other kills (31 Dec 2026)", async () => {
+    const { room, join, step, field, saves } = setup();
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    f.respawns = Array.from({ length: 20 }, () => Infinity);
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(10);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves[0].claim).toMatchObject({ kills: 1, killsBy: { "green-snail": 1 }, unseen: ["sprout"] });
   });
 
   test("one player's stuck save holds up only their own leave, not anyone else's (agy on #764)", async () => {

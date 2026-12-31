@@ -746,11 +746,11 @@ describe("Giant Snail in The Plains 3", () => {
     const overCap = acceptClaim(
       "plains3",
       saved,
-      { batch: 1, exp: 300, kills: 31, killsBy: { stump: 20, "red-snail": 10, [GIANT_SNAIL_KIND]: 1 }, spoils: {}, died: false },
+      { batch: 1, exp: 300, kills: 31, killsBy: { stump: 20, "leaf-pile": 10, [GIANT_SNAIL_KIND]: 1 }, spoils: {}, died: false },
       1_000_000,
     );
     expect(overCap.kills).toBe(30);
-    expect(overCap.killsBy).toEqual({ [GIANT_SNAIL_KIND]: 1, stump: 20, "red-snail": 9 });
+    expect(overCap.killsBy).toEqual({ [GIANT_SNAIL_KIND]: 1, stump: 20, "leaf-pile": 9 });
 
     const tightCap = acceptClaim(
       "plains3",
