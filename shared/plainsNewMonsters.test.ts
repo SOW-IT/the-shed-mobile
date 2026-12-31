@@ -62,6 +62,9 @@ const NEW: readonly Row[] = [
   { set: 7, kind: "scarab", level: 29, map: "ruins2", below: "cairn", above: "mummy", coins: 1, move: "charge", off: 3.5, period: 1400, tips: true },
   { set: 7, kind: "gargoyle", level: 31, map: "ruins2", below: "mummy", above: "asp", coins: 2, move: "leap", off: 3, period: 1600, tips: true },
   { set: 7, kind: "asp", level: 33, map: "ruins3", below: "gargoyle", above: "stone-golem", coins: 2, move: "lunge", off: 2.6, period: 1400, tips: false },
+  { set: 8, kind: "bagpipe", level: 20, map: "highlands1", below: "deer", above: "boar", coins: 1, move: "breath", off: 2, period: 1500, tips: false },
+  { set: 8, kind: "canopic-jar", level: 28, map: "ruins2", below: "cairn", above: "scarab", coins: 1, move: "star", off: 2.6, period: 1700, tips: false },
+  { set: 8, kind: "jackal", level: 32, map: "ruins3", below: "gargoyle", above: "asp", coins: 2, move: "charge", off: 3.5, period: 1300, tips: true },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -70,6 +73,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 5, before: "2.17.349", hunts: [["desert1", 8, 0], ["caverns2", 4, 3], ["desert2", 4, 4], ["caverns3", 2, 4], ["desert3", 8, 2], ["caverns4", 8, 0]] },
   { set: 6, before: "2.17.350", hunts: [["metro1", 8, 0], ["metro2", 4, 5], ["cloudtop", 2, 3]] },
   { set: 7, before: "2.17.350", hunts: [["ruins2", 8, 0], ["ruins3", 2, 6]] },
+  { set: 8, before: "2.17.406", hunts: [["highlands1", 4, 7], ["ruins2", 2, 7], ["ruins3", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -103,9 +107,9 @@ const alone = (map: PlainsMap, kind: MonsterKind, off: number) => {
   return { field, m, me: field.fighters.me, at };
 };
 
-test("every level from 9 to 75 has an ordinary monster on a map's list but Lv. 20, 28, 32, 44, 48, 60 and 64", () => {
+test("every level from 9 to 75 has an ordinary monster on a map's list but Lv. 44, 48, 60 and 64", () => {
   const levels = new Set(PLAINS_MAPS.filter((map) => !PLAINS[map].dungeon).flatMap((map) => PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level)));
-  expect(Array.from({ length: 67 }, (_, i) => 9 + i).filter((level) => !levels.has(level))).toEqual([20, 28, 32, 44, 48, 60, 64]);
+  expect(Array.from({ length: 67 }, (_, i) => 9 + i).filter((level) => !levels.has(level))).toEqual([44, 48, 60, 64]);
 });
 
 const levelsOf = (map: PlainsMap) => {
@@ -121,12 +125,10 @@ test("every level a map recommends has an ordinary monster on its list, but thes
   });
   expect(Object.fromEntries(missing)).toEqual({
     forest2: [13],
-    highlands1: [20],
     highlands2: [24],
     highlands3: [24],
     ruins1: [23, 25],
-    ruins2: [28],
-    ruins3: [32, 35],
+    ruins3: [35],
     mountains1: [35, 37, 39],
     mountains2: [39, 40, 41],
     mountains3: [44, 47],

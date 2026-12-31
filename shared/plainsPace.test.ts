@@ -86,7 +86,7 @@ const ROUNDED_FROM = 20;
  * before, by up to the ratio given. Every other level keeps the rules below. Measured again with the stronger weapons
  * and smaller EXP of 24 Dec 2026 (they were 39, 52, 65 and 70).
  */
-const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 39: 0.94, 47: 0.92, 52: 0.89, 73: 0.96 };
+const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 31: 0.96, 39: 0.94, 47: 0.92, 52: 0.89, 73: 0.96 };
 const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? otherwise;
 /** The geometric mean: the typical step from one level to the next. */
 const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
@@ -108,7 +108,7 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
-  test("no level is quicker than the one before, but Lv. 20, 30, 40, 50, 60 and 70 with their new weapons, from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step), and since 17 Dec the first level on a new map by at most `NEW_MAP_QUICKER` (Lv. 39 6%, 47 8%, 52 11%, 73 4%)", () => {
+  test("no level is quicker than the one before, but Lv. 20, 30, 40, 50, 60 and 70 with their new weapons, from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step), and since 17 Dec the first level on a new map by at most `NEW_MAP_QUICKER` (Lv. 31 4%, 39 6%, 47 8%, 52 11%, 73 4%)", () => {
     for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? quickestAt(level, 0.97) : 1);
   });
 
@@ -119,12 +119,12 @@ describe("the levelling pace, hunting on the right map", () => {
     }
   });
 
-  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker (Lv. 31, the first on The Ruins 3, 4%) and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
     const steps: number[] = [];
     for (let level = 23; level < 35; level++) {
       if (WEAPON_LEVELS.includes(level)) continue;
       steps.push(growth(level));
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(quickestAt(level, 0.97));
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.12);
     }
     expect(average(steps)).toBeGreaterThan(1.03);
@@ -220,6 +220,6 @@ describe("the levelling pace, hunting on the right map", () => {
     // 16% but let the exp not reduce as much so that it is still 30ish hours"), take 0.1 to 0.6 off from Lv. 30 (4.8, 5.5,
     // 6.7, 8.9 and 4.9 before). This walk is 3 seconds; with the fewer monsters of #1060 a lone player's is longer, and
     // makes up for it.
-    expect(hours).toEqual([0.7, 2.4, 3.6, 4.7, 5.4, 6.4, 8.2, 4.5]);
+    expect(hours).toEqual([0.7, 2.4, 3.6, 4.8, 5.4, 6.4, 8.2, 4.5]);
   });
 });
