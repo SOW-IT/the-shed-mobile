@@ -8,6 +8,19 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.411] - 2026-12-31
+
+### Added
+- **Record your REAP group's meetings.** A group leader adds a meeting with the day, the part of the study it covered and who came. The group sees when it met and how many came.
+- **REAP groups show on member profiles**, with how many meetings someone has been to. They don't count in Insights, and they aren't on the calendar.
+- **Admins can see every REAP group by campus**: its leaders, people, study and meetings, and never anyone's private notes. If nobody in a group can lead it any more, an admin can step in.
+
+## [2.17.410] - 2026-12-31
+
+### Added
+- **Write your own notes beside a REAP study's questions.** They save as you type, and only you can see them. Tick "Share with the group" on an answer to show it to everyone in your group, and untick it to take it back.
+- **Notes stay with you.** They're there when your group moves on to another study or ends, and when a question is taken out of the study.
+
 ## [2.17.409] - 2026-12-31
 
 ### Changed
