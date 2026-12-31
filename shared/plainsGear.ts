@@ -20,33 +20,33 @@ export const GEAR = {
   "apprentice-dagger": { slot: "sword", name: "Apprentice dagger", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "rogue" },
   "apprentice-greatsword": { slot: "sword", name: "Apprentice greatsword", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "warrior" },
   "apprentice-staff": { slot: "sword", name: "Apprentice staff", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "mage" },
-  // From Lv. 20 each tier's average hit is 16% above the same player's with the tier before (Daniel, 23 Dec 2026: "the
-  // weapons should scale more with level"; 24 Dec: "make the weapons scale 16%"): middle = 1.16 x the last + 0.32 x (level - 1).
-  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 34, max: 41 }, job: "archer" },
-  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 34, max: 41 }, job: "rogue" },
-  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 34, max: 41 }, job: "warrior" },
-  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 34, max: 41 }, job: "mage" },
-  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 48, max: 57 }, job: "archer" },
-  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 48, max: 57 }, job: "rogue" },
-  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 48, max: 57 }, job: "warrior" },
-  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 48, max: 57 }, job: "mage" },
-  "storm-bow": { slot: "sword", name: "Storm bow", level: 40, price: 270, tier: 3, damage: { min: 68, max: 79 }, job: "archer" },
-  "nightfang-dagger": { slot: "sword", name: "Nightfang dagger", level: 40, price: 270, tier: 3, damage: { min: 68, max: 79 }, job: "rogue" },
-  "warlord-greatsword": { slot: "sword", name: "Warlord greatsword", level: 40, price: 270, tier: 3, damage: { min: 68, max: 79 }, job: "warrior" },
-  "elder-staff": { slot: "sword", name: "Elder staff", level: 40, price: 270, tier: 3, damage: { min: 68, max: 79 }, job: "mage" },
-  "dragonbone-bow": { slot: "sword", name: "Dragonbone bow", level: 50, price: 400, tier: 3, damage: { min: 94, max: 108 }, job: "archer" },
-  "dragonfang-dagger": { slot: "sword", name: "Dragonfang dagger", level: 50, price: 400, tier: 3, damage: { min: 94, max: 108 }, job: "rogue" },
-  "dragonslayer-greatsword": { slot: "sword", name: "Dragonslayer greatsword", level: 50, price: 400, tier: 3, damage: { min: 94, max: 108 }, job: "warrior" },
-  "dragonheart-staff": { slot: "sword", name: "Dragonheart staff", level: 50, price: 400, tier: 3, damage: { min: 94, max: 108 }, job: "mage" },
-  "sunstrike-bow": { slot: "sword", name: "Sunstrike bow", level: 60, price: 600, tier: 3, damage: { min: 128, max: 144 }, job: "archer" },
-  "sunfang-dagger": { slot: "sword", name: "Sunfang dagger", level: 60, price: 600, tier: 3, damage: { min: 128, max: 144 }, job: "rogue" },
-  "sunforged-greatsword": { slot: "sword", name: "Sunforged greatsword", level: 60, price: 600, tier: 3, damage: { min: 128, max: 144 }, job: "warrior" },
-  "sunfire-staff": { slot: "sword", name: "Sunfire staff", level: 60, price: 600, tier: 3, damage: { min: 128, max: 144 }, job: "mage" },
+  // From Lv. 20 each tier's average hit is 10% above the same player's with the tier before (Daniel, 23 Dec 2026: "the
+  // weapons should scale more with level"; 31 Dec: "not 15% increase but 10% increase"): middle = 1.1 x the last + 0.2 x (level - 1).
+  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "archer" },
+  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "rogue" },
+  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "warrior" },
+  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 30, max: 37 }, job: "mage" },
+  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 39, max: 47 }, job: "archer" },
+  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 39, max: 47 }, job: "rogue" },
+  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 39, max: 47 }, job: "warrior" },
+  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 39, max: 47 }, job: "mage" },
+  "storm-bow": { slot: "sword", name: "Storm bow", level: 40, price: 270, tier: 3, damage: { min: 51, max: 60 }, job: "archer" },
+  "nightfang-dagger": { slot: "sword", name: "Nightfang dagger", level: 40, price: 270, tier: 3, damage: { min: 51, max: 60 }, job: "rogue" },
+  "warlord-greatsword": { slot: "sword", name: "Warlord greatsword", level: 40, price: 270, tier: 3, damage: { min: 51, max: 60 }, job: "warrior" },
+  "elder-staff": { slot: "sword", name: "Elder staff", level: 40, price: 270, tier: 3, damage: { min: 51, max: 60 }, job: "mage" },
+  "dragonbone-bow": { slot: "sword", name: "Dragonbone bow", level: 50, price: 400, tier: 3, damage: { min: 66, max: 76 }, job: "archer" },
+  "dragonfang-dagger": { slot: "sword", name: "Dragonfang dagger", level: 50, price: 400, tier: 3, damage: { min: 66, max: 76 }, job: "rogue" },
+  "dragonslayer-greatsword": { slot: "sword", name: "Dragonslayer greatsword", level: 50, price: 400, tier: 3, damage: { min: 66, max: 76 }, job: "warrior" },
+  "dragonheart-staff": { slot: "sword", name: "Dragonheart staff", level: 50, price: 400, tier: 3, damage: { min: 66, max: 76 }, job: "mage" },
+  "sunstrike-bow": { slot: "sword", name: "Sunstrike bow", level: 60, price: 600, tier: 3, damage: { min: 84, max: 95 }, job: "archer" },
+  "sunfang-dagger": { slot: "sword", name: "Sunfang dagger", level: 60, price: 600, tier: 3, damage: { min: 84, max: 95 }, job: "rogue" },
+  "sunforged-greatsword": { slot: "sword", name: "Sunforged greatsword", level: 60, price: 600, tier: 3, damage: { min: 84, max: 95 }, job: "warrior" },
+  "sunfire-staff": { slot: "sword", name: "Sunfire staff", level: 60, price: 600, tier: 3, damage: { min: 84, max: 95 }, job: "mage" },
   // The Lv. 70 weapons for The Metro (docs/plains/plans/metro.md, "What you win").
-  "railsteel-bow": { slot: "sword", name: "Railsteel bow", level: 70, price: 900, tier: 3, damage: { min: 170, max: 190 }, job: "archer" },
-  "railsteel-dagger": { slot: "sword", name: "Railsteel dagger", level: 70, price: 900, tier: 3, damage: { min: 170, max: 190 }, job: "rogue" },
-  "railsteel-greatsword": { slot: "sword", name: "Railsteel greatsword", level: 70, price: 900, tier: 3, damage: { min: 170, max: 190 }, job: "warrior" },
-  "railsteel-staff": { slot: "sword", name: "Railsteel staff", level: 70, price: 900, tier: 3, damage: { min: 170, max: 190 }, job: "mage" },
+  "railsteel-bow": { slot: "sword", name: "Railsteel bow", level: 70, price: 900, tier: 3, damage: { min: 106, max: 118 }, job: "archer" },
+  "railsteel-dagger": { slot: "sword", name: "Railsteel dagger", level: 70, price: 900, tier: 3, damage: { min: 106, max: 118 }, job: "rogue" },
+  "railsteel-greatsword": { slot: "sword", name: "Railsteel greatsword", level: 70, price: 900, tier: 3, damage: { min: 106, max: 118 }, job: "warrior" },
+  "railsteel-staff": { slot: "sword", name: "Railsteel staff", level: 70, price: 900, tier: 3, damage: { min: 106, max: 118 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -170,9 +170,9 @@ export const gearSeen = (raw: unknown, catalogue: GearCatalogue = GEAR): Equippe
 
 /**
  * A hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (Daniel, 17 Dec 2026, docs/plains/plans/skills-layer3.md,
- * round 3 Q1: "n=2"), about 12,100 at Lv. 75 with the weapon of that level. Until then it was (weapon + 1 a level) x 1.05
- * a level from Lv. 20 (`hitBefore`). Monster HP grew with that curve (`hitGrowth`); the stronger weapons of 23 Dec
- * 2026 came on top, so a monster of your level falls sooner from Lv. 20; `shared/plainsDamageCurve.test.ts` holds it.
+ * round 3 Q1: "n=2"), about 9,600 at Lv. 75 with the weapon of that level. Until then it was (weapon + 1 a level) x 1.05
+ * a level from Lv. 20 (`hitBefore`). Monster HP grew with that curve (`hitGrowth`); the weapons of 31 Dec
+ * 2026 came on top, so a monster of your level falls a little later from Lv. 20; `shared/plainsDamageCurve.test.ts` holds it.
  */
 const DAMAGE_GROWTH = 1.05;
 const DAMAGE_A_LEVEL = 2;

@@ -81,10 +81,10 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
     expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(26);
   });
 
-  test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
+  test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 29 of them hitting it (27 until the weapons of 31 Dec 2026), the rest getting out of its way", (map) => {
     const seconds = secondsToBeat(middle(map), mini(map));
     expect(seconds).toBeGreaterThanOrEqual(17);
-    expect(seconds).toBeLessThanOrEqual(27);
+    expect(seconds).toBeLessThanOrEqual(29);
   });
 
   test.each(MINI_MAPS)("%s: its big hit can be walked out of from the middle of the mark, half a second late, and no two hits kill, in armour of the map's level", (map) => {
