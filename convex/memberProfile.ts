@@ -36,7 +36,7 @@ const eventsOf = async (ctx: Ctx, memberId: Id<"attendanceMembers">) => {
 
 const ownMember = async (ctx: Ctx) => await memberOfUser(ctx, await optionalUser(ctx));
 
-const visibleMember = async (ctx: Ctx, asked: string | undefined) => {
+export const visibleMember = async (ctx: Ctx, asked: string | undefined) => {
   const own = await ownMember(ctx);
   if (asked === undefined || own?._id === asked) return own && { member: own, isMe: true };
   const memberId = ctx.db.normalizeId("attendanceMembers", asked);
