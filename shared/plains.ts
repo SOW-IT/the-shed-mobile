@@ -5086,30 +5086,34 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
   return best;
 };
 
+const freshMonster = (kind: MonsterKind, { id, x, z, heading, restUntil, bornAt }: Pick<Monster, "id" | "x" | "z" | "heading" | "restUntil" | "bornAt">): Monster => ({
+  id,
+  kind,
+  x,
+  z,
+  heading,
+  moving: false,
+  hp: MONSTERS[kind].hp,
+  chasing: null,
+  farSince: null,
+  wanderTo: null,
+  restUntil,
+  damage: {},
+  hitAt: 0,
+  stunUntil: 0,
+  push: null,
+  bornAt,
+});
+
 /** `back`: `owed` itself, on a map still over its count since people left. */
 const spawn = (field: Field, owed?: MonsterKind, back = false) => {
   const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
-  field.monsters.push({
-    id: field.nextId++,
-    kind,
-    x: at.x,
-    z: at.z,
-    heading: between(field, -Math.PI, Math.PI),
-    moving: false,
-    hp: MONSTERS[kind].hp,
-    chasing: null,
-    farSince: null,
-    wanderTo: null,
-    restUntil: field.now + between(field, 0, 2000),
-    damage: {},
-    hitAt: 0,
-    stunUntil: 0,
-    push: null,
-    bornAt: field.now,
-  });
+  field.monsters.push(
+    freshMonster(kind, { id: field.nextId++, x: at.x, z: at.z, heading: between(field, -Math.PI, Math.PI), restUntil: field.now + between(field, 0, 2000), bornAt: field.now }),
+  );
 };
 
 /** Each of a map's drains gets its eel back once it is due (`Field.drainEels`): at its own grate, never anywhere else. */
@@ -5422,10 +5426,12 @@ const nearestFirst = (f: Fighter, theirs: readonly Monster[]) => {
   const rank = (kind: MonsterKind) => (fightsWith(f, { kind }) ? levelsAway(kind, f) : Infinity);
   const kinds = free.map((m) => m.kind).sort((a, b) => rank(a) - rank(b));
   const away = (m: Monster) => Math.hypot(m.x - f.x, m.z - f.z);
-  [...free].sort((a, b) => away(a) - away(b)).forEach((m, n) => {
-    m.kind = kinds[n];
-    m.hp = MONSTERS[kinds[n]].hp;
-  });
+  for (const [n, m] of [...free].sort((a, b) => away(a) - away(b)).entries()) {
+    if (m.kind === kinds[n]) continue;
+    const fresh = freshMonster(kinds[n], m);
+    for (const key of Object.keys(m) as (keyof Monster)[]) if (!(key in fresh)) delete m[key as "post"];
+    Object.assign(m, fresh);
+  }
 };
 
 const fillMonsters = (field: Field) => {
