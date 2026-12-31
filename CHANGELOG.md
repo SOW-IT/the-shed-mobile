@@ -8,6 +8,63 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.414] - 2026-12-31
+
+### Added
+- **Three new monsters, so Lv. 20, 28 and 32 each have one of their own.** Each shows a red mark first, so stepping aside is enough, and each is lit like the monsters around it.
+  - **Bagpipe**, Lv. 20, The Highlands 1: a puffed-up red tartan bagpipe that waddles from side to side. It blasts a cone of drone in front of it. Drops Pipe reed (1 coin).
+  - **Canopic jar**, Lv. 28, The Ruins 2: a little alabaster jar with a striped head for a lid that hops twice and rattles. Its lid pops and sand sprays out along four lines. Drops Painted shard (1 coin).
+  - **Jackal**, Lv. 32, The Ruins 3: a black tomb jackal in a gold collar that lopes in three bounds. It runs straight at you. Drops Gold collar (2 coins).
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them.
+
+### Changed
+- **One more monster on The Highlands 1, The Ruins 2 and The Ruins 3**, and alone at a new monster's level you meet more of it.
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP.
+
+### Fixed
+- **Spiders throw silk and the Runaway Engine throws hot coal.** Both had been throwing coconuts, which only the monkeys should.
+
+## [2.17.413] - 2026-12-31
+
+### Changed
+- test(plains): the Cloudtop check retries its gates and drinks while it provokes a thunderhead (#1290)
+
+## [2.17.412] - 2026-12-31
+
+### Changed
+- **More maps have a monster for every level they recommend.** Where a map was missing a level and a monster of that level already lives on a nearby map and suits the place, it now visits as a guest, lit by that map's light:
+  - The Plains 1 (Lv. 1-3): blue snails, Lv. 3.
+  - The Plains 3 (Lv. 6-9): hedgehogs, Lv. 6, and mushrooms, Lv. 9.
+  - The Forest 1 (Lv. 9-12): horned mushrooms, Lv. 12.
+  - The Forest 2 and 3 (Lv. 12-15 and 15-18): ribboned pigs, Lv. 15.
+  - The Highlands 1 (Lv. 18-21): snakes, Lv. 18.
+  - The Ruins 1 and 2 (Lv. 23-27 and 27-31): cairns, Lv. 27.
+  - The Ruins 3 (Lv. 31-35): gargoyles, Lv. 31.
+  - The Mountains 2 (Lv. 39-43): snow penguins, Lv. 43.
+  - The Desert 1 (Lv. 47-52): moles, Lv. 51.
+  - The Desert 3 (Lv. 57-62): boulder bugs, Lv. 58, and quartz tortoises, Lv. 59.
+  - The Caverns 2 (Lv. 50-55): sand worms, Lv. 52.
+  - The Metro 1 (Lv. 65-67): stalagmites, Lv. 65.
+  - The Metro 2 (Lv. 67-70): pigeons, Lv. 67.
+- **Each guest adds one monster to its map.** The extra monsters for your level still go to the map's own monsters nearest your level, so the monsters the quests ask for keep their numbers.
+- **When the monster nearest your level isn't one a quest asks for, it shares the extra monsters with a quest's monster a level away**, turn about, so the quests keep pace. Alone on The Ruins 2 at Lv. 29 you meet 4 mummies and 2 scarabs (was 2 and 4).
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take at most 20% longer on most of these maps, and up to 31% on The Plains 1 and 3 and The Desert 3. Some are quicker than before.
+- **The gargoyle's stone horn sells for 2 coins** (was 1), now that gargoyles live in The Ruins 3 too, like the mummy's linen wrap.
+- **Gear drops follow the guests' levels.** A guest can drop the gear its own level drops, so The Plains 1 can now drop Lv. 6 gear from its blue snails, as The Plains 2 does.
+
+## [2.17.411] - 2026-12-31
+
+### Added
+- **Record your REAP group's meetings.** A group leader adds a meeting with the day, the part of the study it covered and who came. The group sees when it met and how many came.
+- **REAP groups show on member profiles**, with how many meetings someone has been to. They don't count in Insights, and they aren't on the calendar.
+- **Admins can see every REAP group by campus**: its leaders, people, study and meetings, and never anyone's private notes. If nobody in a group can lead it any more, an admin can step in.
+
+## [2.17.410] - 2026-12-31
+
+### Added
+- **Write your own notes beside a REAP study's questions.** They save as you type, and only you can see them. Tick "Share with the group" on an answer to show it to everyone in your group, and untick it to take it back.
+- **Notes stay with you.** They're there when your group moves on to another study or ends, and when a question is taken out of the study.
+
 ## [2.17.409] - 2026-12-31
 
 ### Changed

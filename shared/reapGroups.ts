@@ -5,6 +5,7 @@ export const REAP_LIMITS = {
   studies: 50,
   results: 20,
   searchMin: 2,
+  note: 4000,
 } as const;
 
 export class ReapError extends Error {}
@@ -38,3 +39,6 @@ export const namesLine = (names: readonly string[]): string =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 export const peopleLine = (count: number): string => `${count} ${count === 1 ? "person" : "people"}`;
+
+export const cameLine = (came: number): string => (came === 0 ? "Nobody ticked off" : `${peopleLine(came)} came`);
+export const meetingsLine = (meetings: number): string => `${meetings} ${meetings === 1 ? "meeting" : "meetings"}`;
