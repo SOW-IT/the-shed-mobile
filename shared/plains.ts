@@ -4858,7 +4858,14 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-const questKinds = (map: PlainsMap) => new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+const questKindsOn = new Map<PlainsMap, ReadonlySet<MonsterKind>>();
+const questKinds = (map: PlainsMap) => {
+  const known = questKindsOn.get(map);
+  if (known) return known;
+  const kinds = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+  questKindsOn.set(map, kinds);
+  return kinds;
+};
 
 /** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
 const LEAST_OF_A_KIND = 2;
