@@ -73,7 +73,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
   });
 
   test("two of the easier monster for each harder one in The Desert 1 and 2; The Desert 3 is the vultures', with a sand worm for each two", () => {
-    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole"]);
+    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole", "antlion"]);
     expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "sand-worm", "vulture", "vulture", "prickly-pear"]);
     expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil", "boulder-bug", "quartz-tortoise"]);
     for (const map of DESERT) {
@@ -175,7 +175,7 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
 
 describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
   test.each([
-    ["desert1", [9, 12, 21, 24]],
+    ["desert1", [10, 12, 21, 24]],
     ["desert2", [8, 12, 21, 24]],
     ["desert3", [10, 10, 17, 24]],
   ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {

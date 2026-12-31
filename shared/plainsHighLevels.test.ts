@@ -22,9 +22,9 @@ const NEW: readonly { kind: MonsterKind; map: PlainsMap }[] = [
 ];
 
 describe("a monster for Lv. 39, 41, 43 and 45", () => {
-  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 42, 43, 45 and 46", () => {
+  test("The Terraces 3 has a monster at 38, 39 and 40, The Terraces 4 at 40, 41 and 42, and The Mountains 3 at 42 to 46", () => {
     const levelsOn = (map: PlainsMap) => [...new Set(PLAINS[map].monsters.map((kind) => MONSTERS[kind].level))].sort((a, b) => a - b);
-    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [42, 43, 45, 46]]);
+    expect([levelsOn("terraces3"), levelsOn("terraces4"), levelsOn("mountains3")]).toEqual([[38, 39, 40], [40, 41, 42], [42, 43, 44, 45, 46]]);
   });
 
   test("the parasol spins three turns then wobbles to a stop; the dango taps twice on the spot then bounds; the penguin waddles, flops and slides slower and slower; the snowman leans back, then heaves itself over", () => {

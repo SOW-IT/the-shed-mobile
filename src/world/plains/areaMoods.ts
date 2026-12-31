@@ -172,6 +172,7 @@ const DESERT_MONSTERS: MapMood["monsters"] = {
   tumbleweed: { body: require("../../../assets/images/plains/mood/desert-tumbleweed-body.webp") as ImageSourcePropType },
   "prickly-pear": { body: require("../../../assets/images/plains/mood/desert-prickly-pear-body.webp") as ImageSourcePropType },
   mole: { body: require("../../../assets/images/plains/mood/desert-mole-body.webp") as ImageSourcePropType },
+  antlion: { body: require("../../../assets/images/plains/mood/desert-antlion-body.webp") as ImageSourcePropType },
 };
 
 const DESERT_DUSK: Look = {

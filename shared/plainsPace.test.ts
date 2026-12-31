@@ -220,6 +220,6 @@ describe("the levelling pace, hunting on the right map", () => {
     // 16% but let the exp not reduce as much so that it is still 30ish hours"), take 0.1 to 0.6 off from Lv. 30 (4.8, 5.5,
     // 6.7, 8.9 and 4.9 before). This walk is 3 seconds; with the fewer monsters of #1060 a lone player's is longer, and
     // makes up for it.
-    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.5, 6.8, 8.8, 4.9]);
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.6, 6.8, 8.8, 4.9]);
   });
 });

@@ -53,6 +53,7 @@ const MOUNTAIN_MONSTERS: MapMood["monsters"] = {
   yeti: { body: require("../../../assets/images/plains/mood/yeti-body.webp") as ImageSourcePropType },
   "great-yeti": { body: require("../../../assets/images/plains/mood/great-yeti-body.webp") as ImageSourcePropType },
   "snow-penguin": { body: require("../../../assets/images/plains/mood/snow-penguin-body.webp") as ImageSourcePropType },
+  "snow-fox": { body: require("../../../assets/images/plains/mood/snow-fox-body.webp") as ImageSourcePropType },
   snowman: { body: require("../../../assets/images/plains/mood/snowman-body.webp") as ImageSourcePropType },
 };
 
