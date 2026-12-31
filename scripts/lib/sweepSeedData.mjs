@@ -527,7 +527,7 @@ export const HPBAR_ARMOUR = {
   potionSlot: "red-potion",
 };
 export const QUEST_KILLER = 76;
-export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
+export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3, progress: { "green-snail": 3, sprout: 0, "blue-snail": 0 } }, "feeling-blue": { kills: 5, progress: { "blue-snail": 5, ladybug: 0, "red-snail": 0 } }, "into-the-woods": { kills: 4, progress: { mushroom: 3, pinecone: 0, slime: 1 } } };
 export const KIT_PERSON = 77;
 export const KIT_BEGINNER = 78;
 // The Caverns 2's three quests, claimed (each three monsters): the Quests tab check reads the widest claimed row, The

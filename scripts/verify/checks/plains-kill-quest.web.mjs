@@ -100,14 +100,14 @@ try {
 
   await fightUntilTracked(page);
   const rows = await trackerRows(page);
-  console.log(`after a green snail: ${JSON.stringify(rows)}`);
+  console.log(`after a kill in The Plains 1: ${JSON.stringify(rows)}`);
   await page.getByTestId("plains-quest-tracker").screenshot({ path: `${OUT}/plains-kill-quest-0-tracker.png` });
   await page.screenshot({ path: `${OUT}/plains-kill-quest-1-field.png` });
-  await expect(page, `a green snail shows ${COUNTED}, the quest it counts toward (got ${rows.map((row) => row.id).join(", ") || "nothing"})`, rows.some((row) => row.id === COUNTED));
+  await expect(page, `a kill in The Plains 1 shows ${COUNTED}, the quest it counts toward (got ${rows.map((row) => row.id).join(", ") || "nothing"})`, rows.some((row) => row.id === COUNTED));
   const counted = rows.find((row) => row.id === COUNTED);
-  const done = Number(counted?.text.match(/^(\d+) \/ 12 green snails$/)?.[1] ?? NaN);
-  await expect(page, `${COUNTED} reads "n / 12 green snails" from the seeded ${QUEST_KILLER_QUESTS[COUNTED].kills} up (got ${JSON.stringify(counted?.text)})`, done >= QUEST_KILLER_QUESTS[COUNTED].kills && done <= 12);
-  for (const id of OTHERS) await expect(page, `a green snail shows nothing for ${id}, a quest on another map for other monsters`, !rows.some((row) => row.id === id));
+  const done = Number(counted?.text.match(/^(\d+) \/ 7 green snails, \d+ \/ 3 sprouts, \d+ \/ 2 blue snails$/)?.[1] ?? NaN);
+  await expect(page, `${COUNTED} reads "n / 7 green snails, n / 3 sprouts, n / 2 blue snails" from the seeded ${QUEST_KILLER_QUESTS[COUNTED].progress["green-snail"]} green snails up (got ${JSON.stringify(counted?.text)})`, done >= QUEST_KILLER_QUESTS[COUNTED].progress["green-snail"] && done <= 7);
+  for (const id of OTHERS) await expect(page, `a kill in The Plains 1 shows nothing for ${id}, a quest on another map for other monsters`, !rows.some((row) => row.id === id));
   await expect(page, `the tracker shows one quest, not every quest accepted (got ${rows.length})`, rows.length === 1);
 } catch (error) {
   failures.push(failureLine(error));
