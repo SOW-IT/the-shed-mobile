@@ -4708,6 +4708,9 @@ increments".
   new and can be claimed. A save writes the new progress to `progress` (additive in the schema) and keeps `kills` and
   `killsBy` as an older app reads them, by the old goal and in step with the new, full only once the new goal is met: an
   older app shows its own goal, fills it as the new one fills, and claims when Convex will pay.
+- **Old monsters count only for old cards** (`QuestState.oldGoal`): the app says it shows the saved goal when it accepts
+  a quest (`showsSavedGoal`). A quest accepted by an older app, or saved before goals were, still gets credit for the
+  monsters its card names; any other quest needs the monsters it lists.
 - **Each save keeps its goal** (`QuestState.goal`, additive in the schema): Convex writes the goal `progress` is
   measured against whenever it writes `progress`, on accept (`questAccepted`) and on every save that moves it. The app
   shows and counts a taken quest by its saved goal (`questTargetsOf`, `questGoal`, `questProgressText`, `questReady`,

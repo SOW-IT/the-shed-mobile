@@ -40,7 +40,7 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
   const [claiming, setClaiming] = useState<QuestId | null>(null);
   const take = (quest: QuestId) => {
     setProblem(null);
-    accept({ quest })
+    accept({ quest, showsSavedGoal: true })
       .then(() => playEffect("quest-accept"))
       .catch(() => setProblem("Couldn't accept that quest. Try again."));
   };
