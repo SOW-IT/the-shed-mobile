@@ -97,9 +97,10 @@ export default function ReapGroupScreen() {
   const markSeen = useMutation(api.reapGroups.markSeen);
   const back = () => backOr(router, "/reap");
   const canOpen = !!group;
+  const studyId = group && !group.invited ? group.study?._id : undefined;
   useEffect(() => {
     if (canOpen) void markSeen({ groupId: id as Id<"reapGroups"> }).catch(() => {});
-  }, [canOpen, id, markSeen]);
+  }, [canOpen, id, markSeen, studyId]);
 
   if (group === undefined && !signedOut) return <LoadingState />;
   if (!group) {

@@ -438,6 +438,18 @@ describe("running a group", () => {
     await expect(leader.mutation(api.reapGroups.setLeader, { groupId, memberId, leads: true })).rejects.toThrow(/Only a leader in SOW/);
   });
 
+  test("every group with news is counted once, however many notices each has", async () => {
+    const { t, leader, groupId } = await setup();
+    const other = await leader.mutation(api.reapGroups.start, { name: "Friday", campus: null, studyId: null });
+    await t.run(async (ctx) => {
+      for (const reapGroupId of [groupId, other]) {
+        for (let n = 0; n < 210; n++) await ctx.db.insert("notifications", { userEmail: LEADER, title: "New", body: "", reapGroupId, read: false });
+      }
+    });
+    expect(await leader.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 2 });
+    expect((await leader.query(api.reapGroups.mine, {}))?.groups.map(({ news }) => news)).toEqual([true, true]);
+  });
+
   test("someone's groups are in order of name", async () => {
     const { leader } = await setup();
     await leader.mutation(api.reapGroups.start, { name: "Friday lunch", campus: null, studyId: null });
