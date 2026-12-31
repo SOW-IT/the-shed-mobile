@@ -6,7 +6,7 @@ import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { plains } from "../palette";
-import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, PACKED, type Picture } from "./litSheets";
+import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, PACKED, PART_STYLES, partMask, type Picture } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 import { poolsOf } from "./moodLight";
 
@@ -140,6 +140,15 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
 const artPath = (picture: Picture) => (isCell(picture) ? `${picture.of}${picture.part === "dying" ? "-dying" : ""}` : shown(picture).split("/images/plains/")[1].replace(/\.png$/, ""));
+
+it("cuts a packed cell out of its sheet as a picture and as a silhouette's mask", () => {
+  expect(PART_STYLES.standing).toMatchObject({ width: "287.5%", height: "100%", transform: [{ translateX: "0%" }, { translateY: "0%" }] });
+  expect(PART_STYLES.dying.transform).toEqual([{ translateX: `${(-100 * 288) / 736}%` }, { translateY: "0%" }]);
+  expect(PART_STYLES.spoil).toMatchObject({ width: "460%", height: `${(100 * 256) / 139}%` });
+  expect(partMask("standing")).toBe("0% 0% / 287.5% 100% no-repeat");
+  expect(partMask("dying")).toBe(`${(100 * 288) / (736 - 256)}% 0% / 287.5% 100% no-repeat`);
+  expect(partMask("spoil")).toBe(`100% 0% / 460% ${(100 * 256) / 139}% no-repeat`);
+});
 
 it("draws each packed monster's standing, beaten and spoil cells from one sheet of PACKED's size", () => {
   const cells = [...Object.values(MONSTER_ART).flatMap(({ source, dying }) => [source, dying]), ...Object.values(SPOIL_ART)].filter(isCell);

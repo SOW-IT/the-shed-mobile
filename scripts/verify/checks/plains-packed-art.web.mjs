@@ -32,7 +32,7 @@ const cutsFrom = (page, sheet) =>
   page.evaluate((name) => {
     const cut = (image) => {
       const frame = image.parentElement?.parentElement;
-      const [inner, outer] = [image.parentElement, frame].map((node) => node?.getBoundingClientRect().width ?? 0);
+      const [inner, outer] = [image.parentElement, frame].map((node) => (node instanceof HTMLElement ? node.offsetWidth : 0));
       return { scale: outer > 0 ? inner / outer : 0, clips: frame ? getComputedStyle(frame).overflow === "hidden" : false };
     };
     return [...document.querySelectorAll("img")].filter((image) => image.src.includes(name)).map(cut);
@@ -43,12 +43,7 @@ try {
   const unlit = await open("scene=bench-spells-highlands1&mood=off");
   const bagpipes = await cutsFrom(unlit, "bagpipe-sheet");
   expect(`unlit, the bagpipes are drawn from their sheet, one cell wide and clipped (${JSON.stringify(bagpipes)})`, bagpipes.length > 0 && bagpipes.every(({ scale, clips }) => clips && near(scale, SHEET_WIDE / MONSTER_CELL)));
-  const flushed = await unlit
-    .waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-monster-hurt"]')].map((node) => getComputedStyle(node)).find((style) => (style.maskImage || style.webkitMaskImage || "").includes("bagpipe-sheet")), null, { timeout: 30_000 })
-    .then((found) => found.evaluate((style) => style.maskSize || style.webkitMaskSize))
-    .catch(() => null);
   await unlit.screenshot({ path: `${OUT}/1-bagpipes-unlit.png` });
-  expect(`a hit bagpipe flushes in the shape of its own cell (${flushed})`, flushed !== null && flushed.startsWith(`${(100 * SHEET_WIDE) / MONSTER_CELL}%`));
 
   const lit = await open("scene=bench-spells-ruins3");
   await lit.screenshot({ path: `${OUT}/2-jackals-lit.png` });
@@ -68,4 +63,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.log(`FAIL ${failure}`);
   process.exit(1);
 }
-console.log("PASS packed monsters and spoils are cut from their sheets, unlit, flushed and dropped");
+console.log("PASS packed monsters and spoils are cut from their sheets, unlit and dropped");
