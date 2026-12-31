@@ -39,7 +39,7 @@ jobs:
       - run: npm ci
 
       - name: Set up EAS
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: 27.11.0 # same as eas.json cli.version (scripts/lib/easCliPin.test.mjs)
           token: ${{ env.EXPO_TOKEN }}
