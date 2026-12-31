@@ -29,7 +29,7 @@ import { isDungeonPlace, type DungeonPlace } from "../shared/world";
 import { dungeonJoined, dungeonWon } from "./plainsDungeon";
 
 
-const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())) });
+const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())), toward: v.optional(v.record(v.string(), v.number())) });
 const skillsShown = v.array(v.object({ id: v.string(), level: v.number() }));
 const jobValidator = v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"));
 const classQuestShown = v.object({

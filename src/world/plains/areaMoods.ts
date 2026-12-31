@@ -242,6 +242,7 @@ const CLOUDTOP_MONSTERS: MapMood["monsters"] = {
   "sky-ray": { body: require("../../../assets/images/plains/mood/cloudtop-sky-ray-body.webp") as ImageSourcePropType },
   thunderhead: { body: require("../../../assets/images/plains/mood/cloudtop-thunderhead-body.webp") as ImageSourcePropType },
   "sky-jelly": { body: require("../../../assets/images/plains/mood/cloudtop-sky-jelly-body.webp") as ImageSourcePropType },
+  "sky-snail": { body: require("../../../assets/images/plains/mood/cloudtop-sky-snail-body.webp") as ImageSourcePropType },
 };
 
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {

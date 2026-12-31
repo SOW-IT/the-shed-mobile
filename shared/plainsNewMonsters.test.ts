@@ -69,6 +69,9 @@ const NEW: readonly Row[] = [
   { set: 11, kind: "wildcat", level: 24, map: "highlands2", below: "hawk", above: "haggis", coins: 1, move: "lunge", off: 2.6, period: 1600, tips: true },
   { set: 11, kind: "marmot", level: 39, map: "mountains1", below: "wolf", above: "eagle", coins: 2, move: "burrow", off: 4, period: 1400, tips: false },
   { set: 11, kind: "firefly", level: 50, map: "caverns2", below: "glow-worm", above: "mole", coins: 2, move: "star", off: 2, period: 900, tips: false },
+  { set: 12, kind: "cave-slug", level: 55, map: "caverns3", below: "glowcap", above: "crystal-crab", coins: 2, move: "cross", off: 2, period: 2000, tips: true },
+  { set: 12, kind: "raccoon", level: 70, map: "metro2", below: "mop-bucket", above: "track-cricket", coins: 2, move: "fan", off: 4, period: 1600, tips: false },
+  { set: 12, kind: "sky-snail", level: 72, map: "cloudtop", below: "cloud-lamb", above: "sky-ray", coins: 2, move: "barrage", off: 4, period: 1800, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },
@@ -81,6 +84,7 @@ const SETS: readonly { set: number; before: string; hunts: readonly (readonly [P
   { set: 9, before: "2.17.406", hunts: [["mountains3", 2, 8], ["desert1", 4, 8], ["caverns1", 8, 0]] },
   { set: 10, before: "2.17.406", hunts: [["caverns3", 2, 9], ["caverns4", 4, 9], ["caverns4", 8, 0]] },
   { set: 11, before: "2.17.406", hunts: [["highlands2", 2, 10], ["highlands3", 4, 10], ["mountains1", 8, 0]] },
+  { set: 12, before: "2.17.406", hunts: [["caverns3", 2, 11], ["metro2", 2, 11], ["cloudtop", 8, 0]] },
 ];
 const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
@@ -141,13 +145,9 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     desert2: [53, 54, 56],
     desert3: [60, 61],
     caverns1: [50],
-    caverns2: [55],
-    caverns3: [55, 57],
+    caverns3: [57],
     caverns4: [62],
-    metro2: [70],
-    metro3: [70, 73],
-    cloudtop: [72],
-    cloudtop2: [72],
+    metro3: [73],
     cloudtop3: [74],
     terraces1: [34],
   });

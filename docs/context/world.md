@@ -378,9 +378,9 @@ The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 antlions and glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
 fireflies, moles, sand worms, pale newts and glowcaps that puff spores), or down The Desert
-2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, crystal
-crabs, boulder bugs, quartz tortoises that fling shards and pangolins that flick
-their scales) is beyond it, and The Caverns 4 (Lv. 60-65, pangolins, cave
+2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, cave
+slugs that splat slime in a cross, crystal crabs, boulder bugs, quartz tortoises
+that fling shards and pangolins that flick their scales) is beyond it, and The Caverns 4 (Lv. 60-65, pangolins, cave
 wisps, spiderlings, cave toads that croak at you, stalagmites that spring onto
 you, and the **Crystal Spider**) beyond
 that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
@@ -403,19 +403,20 @@ The underground railway under The Desert, for levels 65 to 75, reached down
 stalagmites, tunnel rats and pigeons that run at you). Its maps are station platforms with a **line**
 across them that **trains** run along. The Metro 2 (Lv. 67-70, "The Junction")
 has two lines crossing, whose trains take turns, and **drain grates**, with
-pigeons, lamp moths and mop buckets that splash water along four lines.
+pigeons, lamp moths, mop buckets that splash water along four lines and
+raccoons that flick bottle caps.
 The Metro 3 (Lv. 70-73,
-"The Depot") has one line and a **siding** either side of it, with track
-crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
+"The Depot") has one line and a **siding** either side of it, with raccoons,
+track crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
 **The Cloudtop**:
 Three maps of cloud in a line, for levels 70 to 75, reached up the stairs on
 The Metro 3's south platform. The Cloudtop 1 (Lv. 70-72) has **sky jellies**
-(which drop onto where you stand) and **cloud lambs**, with a Big Cloud Lamb
-for its mini boss; The Cloudtop 2 (Lv. 71-73) cloud lambs and **sky rays**, with
-a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays and
+(which drop onto where you stand), **cloud lambs** and sky snails that rain on
+you, with a Big Cloud Lamb for its mini boss; The Cloudtop 2 (Lv. 71-73) cloud
+lambs, sky snails and **sky rays**, with a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays and
 **thunderheads**, with a Big Thunderhead. None has a final boss. Their holes
 and corners are open sky, which nobody walks into, and their **soft cloud**
 slows you as **deep snow** does.
@@ -641,7 +642,7 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026), set 10 the pangolin and cave toad (31 Dec 2026), set 11 the wildcat, marmot and firefly (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026), set 10 the pangolin and cave toad (31 Dec 2026), set 11 the wildcat, marmot and firefly (31 Dec 2026), set 12 the cave slug, raccoon and sky snail (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Guest**:

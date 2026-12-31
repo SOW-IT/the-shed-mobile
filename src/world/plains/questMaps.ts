@@ -45,8 +45,8 @@ export const questsReadyIn = (saved: Saved, level: number, here: PlainsMap | nul
  * the goal also stands in for a claim saved without them. A count over the goal, should a save ever hold one, shows.
  */
 export const questDefeated = (id: QuestId, saved: QuestState): [MonsterKind, number][] => {
-  const targets = (saved.progress ? null : questTargetsBefore(id)) ?? questTargets(id);
-  const kills = saved.progress ?? saved.killsBy;
+  const targets = questTargetsBefore(id, saved) ?? questTargets(id);
+  const kills = saved.toward ?? saved.progress ?? saved.killsBy;
   const stored = (kind: MonsterKind) => kills?.[kind] ?? (targets.length === 1 ? saved.kills : 0);
   const asked = (kind: MonsterKind) => kills === undefined || kills[kind] !== undefined;
   return targets.filter(([kind]) => asked(kind)).map(([kind, goal]) => [kind, Math.max(goal, stored(kind))]);
