@@ -154,13 +154,12 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(ratio).toBeLessThan(1.15);
   });
   const firstMapAloneBeforeItsGuest = () => {
-    const { monsters, guests } = PLAINS.plains1;
-    PLAINS.plains1.monsters = monsters.filter((kind) => !guests?.includes(kind));
-    PLAINS.plains1.guests = undefined;
+    const { monsters } = PLAINS.plains1;
+    PLAINS.plains1.monsters = monsters.filter((kind) => kind !== "blue-snail");
     try {
       return meanNearest("plains1", 1);
     } finally {
-      Object.assign(PLAINS.plains1, { monsters, guests });
+      Object.assign(PLAINS.plains1, { monsters });
     }
   };
   // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.

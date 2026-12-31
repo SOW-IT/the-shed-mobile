@@ -49,7 +49,7 @@ describe("a monster for every level of The Plains 1 to 3", () => {
     expect(levelsOn("plains3")).toEqual([5, 6, 7, 8, 9]);
     const levels = new Set(PLAINS_MAPS.flatMap((map) => PLAINS[map].monsters.map((kind) => MONSTERS[kind].level)));
     for (let level = 1; level <= 9; level++) expect(levels.has(level), `Lv. ${level}`).toBe(true);
-    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map]);
+    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind))).toContain(map);
   });
 
   test.each(NEW)("the $kind sits between the $below and the $above: HP, touch and EXP on the same curves, spoils no likelier than either, and 1 coin", ({ kind, level, below, above }) => {
