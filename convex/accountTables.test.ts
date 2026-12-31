@@ -153,6 +153,7 @@ const ON_ACCOUNT_DELETION = {
   studyFiles: none(),
   reapGroups: none(),
   reapGroupPeople: none(byMember),
+  studyNotes: wiped("the ones that account last wrote; the member's place in the group stays"),
   requests: stays("the requester's email"),
   requestComments: stays("the author's email"),
   commentReactions: stays("the email"),

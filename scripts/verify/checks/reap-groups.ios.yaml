@@ -12,6 +12,20 @@ appId: au.org.sow.theshed
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: "${OUT}/reap-groups-reading"
+- tapOn:
+    id: note-b4
+- inputText: "Stay close to him."
+- extendedWaitUntil:
+    visible: "Only you can see this. Saved"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-note"
+- tapOn: "Read together"
+- waitForAnimationToEnd
+- tapOn: "Share with the group"
+- extendedWaitUntil:
+    visible: "Your group can see this. Saved"
+    timeout: 15000
 - scrollUntilVisible:
     element: "Next part"
     direction: DOWN

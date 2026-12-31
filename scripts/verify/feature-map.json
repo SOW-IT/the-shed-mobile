@@ -1022,12 +1022,12 @@
     },
     "studies": {
       "files": [
-        "convex/{studies,studyData,reapGroups,reapGroupPeople}.ts",
+        "convex/{studies,studyData,reapGroups,reapGroupPeople,studyNotes,studyNoteData}.ts",
         "shared/{studies,reapGroups}.ts",
         "src/app/(tabs)/reap.tsx",
         "src/app/reap/**",
         "src/components/{studies,reap}/**",
-        "src/lib/{newId,shareUrl}.ts"
+        "src/lib/{newId,saveInTurn,shareUrl}.ts"
       ],
       "routes": [
         "/reap",

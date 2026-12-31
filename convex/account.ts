@@ -13,6 +13,7 @@ import {
 import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
+import { deleteStudyNotesBy } from "./studyNoteData";
 import { accountsWith, isOrgEmail } from "./model";
 import { dropPhoto } from "./photo";
 import { forgetReportsOf, leaveRunOf, removeFromWorld } from "./world";
@@ -357,7 +358,8 @@ export const wipe = internalMutation({
     const email = user.email?.toLowerCase();
     const moreByEmail = email ? await deleteByEmail(ctx, userId, email, !isOrgEmail(email), tag) : false;
     const moreGrievances = await forgetGrievancesOf(ctx, userId, email, WIPE_BATCH);
-    if (sessions.length === WIPE_BATCH || moreByEmail || moreGrievances) {
+    const moreNotes = await deleteStudyNotesBy(ctx, userId, WIPE_BATCH);
+    if (sessions.length === WIPE_BATCH || moreByEmail || moreGrievances || moreNotes) {
       await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });
       return null;
     }
