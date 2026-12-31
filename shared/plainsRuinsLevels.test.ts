@@ -106,23 +106,23 @@ describe("how many there are", () => {
     return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
   };
 
-  test("alone, The Ruins 2 holds 8: two skeletons, two mummies, a scarab and a gargoyle, and two more of the kind nearest your level", () => {
-    expect(monstersFor("ruins2", 1)).toBe(8);
+  test("alone, The Ruins 2 holds 9: two skeletons, two mummies, a scarab and a gargoyle, and three more of the kind nearest your level", () => {
+    expect(monstersFor("ruins2", 1)).toBe(9);
     expect([27, 28, 29, 30, 31].map((level) => sharesFor("ruins2", [level]))).toEqual([
-      { skeleton: 4, mummy: 2, scarab: 1, gargoyle: 1 },
-      { skeleton: 2, mummy: 2, scarab: 3, gargoyle: 1 },
-      { skeleton: 2, mummy: 2, scarab: 3, gargoyle: 1 },
-      { skeleton: 2, mummy: 4, scarab: 1, gargoyle: 1 },
-      { skeleton: 2, mummy: 2, scarab: 1, gargoyle: 3 },
+      { skeleton: 5, mummy: 2, scarab: 1, gargoyle: 1 },
+      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1 },
+      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1 },
+      { skeleton: 2, mummy: 5, scarab: 1, gargoyle: 1 },
+      { skeleton: 2, mummy: 2, scarab: 1, gargoyle: 4 },
     ]);
   });
 
-  test("alone, The Ruins 3 holds 6: two mummies, two stone golems and an asp, and one more of the kind nearest your level", () => {
-    expect(monstersFor("ruins3", 1)).toBe(6);
+  test("alone, The Ruins 3 holds 8: two mummies, two stone golems and an asp, and three more of the kind nearest your level", () => {
+    expect(monstersFor("ruins3", 1)).toBe(8);
     expect([31, 33, 35].map((level) => sharesFor("ruins3", [level]))).toEqual([
-      { mummy: 3, "stone-golem": 2, asp: 1 },
-      { mummy: 2, "stone-golem": 2, asp: 2 },
-      { mummy: 2, "stone-golem": 3, asp: 1 },
+      { mummy: 5, "stone-golem": 2, asp: 1 },
+      { mummy: 2, "stone-golem": 2, asp: 4 },
+      { mummy: 2, "stone-golem": 5, asp: 1 },
     ]);
   });
 
@@ -145,8 +145,8 @@ describe("how many there are", () => {
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
     expect(MAPS.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { skeleton: 6, mummy: 2 },
-      { mummy: 4, "stone-golem": 2 },
+      { skeleton: 7, mummy: 2 },
+      { mummy: 6, "stone-golem": 2 },
     ]);
     expect(sharesFor("ruins2", [29, 29], 2)).toEqual({ skeleton: 3, mummy: 7 });
     expect(sharesFor("ruins2", [29, 29], 1)).toEqual({ skeleton: 2, mummy: 4, scarab: 3, gargoyle: 1 });

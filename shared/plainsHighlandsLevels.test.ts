@@ -80,17 +80,17 @@ describe("how many there are", () => {
     return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
   };
 
-  test("alone, The Highlands 2 holds six (it held five): its three boars and two hawks as before, and a thistle", () => {
-    expect(monstersFor("highlands2", 1)).toBe(6);
-    expect(sharesFor("highlands2", [21])).toEqual({ boar: 3, hawk: 2, thistle: 1 });
+  test("alone, The Highlands 2 holds eight (it held five, then six): two boars, two hawks and a thistle, and three more of the kind nearest your level", () => {
+    expect(monstersFor("highlands2", 1)).toBe(8);
+    expect(sharesFor("highlands2", [21])).toEqual({ boar: 5, hawk: 2, thistle: 1 });
   });
 
-  test("alone, The Highlands 3 holds seven (it held five): two hawks, two bulls, a haggis and a cairn, and one more of the kind nearest your level", () => {
-    expect(monstersFor("highlands3", 1)).toBe(7);
-    expect(sharesFor("highlands3", [24])).toEqual({ hawk: 3, bull: 2, haggis: 1, cairn: 1 });
-    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 2, bull: 2, haggis: 2, cairn: 1 });
-    expect(sharesFor("highlands3", [26])).toEqual({ hawk: 2, bull: 3, haggis: 1, cairn: 1 });
-    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 2, bull: 2, haggis: 1, cairn: 2 });
+  test("alone, The Highlands 3 holds nine (it held five, then seven): two hawks, two bulls, a haggis and a cairn, and three more of the kind nearest your level", () => {
+    expect(monstersFor("highlands3", 1)).toBe(9);
+    expect(sharesFor("highlands3", [24])).toEqual({ hawk: 4, bull: 2, haggis: 2, cairn: 1 });
+    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 2, bull: 2, haggis: 4, cairn: 1 });
+    expect(sharesFor("highlands3", [26])).toEqual({ hawk: 2, bull: 5, haggis: 1, cairn: 1 });
+    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 2, bull: 2, haggis: 1, cairn: 4 });
   });
 
   test("two people or more get as many as before (5 boars and 3 hawks, 9 and 5, 14 and 7; 6 hawks and 3 bulls, 10 and 5, 14 and 7), each kind keeping half its share and the rest going to the kind nearest their level", () => {
@@ -102,8 +102,8 @@ describe("how many there are", () => {
   });
 
   test("a phone from before alone gets the map's six or seven of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
-    expect(sharesFor("highlands2", [24], 1)).toEqual({ boar: 2, hawk: 4 });
-    expect(sharesFor("highlands3", [24], 1)).toEqual({ hawk: 5, bull: 2 });
+    expect(sharesFor("highlands2", [24], 1)).toEqual({ boar: 2, hawk: 6 });
+    expect(sharesFor("highlands3", [24], 1)).toEqual({ hawk: 7, bull: 2 });
     expect(sharesFor("highlands3", [24, 24], 2)).toEqual({ hawk: 7, bull: 2 });
     expect(sharesFor("highlands3", [24, 24], 1)).toEqual({ hawk: 5, bull: 2, haggis: 1, cairn: 1 });
   });

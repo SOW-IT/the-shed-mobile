@@ -199,7 +199,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     const field = roomOf("plains1", 2);
     const total = () => field.monsters.filter((m) => listed(m.kind)).length;
     expect(total()).toBe(monstersFor("plains1", 2));
-    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(3);
+    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(2);
     const there = field.monsters.map((m) => m.id);
     removeFighter(field, "p1");
     advance(field, field.now + 1000);
@@ -207,7 +207,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     addFighter(field, newFighter("p1", { level: 30, exp: 0 }, PLAINS.plains1.start, field.now));
     advance(field, field.now + 1000);
     expect(field.monsters.map((m) => m.id)).toEqual(there);
-    expect(counts(field, "old")).toEqual({ seen: 5, hidden: 3 });
+    expect(counts(field, "old")).toEqual({ seen: 6, hidden: 2 });
   });
 
   test("an older Warrior's War Cry turns the monsters it can see, not the ones it can't", () => {

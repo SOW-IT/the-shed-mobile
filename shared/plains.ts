@@ -4918,7 +4918,12 @@ const kindsHeld = (field: Field) => {
  * people leaving, or a room from before shares) evens out as kills happen.
  */
 /** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
-export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
+const SPARE_PLACES = 3;
+const leastOn = (map: PlainsMap) => {
+  const asked = questKinds(map);
+  return [...new Set(PLAINS[map].monsters)].reduce((sum, kind) => sum + (asked.has(kind) ? LEAST_OF_A_KIND : 1), 0);
+};
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + SPARE_PLACES, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const nearestKinds = (shares: Map<MonsterKind, number>, f: Fighter) => {

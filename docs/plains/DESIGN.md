@@ -4003,25 +4003,30 @@ Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to
 `alone` picked by level, and only for one person, among the kinds no quest asks for (#1211).
 
 - **The rule** (`levelledFor`, read by `sharesHere`), on every map with monsters, for one person or more. Each kind keeps
-  half its share (`KEPT_OF_A_SHARE`), and never less than one place, or two for a kind a quest asks for where its share
-  had two (`LEAST_OF_A_KIND`). The places that frees go to the people there in turn, each to the kind nearest their level
-  among the kinds their phone can see; two kinds as near take turns. The count is the map's, as before. Far below a map
-  you get what its lowest kind's level gets, far above its highest. No kind is named, so a kind added to a map's list
-  takes part as it is.
-- **Alone**, the kind nearest your level has at least its old share at every level. The Plains 2 (it was the one map
-  that picked): three blue snails at Lv. 3, two ladybugs at Lv. 4, three red snails at Lv. 5 (two before), two hedgehogs
-  from Lv. 6, as before; and now a ladybug and a hedgehog are always there, where one of them had no place. At the ends
-  of a few bands, alone:
+  half its share (`KEPT_OF_A_SHARE`), and never less than its least: one place, or two for a kind a quest asks for
+  (`LEAST_OF_A_KIND`). The places that frees go to the people there in turn, each to the kind nearest their level among
+  the kinds their phone can see; two kinds as near take turns. Far below a map you get what its lowest kind's level
+  gets, far above its highest. No kind is named, so a kind added to a map's list takes part as it is.
+- **The count** (`monstersFor`): never less than the map's kinds' least added up, and three more (`SPARE_PLACES`), for
+  one person or any number. The three are what move, so alone the kind nearest you has its least and three: 4 to 6 of
+  the 5 to 11 there, and at least as many as any other kind at both ends of every band (`plainsSpawnKinds.test.ts`).
+  Two would leave a kind no quest asks for at 3 against a quest kind's 2, and split to 2 and 2 where two kinds are as
+  near; four would put 12 on The Metro 4 alone. A kind added to a list raises the count by its own least, so a map with
+  many kinds still has three to move. Most maps hold 1 to 4 more for one person: The Plains 1 6 (5 before), The Plains 2
+  9 (7), The Plains 3 8 (5), The Beach 1 and 2 7 (4), The Caverns 3 10 (6), The Metro 4 11 (8). Two people get 9 on The
+  Plains 2 (8); every other count for two or more is as it was. `alone` still counts where it is higher: The Desert 1's
+  9 and The Metro 1's 7, where the rule gives 8 and 6. On the other maps it is now below the rule and does nothing.
+- **Alone**, then: The Plains 2 has five blue snails at Lv. 3, four ladybugs at Lv. 4, five red snails at Lv. 5 and four
+  hedgehogs from Lv. 6, with two of each snail and one ladybug and hedgehog always there. At the ends of a few bands:
 
   | Map | Lv. | Before | Now |
   | --- | --- | --- | --- |
+  | The Beach 1 | 13 / 14 | 2 crabs, 2 pigs | 5 and 2 / 2 and 5 |
   | The Mountains 1 | 35 / 39 | 5 goats, 3 wolves | 6 and 2 / 2 and 6 |
   | The Desert 1 | 47 / 52 | 5 scorpions, 3 sand worms, a tumbleweed | 6, 2, 1 / 2, 6, 1 |
+  | The Caverns 3 | 55 / 60 | 2 newts, 2 crystal crabs, a boulder bug, a tortoise | crabs 5 / tortoises 4, the rest 2, 2, 1 |
   | The Metro 1 | 65 / 67 | 6 tunnel rats, a pigeon | 6 and 1 / 3 and 4 |
-  | The Cloudtop | 70 / 72 | 5 cloud lambs, 3 sky jellies | 2 and 6 / 6 and 2 |
 
-  Six maps have no place to move for one person, as every place is a kind's least: The Plains 3, The Beach 1 and 2, The
-  Caverns 1 and 3 and The Metro 4. With two people they do.
 - **Two people or more** split the places that move, within one: a Lv. 47 and a Lv. 52 on The Desert 1 get 6 scorpions,
   5 sand worms and a tumbleweed (7, 3 and 2 before). Eight at one level get most of a map: 20 of The Desert 1's 24 are
   scorpions at Lv. 47, with 3 sand worms.
@@ -4029,12 +4034,15 @@ Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to
   share go, unless hurt, and the missing ones come at once. Nobody is there to see it. On a map with people nothing goes:
   someone joining gets their new places at once, and each kill brings back the kind furthest under its share
   (`kindToSpawn`), so the rest comes round within a few kills. A level up moves the shares the same way.
-- **Quests.** A quest's kind keeps two places alone where it had two, and half its share with others, so a quest for a
-  kind far from your level is slower: at Lv. 39 The Mountains 1 has two goats where it had five.
+- **Quests.** A quest's kind keeps two places, even far from your level. One would save a place, but a kill comes back
+  4 s later (`RESPAWN_MS`) somewhere else on the map, so with one there you wait out every respawn and walk to it: two
+  was #1060's fix for the rarest kinds (Fable), with 12 to 22 s between kills of them. A quest for a kind far from your
+  level is still slower than before: at Lv. 39 The Mountains 1 has two goats where it had five.
 - **Unchanged**: dungeons, bosses, mini bosses, The Metro 2's eels and the camps, which have no listed monsters; wolf
   packs (a new wolf still spawns beside one, and wolves keep two places); a phone from before a kind gets its places from
-  the kinds it can see.
-- **Released apps**: only the room picks kinds, and phones draw what it sends, so every released app works with it.
+  the kinds it can see, the count included.
+- **Released apps**: only the room picks kinds and counts them, and phones draw what it sends, so every released app
+  works with it.
 
 ## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
 

@@ -108,9 +108,11 @@ const swingUntilHit = (field: Field, target: Monster) => {
 /** Steps on with everyone standing still, nobody new coming; `keep` runs after each step. */
 const wait = (field: Field, ms: number, keep: () => void = () => undefined) => {
   const events: FieldEvent[] = [];
+  const placed = new Set(field.monsters);
   for (let t = 0; t < ms; t += STEP_MS) {
     for (const f of Object.values(field.fighters)) f.input = { stick: null, walkTo: null, attack: false };
     events.push(...advance(field, field.now + STEP_MS));
+    field.monsters = field.monsters.filter((m) => placed.has(m) || !PLAINS[field.map].monsters.includes(m.kind));
     field.respawns = [];
     field.owed = [];
     keep();
