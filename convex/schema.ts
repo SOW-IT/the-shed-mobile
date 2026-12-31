@@ -1618,6 +1618,26 @@ export default defineSchema({
     nameKey: v.string(),
   }).index("by_nameKey", ["nameKey"]),
 
+  reapGroups: defineTable({
+    name: v.string(),
+    campus: v.optional(v.string()),
+    studyId: v.optional(v.id("studies")),
+    pastStudyIds: v.array(v.id("studies")),
+    linkToken: v.optional(v.string()),
+    endedAt: v.optional(v.number()),
+  }).index("by_linkToken", ["linkToken"]),
+
+  reapGroupPeople: defineTable({
+    groupId: v.id("reapGroups"),
+    memberId: v.id("attendanceMembers"),
+    status: v.union(v.literal("invited"), v.literal("in")),
+    isLeader: v.boolean(),
+    invitedBy: v.optional(v.id("attendanceMembers")),
+  })
+    .index("by_groupId_and_memberId", ["groupId", "memberId"])
+    .index("by_groupId_and_status", ["groupId", "status"])
+    .index("by_memberId", ["memberId"]),
+
   teamJobs: defineTable({
     year: v.number(),
     job: v.union(...TEAM_JOBS.map((job) => v.literal(job))),
