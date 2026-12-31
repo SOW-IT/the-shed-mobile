@@ -36,6 +36,7 @@ import {
   questOpen,
   questProgress,
   questReady,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   questsAfterKills,
   questsOn,
@@ -507,7 +508,7 @@ describe("The Metro 4's monsters", () => {
     const ray = MONSTERS["sky-ray"];
     expect({ level, hp, exp, touch, chance: spoil.chance }).toEqual({ level: 73, hp: ray.hp, exp: ray.exp, touch: ray.touch, chance: ray.spoil.chance });
     expect(spoilPrice("odd-boot")).toBe(2);
-    expect([...new Set(PLAINS.metro4.monsters.map((kind) => MONSTERS[kind].level))].sort()).toEqual([72, 73, 74, 75]);
+    expect([...new Set(PLAINS.metro4.monsters.map((kind) => MONSTERS[kind].level))].sort()).toEqual([73, 74, 75]);
     expect(PLAINS_MAPS.filter((map) => PLAINS[map].monsters.includes("suitcase-mimic"))).toEqual(["metro4"]);
   });
 
@@ -537,52 +538,38 @@ describe("The Metro 4's monsters", () => {
 
 describe("Lost luggage asks for the suitcase mimic", () => {
   const T = 1_000;
-  const OLD_GOAL = { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 };
+  const FIRST_GOAL = { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 };
   const killsAfter = (quest: Parameters<typeof questReady>[1], killsBy: Record<string, number>) => questsAfterKills({ "lost-luggage": quest }, killsBy, undefined, "metro4");
 
-  test("three kinds, as its neighbours ask, still 19 kills: 8 centipedes, 6 mimics and 5 porters; 4 coins, the same EXP, and the other two quests as they were", () => {
-    expect(QUESTS["lost-luggage"].goal).toEqual({ "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 });
+  test("since 31 Dec 2026 The Metro 4's own three kinds, the lowest most, still 19 kills; 4 coins and the same EXP", () => {
+    expect(QUESTS["lost-luggage"].goal).toEqual({ "suitcase-mimic": 11, "clockwork-porter": 4, "fuse-sprite": 4 });
+    expect(QUEST_GOALS_BEFORE["lost-luggage"]).toEqual({ "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 });
     expect([questCount("lost-luggage"), QUESTS["lost-luggage"].coins, questExp("lost-luggage")]).toEqual([19, 4, 255075]);
-    expect(QUESTS["blown-fuse"].goal).toEqual({ "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 });
-    expect(QUESTS["end-of-the-road"].goal).toEqual({ "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 });
-    expect(questGoal("lost-luggage")).toBe("Beat 8 rust centipedes, 6 suitcase mimics and 5 clockwork porters in The Metro 4");
+    expect(questGoal("lost-luggage")).toBe("Beat 11 suitcase mimics, 4 clockwork porters and 4 fuse sprites in The Metro 4");
   });
 
-  test("part-way through when the release lands: centipede and porter kills count up to the new goal, fuse sprites no longer count, and the mimics are still to beat", () => {
-    const partWay = { kills: 13, killsBy: { "rust-centipede": 10, "clockwork-porter": 2, "fuse-sprite": 1 }, acceptedAt: T };
-    expect(questProgress("lost-luggage", partWay, {})).toEqual({ "rust-centipede": 8, "suitcase-mimic": 0, "clockwork-porter": 2 });
+  test("part-way through when the release lands: the kills so far count toward the new goal in proportion, and the rest are to beat", () => {
+    const partWay = { kills: 10, killsBy: { "rust-centipede": 8, "suitcase-mimic": 2, "clockwork-porter": 0 }, acceptedAt: T };
+    expect(questProgress("lost-luggage", partWay, {})).toEqual({ "suitcase-mimic": 5, "clockwork-porter": 2, "fuse-sprite": 2 });
     expect(questReady("lost-luggage", partWay)).toBe(false);
-    expect(killsAfter(partWay, { "fuse-sprite": 10 }).ready).toEqual([]);
-    const { quests, ready } = killsAfter(partWay, { "suitcase-mimic": 6, "clockwork-porter": 3 });
+    const { quests, ready } = killsAfter(partWay, { "suitcase-mimic": 6, "clockwork-porter": 2, "fuse-sprite": 2 });
     expect(ready).toEqual(["lost-luggage"]);
-    expect(quests["lost-luggage"]).toMatchObject({ kills: 19, killsBy: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 } });
+    expect(quests["lost-luggage"]).toMatchObject({ kills: 19, killsBy: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, progress: { "suitcase-mimic": 11, "clockwork-porter": 4, "fuse-sprite": 4 } });
   });
 
-  test("the old goal met but not yet claimed: not ready until six mimics are beaten, and no other kills finish it", () => {
-    const metOld = { kills: 19, killsBy: OLD_GOAL, acceptedAt: T };
-    expect(questReady("lost-luggage", metOld)).toBe(false);
-    expect(killsAfter(metOld, { "rust-centipede": 20, "clockwork-porter": 20, "fuse-sprite": 20 }).ready).toEqual([]);
-    expect(killsAfter(metOld, { "suitcase-mimic": 5 }).ready).toEqual([]);
-    expect(killsAfter(metOld, { "suitcase-mimic": 6 }).ready).toEqual(["lost-luggage"]);
-  });
-
-  test("nobody's quest finishes by itself: no save holds a mimic kill from before", () => {
-    for (const killsBy of [OLD_GOAL, { "rust-centipede": 99, "clockwork-porter": 99, "fuse-sprite": 99 }]) expect(questReady("lost-luggage", { kills: 19, killsBy, acceptedAt: T })).toBe(false);
+  test("a quest taken under its first goal counts by the one before this, and stays unfinished until more are beaten", () => {
+    const metFirst = { kills: 19, killsBy: FIRST_GOAL, acceptedAt: T };
+    expect(questProgress("lost-luggage", metFirst, {})).toEqual({ "suitcase-mimic": 7, "clockwork-porter": 2, "fuse-sprite": 2 });
+    expect(questReady("lost-luggage", metFirst)).toBe(false);
+    expect(killsAfter(metFirst, { "suitcase-mimic": 4, "clockwork-porter": 2, "fuse-sprite": 2 }).ready).toEqual(["lost-luggage"]);
   });
 
   test("already claimed: it stays done, nothing more to count, and Blown fuse stays open", () => {
-    const claimed = { kills: 19, killsBy: OLD_GOAL, acceptedAt: T, doneAt: T + 1 };
+    const claimed = { kills: 19, killsBy: FIRST_GOAL, acceptedAt: T, doneAt: T + 1 };
     expect(questReady("lost-luggage", claimed)).toBe(false);
     expect(questProgress("lost-luggage", claimed, {})).toEqual(QUESTS["lost-luggage"].goal);
     expect(killsAfter(claimed, { "suitcase-mimic": 6 }).quests["lost-luggage"]).toBe(claimed);
     expect(questOpen("blown-fuse", { "lost-luggage": claimed })).toBe(true);
-  });
-
-  test("a save under the new goal, read with the old goal as an older app does, never reaches it: that app shows it unfinished, and can't reach The Metro 4's signpost anyway", () => {
-    const { quests } = killsAfter({ kills: 0, acceptedAt: T }, { "rust-centipede": 30, "suitcase-mimic": 30, "clockwork-porter": 30, "fuse-sprite": 30 });
-    const saved: Record<string, number | undefined> = quests["lost-luggage"]?.killsBy ?? {};
-    expect(Object.entries(OLD_GOAL).map(([kind, goal]) => Math.min(goal, saved[kind] ?? 0))).toEqual([8, 5, 0]);
-    expect(PLAINS.metro4.layout.round).toBe(3);
   });
 });
 

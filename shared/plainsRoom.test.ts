@@ -187,10 +187,11 @@ describe("the map room", () => {
       expect(made.closed).toHaveLength(1);
     });
 
-    test("those are every map where a monster or boss got a new move", () => {
+    test("those are every map where a monster or boss got a new move, and the four those monsters left on 31 Dec 2026", () => {
       const moved: readonly MonsterKind[] = ["lobster", "boar", "skeleton", "mummy", "wolf", "glow-worm", "tunnel-rat", "fuse-sprite", "giant-snail", "giant-monkey", "giant-bull", "great-yeti", "sand-wyrm", "crystal-spider", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis", "suitcase-mimic"];
       const maps = (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].monsters.some((kind) => moved.includes(kind)) || moved.some((kind) => kind === PLAINS[map].boss?.kind));
-      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual(maps.sort());
+      const leftSince: readonly PlainsMap[] = ["caverns2", "metro2", "mountains2", "ruins3"];
+      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual([...maps, ...leftSince].sort());
     });
 
     test("an app ahead of the room is closed without an answer, so it tries again", async () => {

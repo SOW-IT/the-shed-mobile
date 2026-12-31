@@ -257,8 +257,8 @@ describe("wolves hunt in packs (Daniel, 9 Dec, 5:31pm: \"wolf packs\")", () => {
 
   test("wolves spawn near each other: each new wolf beside one already there, unless that is too close to someone", () => {
     for (const seed of [1, 7, 42, 99, 2024]) {
-      const field = newField("mountains2", START, seed);
-      addFighter(field, newFighter("a", { level: MONSTERS.wolf.level, exp: 0 }, PLAINS.mountains2.start, START));
+      const field = newField("mountains1", START, seed);
+      addFighter(field, newFighter("a", { level: MONSTERS.wolf.level, exp: 0 }, PLAINS.mountains1.start, START));
       const wolves = field.monsters.filter((m) => m.kind === "wolf");
       expect(wolves.length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
       const alone = wolves.filter((w) => !wolves.some((other) => other !== w && distance(w, other) <= 2.4 + 1e-9));

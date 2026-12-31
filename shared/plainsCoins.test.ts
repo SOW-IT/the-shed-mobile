@@ -208,7 +208,7 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
 };
 
 describe("Plains coins (Daniel, 10, 15, 23 and 27 Dec 2026)", () => {
-  test("spoils sell for 1 coin on maps whose band starts under Lv. 30, and 2 from Lv. 30; the mummy's linen wrap and the gargoyle's stone horn, on The Ruins 2 and 3, for 2", () => {
+  test("spoils sell for 1 coin on maps whose band starts under Lv. 30, and 2 from Lv. 30; the gargoyle's stone horn, on The Ruins 2 and 3, for 2, and the mummy's linen wrap for 1 since mummies left The Ruins 3 (31 Dec 2026)", () => {
     for (const map of PLAINS_MAPS) {
       const drop = AREA_DROP[map];
       if (drop === null) {
@@ -219,7 +219,7 @@ describe("Plains coins (Daniel, 10, 15, 23 and 27 Dec 2026)", () => {
       for (const kind of PLAINS[map].monsters) {
         const id = MONSTERS[kind].spoil.id;
         // A mummy lives in The Ruins 2 and 3, so its linen wrap takes The Ruins 3's price: the one spoil on two bands.
-        expect(spoilPrice(id), `${map} ${kind}`).toBe(id === "linen-wrap" || id === "stone-horn" ? 2 : drop);
+        expect(spoilPrice(id), `${map} ${kind}`).toBe(id === "stone-horn" ? 2 : drop);
       }
     }
   });
