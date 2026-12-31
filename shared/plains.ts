@@ -202,7 +202,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "wildcat" | "marmot" | "firefly" | "pangolin" | "cave-toad" | "snow-fox" | "antlion" | "bagpipe" | "canopic-jar" | "jackal" | "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
+type ListedKind = "cave-slug" | "raccoon" | "sky-snail" | "wildcat" | "marmot" | "firefly" | "pangolin" | "cave-toad" | "snow-fox" | "antlion" | "bagpipe" | "canopic-jar" | "jackal" | "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "sky-ray" | "thunderhead" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
@@ -276,8 +276,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "wool-ball" | "edelweiss" | "wing-case" | "pangolin-scale" | "toad-spawn" | "frost-tuft" | "antlion-jaw" | "pipe-reed" | "painted-shard" | "gold-collar" | "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind" | "wheeze" | "rattle" | "lope" | "pounce" | "dig" | "sniff" | "flop" | "stalk" | "scamper" | "crawl";
+export type SpoilId = "cave-moss" | "bottle-cap" | "rain-pearl" | "wool-ball" | "edelweiss" | "wing-case" | "pangolin-scale" | "toad-spawn" | "frost-tuft" | "antlion-jaw" | "pipe-reed" | "painted-shard" | "gold-collar" | "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind" | "wheeze" | "rattle" | "lope" | "pounce" | "dig" | "sniff" | "flop" | "stalk" | "scamper" | "crawl" | "ooze" | "sneak" | "ripple";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -2067,6 +2067,45 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     glows: true,
     move: { kind: "star", windupMs: 1000, flightMs: 450, gapMs: { min: 6000, max: 9000 }, triggerRange: 3, reach: 2.8, radius: 0.65, damage: { min: 100, max: 113 }, knockback: 0.6, rays: { count: 6, at: [1.5, 2.8] } },
   },
+  "cave-slug": {
+    name: "Cave slug",
+    plural: "cave slugs",
+    level: 55,
+    hp: 6900,
+    touch: { min: 115, max: 130 },
+    exp: monsterExp(55),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "cave-moss", chance: 0.025 },
+    gait: "ooze",
+    move: { kind: "cross", windupMs: 1000, flightMs: 250, gapMs: { min: 5500, max: 8500 }, triggerRange: 3.2, reach: 3.2, radius: 0.5, arm: 2.4, damage: { min: 120, max: 135 }, knockback: 1 },
+  },
+  raccoon: {
+    name: "Raccoon",
+    plural: "raccoons",
+    level: 70,
+    hp: 22000,
+    touch: { min: 143, max: 159 },
+    exp: monsterExp(70),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "bottle-cap", chance: 0.025 },
+    gait: "sneak",
+    move: { kind: "fan", windupMs: 900, flightMs: 420, gapMs: { min: 5000, max: 8000 }, triggerRange: 5, reach: 5, radius: 0.6, fan: { count: 3, spread: 0.75 }, damage: { min: 155, max: 172 }, knockback: 0.8 },
+  },
+  "sky-snail": {
+    name: "Sky snail",
+    plural: "sky snails",
+    level: 72,
+    hp: 26000,
+    touch: { min: 147, max: 163 },
+    exp: monsterExp(72),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.4,
+    spoil: { id: "rain-pearl", chance: 0.025 },
+    gait: "ripple",
+    move: { kind: "barrage", windupMs: 1000, flightMs: 650, gapMs: { min: 6000, max: 9000 }, triggerRange: 5, reach: 5, radius: 0.9, damage: { min: 58, max: 65 }, knockback: 0.3, shots: { count: 3, everyMs: 700 } },
+  },
   "tile-gecko": {
     name: "Tile gecko",
     plural: "tile geckos",
@@ -2368,8 +2407,8 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
 };
 
 /** The monsters a phone can't draw: those newer than its version, and the bosses and mini bosses it didn't say it knows in its hello. */
-export const MONSTER_SET = 11;
-const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7, bagpipe: 8, "canopic-jar": 8, jackal: 8, "snow-fox": 9, antlion: 9, pangolin: 10, "cave-toad": 10, wildcat: 11, marmot: 11, firefly: 11 };
+export const MONSTER_SET = 12;
+const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7, bagpipe: 8, "canopic-jar": 8, jackal: 8, "snow-fox": 9, antlion: 9, pangolin: 10, "cave-toad": 10, wildcat: 11, marmot: 11, firefly: 11, "cave-slug": 12, raccoon: 12, "sky-snail": 12 };
 export const SET_KINDS = Object.keys(MONSTER_SETS) as MonsterKind[];
 export const monsterSetOf = (kind: MonsterKind) => MONSTER_SETS[kind] ?? 0;
 export const unseenBy = (version: string | undefined, saysBosses = false, saysMinis = false, monsterSet = 0): MonsterKind[] =>
@@ -2588,6 +2627,17 @@ const SCAMPER_SIT = 0.12;
 const CRAWL_MS = 900;
 const CRAWL_SURGE = 0.5;
 const CRAWL_LIFT = 0.03;
+const OOZE_MS = 2000;
+const OOZE_SURGE = 0.6;
+const OOZE_LEAN = 3;
+const SNEAK_MS = 1600;
+const SNEAK_STEPS: readonly (readonly [number, number])[] = [[0, 0.1], [0.15, 0.25], [0.3, 0.4]];
+const SNEAK_ON = SNEAK_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
+const SNEAK_LIFT = 0.05;
+const SNEAK_LOOK = 4;
+const RIPPLE_MS = 1800;
+const RIPPLE_SURGE = 0.35;
+const RIPPLE_SWAY = 2;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 const stepAt = (steps: readonly (readonly [number, number])[], phase: number) => {
@@ -2659,6 +2709,9 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "stalk") return gaitPhase(STALK_MS, id, now) < STALK_CREEP ? STALK_SLOW : STALK_DART;
   if (gait === "scamper") return stepAt(SCAMPER_STEPS, gaitPhase(SCAMPER_MS, id, now)) ? 1 / SCAMPER_ON : 0;
   if (gait === "crawl") return 1 + CRAWL_SURGE * Math.sin(6 * Math.PI * gaitPhase(CRAWL_MS, id, now));
+  if (gait === "ooze") return 1 + OOZE_SURGE * Math.sin(2 * Math.PI * gaitPhase(OOZE_MS, id, now));
+  if (gait === "sneak") return stepAt(SNEAK_STEPS, gaitPhase(SNEAK_MS, id, now)) ? 1 / SNEAK_ON : 0;
+  if (gait === "ripple") return 1 + RIPPLE_SURGE * Math.sin(2 * Math.PI * gaitPhase(RIPPLE_MS, id, now));
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -2792,6 +2845,10 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
     return phase < resting ? 0 : SCAMPER_SIT * Math.sin((Math.PI * (phase - resting)) / (1 - resting));
   }
   if (gait === "crawl") return CRAWL_LIFT * (1 + Math.sin(6 * Math.PI * gaitPhase(CRAWL_MS, id, now))) / 2;
+  if (gait === "sneak") {
+    const step = stepAt(SNEAK_STEPS, gaitPhase(SNEAK_MS, id, now));
+    return step ? SNEAK_LIFT * Math.sin(Math.PI * step.through) : 0;
+  }
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -2947,6 +3004,13 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     const phase = gaitPhase(STALK_MS, id, now);
     return phase < STALK_CREEP ? 0 : STALK_LEAN * Math.sin((Math.PI * (phase - STALK_CREEP)) / (1 - STALK_CREEP));
   }
+  if (gait === "ooze") return OOZE_LEAN * Math.sin(2 * Math.PI * gaitPhase(OOZE_MS, id, now));
+  if (gait === "sneak") {
+    const phase = gaitPhase(SNEAK_MS, id, now);
+    const resting = SNEAK_STEPS[SNEAK_STEPS.length - 1][1];
+    return phase < resting ? 0 : SNEAK_LOOK * Math.sin((2 * Math.PI * (phase - resting)) / (1 - resting));
+  }
+  if (gait === "ripple") return RIPPLE_SWAY * Math.sin(4 * Math.PI * gaitPhase(RIPPLE_MS, id, now));
   if (gait === "sway") {
     const phase = gaitPhase(SWAY_MS, id, now);
     return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
@@ -2966,7 +3030,7 @@ export const pulseRise = (lift: number) => {
 };
 export const tiltsForward = (gait: string) => {
   "worklet";
-  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap" || gait === "lope" || gait === "pounce" || gait === "sniff" || gait === "flop" || gait === "stalk";
+  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap" || gait === "lope" || gait === "pounce" || gait === "sniff" || gait === "flop" || gait === "stalk" || gait === "ooze";
 };
 
 export const SPOILS: Record<SpoilId, { name: string }> = {
@@ -3023,6 +3087,9 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "wool-ball": { name: "Wool ball" },
   edelweiss: { name: "Edelweiss" },
   "wing-case": { name: "Wing case" },
+  "cave-moss": { name: "Cave moss" },
+  "bottle-cap": { name: "Bottle cap" },
+  "rain-pearl": { name: "Rain pearl" },
   "goat-horn": { name: "Goat horn" },
   "wolf-pelt": { name: "Wolf pelt" },
   "eagle-talon": { name: "Eagle talon" },
@@ -3856,7 +3923,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Caverns 3",
     layout: CAVERNS_3.layout,
     recommended: [55, 60],
-    monsters: ["crystal-crab", "crystal-crab", "crystal-crab", "crystal-crab", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin"],
+    monsters: ["cave-slug", "cave-slug", "cave-slug", "crystal-crab", "crystal-crab", "crystal-crab", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin"],
     start: CAVERNS_3.at(26.6, 9.2),
     portals: [
       { to: "caverns2", ...CAVERNS_3.at(29.2, 10), side: "E", title: "The Caverns 2" },
@@ -3937,7 +4004,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 2",
     layout: METRO_2.layout,
     recommended: [67, 70],
-    monsters: ["pigeon", "pigeon", "pigeon", "lamp-moth", "lamp-moth", "lamp-moth", "mop-bucket", "mop-bucket"],
+    monsters: ["pigeon", "pigeon", "pigeon", "pigeon", "lamp-moth", "lamp-moth", "lamp-moth", "mop-bucket", "mop-bucket", "raccoon"],
     start: METRO_2.at(2.6, 6),
     // Back west to The Metro 1, and on east to The Metro 3 from the north-east platform.
     portals: [
@@ -3958,7 +4025,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 3",
     layout: METRO_3.layout,
     recommended: [70, 73],
-    monsters: ["track-cricket", "track-cricket", "rust-centipede"],
+    monsters: ["raccoon", "raccoon", "raccoon", "track-cricket", "track-cricket", "track-cricket", "rust-centipede", "rust-centipede"],
     start: METRO_3.at(2.6, 2.5),
     // Back west to The Metro 2, and on east to The Metro 4 from the south-east platform.
     portals: [
@@ -3993,7 +4060,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Cloudtop 1",
     layout: CLOUDTOP.layout,
     recommended: [70, 72],
-    monsters: ["sky-jelly", "sky-jelly", "cloud-lamb", "cloud-lamb"],
+    monsters: ["sky-jelly", "sky-jelly", "cloud-lamb", "cloud-lamb", "sky-snail"],
     start: CLOUDTOP.at(17, 16.5),
     portals: [
       { to: "metro3", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Metro 3" },
@@ -4041,7 +4108,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Cloudtop 2",
     layout: CLOUD_RING.layout,
     recommended: [71, 73],
-    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray"],
+    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-snail", "sky-snail", "sky-ray", "sky-ray"],
     start: CLOUD_RING.at(16, 16.6),
     portals: [
       { to: "cloudtop", ...CLOUD_RING.at(16, 19.2), side: "S", title: "The Cloudtop 1" },
@@ -10124,11 +10191,11 @@ export const QUESTS = {
   "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 7, "tree-frog": 17, snake: 6 }, coins: 0, after: "monkey-business" },
   "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 11, "tree-frog": 10, snake: 27 }, coins: 0, after: "snakes-in-the-grass" },
   "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 0 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 0, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 0, after: "snip-snap" },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 15, pig: 15 }, coins: 0, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 18, pig: 30 }, coins: 0, after: "snip-snap" },
   "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 0 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 0, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 0, after: "lobster-pot" },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 15, lobster: 15 }, coins: 0, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 18, lobster: 30 }, coins: 0, after: "lobster-pot" },
   "oh-deer": { title: "Snake eyes", map: "highlands1", goal: { snake: 9, deer: 3, bagpipe: 3 }, coins: 0 },
   "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 7, bagpipe: 17, boar: 6 }, coins: 0, after: "oh-deer" },
   "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 11, bagpipe: 10, boar: 27 }, coins: 0, after: "tusks-and-antlers" },
@@ -10175,30 +10242,30 @@ export const QUESTS = {
   "end-of-the-line": { title: "End of the line", map: "metro1", goal: { stalagmite: 11, "tunnel-rat": 10, pigeon: 27 }, coins: 3, after: "rat-run" },
   // The Metro 2: its two listed kinds, three rats to two moths (the drain eels aren't listed: docs/plains/plans/metro.md).
   "moths-to-the-lamp": { title: "Pigeon post", map: "metro2", goal: { pigeon: 9, "lamp-moth": 3, "mop-bucket": 3 }, coins: 3 },
-  "change-here": { title: "Change here", map: "metro2", goal: { pigeon: 7, "lamp-moth": 6, "mop-bucket": 17 }, coins: 3, after: "moths-to-the-lamp" },
-  "all-change": { title: "All change", map: "metro2", goal: { pigeon: 11, "lamp-moth": 10, "mop-bucket": 27 }, coins: 3, after: "change-here" },
+  "change-here": { title: "Change here", map: "metro2", goal: { "lamp-moth": 7, "mop-bucket": 17, raccoon: 6 }, coins: 3, after: "moths-to-the-lamp" },
+  "all-change": { title: "All change", map: "metro2", goal: { "lamp-moth": 11, "mop-bucket": 10, raccoon: 27 }, coins: 3, after: "change-here" },
   // The Metro 3: its two listed kinds, two crickets to each centipede (the drain eels aren't listed).
-  "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 11, "rust-centipede": 4 }, coins: 3 },
-  "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 8, "rust-centipede": 22 }, coins: 3, after: "leap-of-faith" },
-  "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 12, "rust-centipede": 36 }, coins: 3, after: "off-the-rails" },
+  "leap-of-faith": { title: "Bin raiders", map: "metro3", goal: { raccoon: 9, "track-cricket": 3, "rust-centipede": 3 }, coins: 3 },
+  "off-the-rails": { title: "Off the rails", map: "metro3", goal: { raccoon: 7, "track-cricket": 6, "rust-centipede": 17 }, coins: 3, after: "leap-of-faith" },
+  "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { raccoon: 11, "track-cricket": 10, "rust-centipede": 27 }, coins: 3, after: "off-the-rails" },
   "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "suitcase-mimic": 11, "clockwork-porter": 4, "fuse-sprite": 4 }, coins: 4 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "suitcase-mimic": 9, "clockwork-porter": 21, "fuse-sprite": 8 }, coins: 4, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "suitcase-mimic": 14, "clockwork-porter": 14, "fuse-sprite": 34 }, coins: 4, after: "blown-fuse" },
-  "counting-sheep": { title: "Counting sheep", map: "cloudtop2", goal: { "cloud-lamb": 10, "sky-ray": 6 }, coins: 1 },
-  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 18, "sky-ray": 12 }, coins: 1, after: "counting-sheep" },
-  "silver-lining": { title: "Silver lining", map: "cloudtop2", goal: { "cloud-lamb": 24, "sky-ray": 16 }, coins: 1, after: "head-in-the-clouds" },
+  "counting-sheep": { title: "Counting sheep", map: "cloudtop2", goal: { "cloud-lamb": 9, "sky-snail": 4, "sky-ray": 3 }, coins: 1 },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 7, "sky-snail": 17, "sky-ray": 6 }, coins: 1, after: "counting-sheep" },
+  "silver-lining": { title: "Silver lining", map: "cloudtop2", goal: { "cloud-lamb": 9, "sky-snail": 9, "sky-ray": 22 }, coins: 1, after: "head-in-the-clouds" },
   "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop3", goal: { "sky-ray": 18, thunderhead: 9 }, coins: 1 },
-  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop3", goal: { "sky-ray": 22, thunderhead: 11 }, coins: 1, after: "storm-in-a-teacup" },
-  "eye-of-the-storm": { title: "Eye of the storm", map: "cloudtop3", goal: { "sky-ray": 32, thunderhead: 16 }, coins: 1, after: "steal-their-thunder" },
-  "jelly-legs": { title: "Jelly legs", map: "cloudtop", goal: { "sky-jelly": 11, "cloud-lamb": 4 }, coins: 1 },
-  "walking-on-air": { title: "Walking on air", map: "cloudtop", goal: { "sky-jelly": 8, "cloud-lamb": 22 }, coins: 1, after: "jelly-legs" },
-  "cloud-nine": { title: "Cloud nine", map: "cloudtop", goal: { "sky-jelly": 12, "cloud-lamb": 36 }, coins: 1, after: "walking-on-air" },
+  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop3", goal: { "sky-ray": 16, thunderhead: 17 }, coins: 1, after: "storm-in-a-teacup" },
+  "eye-of-the-storm": { title: "Eye of the storm", map: "cloudtop3", goal: { "sky-ray": 16, thunderhead: 32 }, coins: 1, after: "steal-their-thunder" },
+  "jelly-legs": { title: "Jelly legs", map: "cloudtop", goal: { "sky-jelly": 9, "cloud-lamb": 3, "sky-snail": 3 }, coins: 1 },
+  "walking-on-air": { title: "Walking on air", map: "cloudtop", goal: { "sky-jelly": 7, "cloud-lamb": 17, "sky-snail": 6 }, coins: 1, after: "jelly-legs" },
+  "cloud-nine": { title: "Cloud nine", map: "cloudtop", goal: { "sky-jelly": 11, "cloud-lamb": 10, "sky-snail": 27 }, coins: 1, after: "walking-on-air" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Light show", map: "caverns2", goal: { firefly: 9, mole: 3, "sand-worm": 3 }, coins: 1 },
   "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { mole: 18, "sand-worm": 6, "pale-newt": 6 }, coins: 1, after: "molehills" },
   "the-burrows": { title: "The Burrows", map: "caverns2", goal: { mole: 10, "sand-worm": 9, "pale-newt": 29 }, coins: 1, after: "under-your-feet" },
-  "pale-and-blind": { title: "Crab walk", map: "caverns3", goal: { "crystal-crab": 9, "boulder-bug": 3, "quartz-tortoise": 3 }, coins: 1 },
+  "pale-and-blind": { title: "Slug it out", map: "caverns3", goal: { "cave-slug": 9, "crystal-crab": 3, "boulder-bug": 3 }, coins: 1 },
   "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "crystal-crab": 17, "boulder-bug": 7, "quartz-tortoise": 6 }, coins: 1, after: "pale-and-blind" },
   "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "boulder-bug": 27, "quartz-tortoise": 11, pangolin: 10 }, coins: 1, after: "hard-shells" },
   "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { pangolin: 9, "cave-wisp": 3, spiderling: 3 }, coins: 1 },
@@ -10234,10 +10301,10 @@ export const QUESTS = {
   // The Blossom Terraces: three a map. The Terraces 2 lists its three kinds evenly, and so do its quests.
   "spring-in-its-step": { title: "Spring in its step", map: "terraces1", goal: { "blossom-hare": 10, "stray-kite": 5 }, coins: 0 },
   "no-strings-attached": { title: "No strings attached", map: "terraces1", goal: { "blossom-hare": 20, "stray-kite": 10 }, coins: 0, after: "spring-in-its-step" },
-  "hare-today": { title: "Hare today", map: "terraces1", goal: { "blossom-hare": 32, "stray-kite": 16 }, coins: 0, after: "no-strings-attached" },
-  "light-the-way": { title: "Light the way", map: "terraces2", goal: { "lantern-keeper": 5, "stray-kite": 5, "drum-panda": 5 }, coins: 0 },
-  "three-of-a-kind": { title: "Three of a kind", map: "terraces2", goal: { "lantern-keeper": 10, "stray-kite": 10, "drum-panda": 10 }, coins: 0, after: "light-the-way" },
-  "twin-falls": { title: "The twin falls", map: "terraces2", goal: { "lantern-keeper": 16, "stray-kite": 16, "drum-panda": 16 }, coins: 0, after: "three-of-a-kind" },
+  "hare-today": { title: "Hare today", map: "terraces1", goal: { "blossom-hare": 18, "stray-kite": 30 }, coins: 0, after: "no-strings-attached" },
+  "light-the-way": { title: "Go fly a kite", map: "terraces2", goal: { "stray-kite": 9, "lantern-keeper": 3, "drum-panda": 3 }, coins: 0 },
+  "three-of-a-kind": { title: "Three of a kind", map: "terraces2", goal: { "stray-kite": 7, "lantern-keeper": 17, "drum-panda": 6 }, coins: 0, after: "light-the-way" },
+  "twin-falls": { title: "The twin falls", map: "terraces2", goal: { "stray-kite": 11, "lantern-keeper": 10, "drum-panda": 27 }, coins: 0, after: "three-of-a-kind" },
   "drum-roll": { title: "Drum roll", map: "terraces3", goal: { "drum-panda": 9, "paper-parasol": 3, "tile-gecko": 3 }, coins: 0 },
   "on-the-tiles": { title: "On the tiles", map: "terraces3", goal: { "drum-panda": 7, "paper-parasol": 17, "tile-gecko": 6 }, coins: 0, after: "drum-roll" },
   "beat-the-drum": { title: "Tile and error", map: "terraces3", goal: { "drum-panda": 11, "paper-parasol": 10, "tile-gecko": 27 }, coins: 0, after: "on-the-tiles" },
@@ -10354,6 +10421,19 @@ export const QUEST_GOALS_BEFORE: Partial<Record<QuestId, Kills>> = {
   "cut-flowers": { "petal-mantis": 10, "tile-gecko": 5 },
   "praying-for-rain": { "petal-mantis": 20, "tile-gecko": 10 },
   "festival-night": { "petal-mantis": 32, "tile-gecko": 16 },
+  "snip-snap": { crab: 20, pig: 10 },
+  "hog-wash": { crab: 32, pig: 16 },
+  "lobster-pot": { "ribboned-pig": 20, lobster: 10 },
+  "shore-thing": { "ribboned-pig": 32, lobster: 16 },
+  "counting-sheep": { "cloud-lamb": 10, "sky-ray": 6 },
+  "head-in-the-clouds": { "cloud-lamb": 18, "sky-ray": 12 },
+  "silver-lining": { "cloud-lamb": 24, "sky-ray": 16 },
+  "steal-their-thunder": { "sky-ray": 22, thunderhead: 11 },
+  "eye-of-the-storm": { "sky-ray": 32, thunderhead: 16 },
+  "hare-today": { "blossom-hare": 32, "stray-kite": 16 },
+  "light-the-way": { "lantern-keeper": 5, "stray-kite": 5, "drum-panda": 5 },
+  "three-of-a-kind": { "lantern-keeper": 10, "stray-kite": 10, "drum-panda": 10 },
+  "twin-falls": { "lantern-keeper": 16, "stray-kite": 16, "drum-panda": 16 },
 };
 type SavedKills = Record<string, number>;
 export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number; progress?: SavedKills; goal?: SavedKills; oldGoal?: boolean };

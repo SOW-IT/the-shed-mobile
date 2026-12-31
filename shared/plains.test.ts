@@ -304,6 +304,9 @@ describe("levels and EXP", () => {
       wildcat: 86,
       marmot: 248,
       firefly: 539,
+      "cave-slug": 768,
+      raccoon: 2215,
+      "sky-snail": 2551,
       "giant-snail": 190,
       "giant-monkey": 580,
       "giant-bull": 830,
@@ -1277,6 +1280,23 @@ describe("quests", () => {
     const done = questsAfterKills({ "still-feeling-blue": next ?? old }, { ladybug: 3, "red-snail": 6 }, undefined, "plains2", []);
     expect(done.ready).toEqual(["still-feeling-blue"]);
     expect(done.quests["still-feeling-blue"]).toMatchObject({ kills: 30, killsBy: { "blue-snail": 20, "red-snail": 10 }, progress: { ladybug: 7, "red-snail": 17, hedgehog: 6 } });
+  });
+
+  test("a quest changed again after #1294 carries progress saved under its saved goal over by share, and a save from before #1294 by the goal released then", () => {
+    const between = { kills: 8, killsBy: { "track-cricket": 5, "rust-centipede": 2 }, acceptedAt: 0, progress: { "track-cricket": 6, "rust-centipede": 2 }, goal: { "track-cricket": 11, "rust-centipede": 4 } };
+    expect(questProgress("leap-of-faith", between, {})).toEqual({ "track-cricket": 6, "rust-centipede": 2 });
+    const next = questsAfterKills({ "leap-of-faith": between }, { raccoon: 3, "track-cricket": 2, "rust-centipede": 2 }, undefined, "metro3", []);
+    expect(next.ready).toEqual(["leap-of-faith"]);
+    expect(next.quests["leap-of-faith"]).toEqual({ kills: 15, killsBy: { "track-cricket": 10, "rust-centipede": 5 }, acceptedAt: 0, progress: { raccoon: 9, "track-cricket": 3, "rust-centipede": 3 }, goal: QUESTS["leap-of-faith"].goal });
+    const beach = questsAfterKills({ "snip-snap": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0 } }, { crab: 1 }, undefined, "beach1", []).quests["snip-snap"];
+    expect(beach).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 9, pig: 7 }, goal: QUESTS["snip-snap"].goal, oldGoal: true });
+    const fromApp1294 = { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0, progress: { crab: 10, pig: 5 }, goal: { crab: 20, pig: 10 } };
+    expect(questProgress("snip-snap", fromApp1294, {})).toEqual({ crab: 10, pig: 5 });
+    const carried = questsAfterKills({ "snip-snap": fromApp1294 }, { crab: 1 }, undefined, "beach1", []).quests["snip-snap"];
+    expect(carried).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 9, pig: 7 }, goal: QUESTS["snip-snap"].goal });
+    const finished = questsAfterKills({ "snip-snap": carried ?? fromApp1294 }, { crab: 6, pig: 8 }, undefined, "beach1", []);
+    expect(finished.ready).toEqual(["snip-snap"]);
+    expect(questReady("snip-snap", finished.quests["snip-snap"])).toBe(true);
   });
 
   test("a quest saves the goal its progress is measured against, so the app shows and counts a taken quest by that goal even after a later release changes it", () => {

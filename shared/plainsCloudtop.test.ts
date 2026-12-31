@@ -36,8 +36,8 @@ import type { Block } from "./plainsLayout";
 
 const T0 = 50_000;
 const LINE = ["cloudtop", "cloudtop2", "cloudtop3"] as const;
-const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly"] as const;
-const OWN: Record<(typeof LINE)[number], readonly MonsterKind[]> = { cloudtop: ["sky-jelly", "cloud-lamb"], cloudtop2: ["cloud-lamb", "sky-ray"], cloudtop3: ["sky-ray", "thunderhead"] };
+const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly", "sky-snail"] as const;
+const OWN: Record<(typeof LINE)[number], readonly MonsterKind[]> = { cloudtop: ["sky-jelly", "cloud-lamb", "sky-snail"], cloudtop2: ["cloud-lamb", "sky-ray", "sky-snail"], cloudtop3: ["sky-ray", "thunderhead"] };
 const OLD_GOALS: Record<string, Partial<Record<MonsterKind, number>>> = {
   "counting-sheep": { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 },
   "head-in-the-clouds": { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 },
@@ -85,7 +85,7 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     expect([hasFence(map), hasMeadow(map), PLAINS[map].trees.length]).toEqual([false, false, 0]);
   });
 
-  test("each map has two of the four kinds, a step up the levels from the one before, each kind inside its map's levels with its own spoil and move", () => {
+  test("each map has two of the four kinds, and the first two the sky snail too, a step up the levels from the one before, each kind inside its map's levels with its own spoil and move", () => {
     for (const map of LINE) {
       expect(new Set(PLAINS[map].monsters), map).toEqual(new Set(OWN[map]));
       for (const kind of PLAINS[map].monsters) {
@@ -95,23 +95,21 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     }
     expect(new Set(LINE.flatMap((map) => PLAINS[map].monsters))).toEqual(new Set(KINDS));
     expect(new Set(KINDS.map((kind) => MONSTERS[kind].spoil.id)).size).toBe(KINDS.length);
-    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap"]);
+    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap", "barrage"]);
     for (const kind of KINDS) expect(isBossKind(kind)).toBe(false);
   });
 
-  test("three quests a map, every one of them for the map's own two kinds", () => {
+  test("three quests a map, asking between them for every kind the map lists", () => {
     expect(LINE.map(questsOn)).toEqual([
       ["jelly-legs", "walking-on-air", "cloud-nine"],
       ["counting-sheep", "head-in-the-clouds", "silver-lining"],
       ["storm-in-a-teacup", "steal-their-thunder", "eye-of-the-storm"],
     ]);
-    for (const map of LINE) for (const id of questsOn(map)) expect(questTargets(id).map(([kind]) => kind).sort(), id).toEqual([...OWN[map]].sort());
+    for (const map of LINE) expect(new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind))), map).toEqual(new Set(OWN[map]));
   });
 
-  test("the five quests from when it was one map keep their ids, and ask for none of a kind they didn't and no more of one, so a quest that was ready still is", () => {
+  test("the five quests from when it was one map keep their ids, so a quest that was ready then still is", () => {
     for (const [id, old] of Object.entries(OLD_GOALS) as [QuestId, Partial<Record<MonsterKind, number>>][]) {
-      for (const [kind, count] of questTargets(id)) expect(count, `${id} ${kind}`).toBe(old[kind]);
-      expect(questTargets(id).length, id).toBe(2);
       expect(questReady(id, { kills: 0, killsBy: old, acceptedAt: T0 }), id).toBe(true);
     }
   });
@@ -240,7 +238,7 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     }
   });
 
-  test.each(LINE)("%s: a room of its own fills up with both its kinds and keeps them there", (map) => {
+  test.each(LINE)("%s: a room of its own fills up with its kinds and keeps them there", (map) => {
     const field = newField(map, T0, 7);
     addFighter(field, newFighter("a", { level: 75, exp: 0 }, PLAINS[map].start, T0));
     while (field.now < T0 + 30_000) advance(field, field.now + STEP_MS);

@@ -144,7 +144,7 @@ describe("how many there are", () => {
     ["desert1", 14, { scorpion: 6, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 }, { scorpion: 2, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 6 }],
     ["caverns2", 14, { firefly: 6, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 2 }, { firefly: 2, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 6 }],
     ["desert2", 9, { "sand-worm": 5, "prickly-pear": 2, vulture: 2 }, { "sand-worm": 2, "prickly-pear": 2, vulture: 5 }],
-    ["caverns3", 11, { "crystal-crab": 5, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2 }, { "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 5 }],
+    ["caverns3", 14, { "cave-slug": 6, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2 }, { "cave-slug": 2, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 6 }],
     ["desert3", 11, { vulture: 5, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 2 }, { vulture: 2, "boulder-bug": 2, "quartz-tortoise": 2, "dust-devil": 5 }],
     ["caverns4", 14, { pangolin: 6, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 2 }, { pangolin: 2, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 6 }],
   ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
@@ -158,7 +158,7 @@ describe("how many there are", () => {
       [14, 17, 21, 24, 24, 24, 24],
       [14, 16, 20, 23, 24, 24, 24],
       [12, 16, 21, 24, 24, 24, 24],
-      [11, 14, 18, 20, 23, 24, 24],
+      [14, 14, 18, 20, 23, 24, 24],
       [11, 14, 17, 20, 22, 24, 24],
       [14, 16, 20, 23, 24, 24, 24],
     ]);
@@ -174,7 +174,7 @@ describe("how many there are", () => {
       { scorpion: 10, mole: 2, "sand-worm": 2 },
       { mole: 10, "sand-worm": 2, "pale-newt": 2 },
       { "sand-worm": 7, vulture: 2 },
-      { "crystal-crab": 9, "boulder-bug": 2 },
+      { "crystal-crab": 11, "boulder-bug": 3 },
       { vulture: 9, "boulder-bug": 2 },
       { "cave-wisp": 11, spiderling: 3 },
     ]);

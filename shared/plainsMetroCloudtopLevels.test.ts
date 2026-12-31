@@ -118,8 +118,8 @@ describe("how many there are", () => {
 
   test.each([
     ["metro1", 9, { stalagmite: 5, "tunnel-rat": 2, pigeon: 2 }, { stalagmite: 2, "tunnel-rat": 2, pigeon: 5 }],
-    ["metro2", 9, { pigeon: 5, "lamp-moth": 2, "mop-bucket": 2 }, { pigeon: 2, "lamp-moth": 2, "mop-bucket": 5 }],
-    ["cloudtop", 8, { "sky-jelly": 6, "cloud-lamb": 2 }, { "sky-jelly": 2, "cloud-lamb": 6 }],
+    ["metro2", 11, { pigeon: 5, "lamp-moth": 2, "mop-bucket": 2, raccoon: 2 }, { pigeon: 2, "lamp-moth": 2, "mop-bucket": 2, raccoon: 5 }],
+    ["cloudtop", 9, { "sky-jelly": 5, "cloud-lamb": 2, "sky-snail": 2 }, { "sky-jelly": 2, "cloud-lamb": 2, "sky-snail": 5 }],
   ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
     expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
@@ -142,8 +142,8 @@ describe("how many there are", () => {
   test("a phone from before alone gets the map's number of the kinds it knows", () => {
     expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
       { stalagmite: 6, "tunnel-rat": 3 },
-      { "lamp-moth": 9 },
-      { "cloud-lamb": 8 },
+      { "lamp-moth": 11 },
+      { "cloud-lamb": 9 },
     ]);
   });
 });
