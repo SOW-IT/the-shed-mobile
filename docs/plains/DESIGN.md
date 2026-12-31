@@ -3997,6 +3997,45 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
   to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
   what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.
 
+## More of the monsters near your level, on every map (31 Dec 2026, `feat/plains-spawn-near-level`)
+
+Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to your level". Until then only maps with
+`alone` picked by level, and only for one person, among the kinds no quest asks for (#1211).
+
+- **The rule** (`levelledFor`, read by `sharesHere`), on every map with monsters, for one person or more. Each kind keeps
+  half its share (`KEPT_OF_A_SHARE`), and never less than one place, or two for a kind a quest asks for where its share
+  had two (`LEAST_OF_A_KIND`). The places that frees go to the people there in turn, each to the kind nearest their level
+  among the kinds their phone can see; two kinds as near take turns. The count is the map's, as before. Far below a map
+  you get what its lowest kind's level gets, far above its highest. No kind is named, so a kind added to a map's list
+  takes part as it is.
+- **Alone**, the kind nearest your level has at least its old share at every level. The Plains 2 (it was the one map
+  that picked): three blue snails at Lv. 3, two ladybugs at Lv. 4, three red snails at Lv. 5 (two before), two hedgehogs
+  from Lv. 6, as before; and now a ladybug and a hedgehog are always there, where one of them had no place. At the ends
+  of a few bands, alone:
+
+  | Map | Lv. | Before | Now |
+  | --- | --- | --- | --- |
+  | The Mountains 1 | 35 / 39 | 5 goats, 3 wolves | 6 and 2 / 2 and 6 |
+  | The Desert 1 | 47 / 52 | 5 scorpions, 3 sand worms, a tumbleweed | 6, 2, 1 / 2, 6, 1 |
+  | The Metro 1 | 65 / 67 | 6 tunnel rats, a pigeon | 6 and 1 / 3 and 4 |
+  | The Cloudtop | 70 / 72 | 5 cloud lambs, 3 sky jellies | 2 and 6 / 6 and 2 |
+
+  Six maps have no place to move for one person, as every place is a kind's least: The Plains 3, The Beach 1 and 2, The
+  Caverns 1 and 3 and The Metro 4. With two people they do.
+- **Two people or more** split the places that move, within one: a Lv. 47 and a Lv. 52 on The Desert 1 get 6 scorpions,
+  5 sand worms and a tumbleweed (7, 3 and 2 before). Eight at one level get most of a map: 20 of The Desert 1's 24 are
+  scorpions at Lv. 47, with 3 sand worms.
+- **When you walk in.** A map nobody is on is dealt for whoever walks in (`addFighter`): monsters over their kind's new
+  share go, unless hurt, and the missing ones come at once. Nobody is there to see it. On a map with people nothing goes:
+  someone joining gets their new places at once, and each kill brings back the kind furthest under its share
+  (`kindToSpawn`), so the rest comes round within a few kills. A level up moves the shares the same way.
+- **Quests.** A quest's kind keeps two places alone where it had two, and half its share with others, so a quest for a
+  kind far from your level is slower: at Lv. 39 The Mountains 1 has two goats where it had five.
+- **Unchanged**: dungeons, bosses, mini bosses, The Metro 2's eels and the camps, which have no listed monsters; wolf
+  packs (a new wolf still spawns beside one, and wolves keep two places); a phone from before a kind gets its places from
+  the kinds it can see.
+- **Released apps**: only the room picks kinds, and phones draw what it sends, so every released app works with it.
+
 ## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
 
 Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,

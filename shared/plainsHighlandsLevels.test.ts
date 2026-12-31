@@ -85,26 +85,26 @@ describe("how many there are", () => {
     expect(sharesFor("highlands2", [21])).toEqual({ boar: 3, hawk: 2, thistle: 1 });
   });
 
-  test("alone, The Highlands 3 holds seven (it held five): its three hawks and two bulls as before, and two of the new monster nearest your level", () => {
+  test("alone, The Highlands 3 holds seven (it held five): two hawks, two bulls, a haggis and a cairn, and one more of the kind nearest your level", () => {
     expect(monstersFor("highlands3", 1)).toBe(7);
-    expect(sharesFor("highlands3", [24])).toEqual({ hawk: 3, bull: 2, haggis: 2 });
-    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 3, bull: 2, haggis: 2 });
-    expect(sharesFor("highlands3", [26])).toEqual({ hawk: 3, bull: 2, haggis: 1, cairn: 1 });
-    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 3, bull: 2, cairn: 2 });
+    expect(sharesFor("highlands3", [24])).toEqual({ hawk: 3, bull: 2, haggis: 1, cairn: 1 });
+    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 2, bull: 2, haggis: 2, cairn: 1 });
+    expect(sharesFor("highlands3", [26])).toEqual({ hawk: 2, bull: 3, haggis: 1, cairn: 1 });
+    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 2, bull: 2, haggis: 1, cairn: 2 });
   });
 
-  test("two people or more get as many as before, the new kinds taking a share of them (was 5 boars and 3 hawks, 9 and 5, 14 and 7; 6 hawks and 3 bulls, 10 and 5, 14 and 7)", () => {
+  test("two people or more get as many as before (5 boars and 3 hawks, 9 and 5, 14 and 7; 6 hawks and 3 bulls, 10 and 5, 14 and 7), each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect([2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor("highlands2", people))).toEqual([8, 11, 14, 16, 19, 21, 21]);
     expect([2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor("highlands3", people))).toEqual([9, 12, 15, 17, 19, 21, 21]);
     const levels = (people: number) => Array.from({ length: people }, () => 24);
-    expect([2, 4, 8].map((people) => sharesFor("highlands2", levels(people)))).toEqual([{ boar: 5, hawk: 2, thistle: 1 }, { boar: 8, hawk: 4, thistle: 2 }, { boar: 12, hawk: 6, thistle: 3 }]);
-    expect([2, 4, 8].map((people) => sharesFor("highlands3", levels(people)))).toEqual([{ hawk: 5, bull: 2, haggis: 1, cairn: 1 }, { hawk: 7, bull: 4, haggis: 2, cairn: 2 }, { hawk: 10, bull: 5, haggis: 3, cairn: 3 }]);
+    expect([2, 4, 8].map((people) => sharesFor("highlands2", levels(people)))).toEqual([{ boar: 2, hawk: 5, thistle: 1 }, { boar: 4, hawk: 9, thistle: 1 }, { boar: 6, hawk: 14, thistle: 1 }]);
+    expect([2, 4, 8].map((people) => sharesFor("highlands3", levels(people)))).toEqual([{ hawk: 4, bull: 2, haggis: 2, cairn: 1 }, { hawk: 7, bull: 2, haggis: 5, cairn: 1 }, { hawk: 13, bull: 2, haggis: 5, cairn: 1 }]);
   });
 
   test("a phone from before alone gets the map's six or seven of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
-    expect(sharesFor("highlands2", [24], 1)).toEqual({ boar: 4, hawk: 2 });
+    expect(sharesFor("highlands2", [24], 1)).toEqual({ boar: 2, hawk: 4 });
     expect(sharesFor("highlands3", [24], 1)).toEqual({ hawk: 5, bull: 2 });
-    expect(sharesFor("highlands3", [24, 24], 2)).toEqual({ hawk: 6, bull: 3 });
+    expect(sharesFor("highlands3", [24, 24], 2)).toEqual({ hawk: 7, bull: 2 });
     expect(sharesFor("highlands3", [24, 24], 1)).toEqual({ hawk: 5, bull: 2, haggis: 1, cairn: 1 });
   });
 });

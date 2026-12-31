@@ -4921,18 +4921,26 @@ const kindsHeld = (field: Field) => {
 export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
-const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, level: number) => {
+const nearestKinds = (shares: Map<MonsterKind, number>, f: Fighter) => {
+  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }));
+  const kinds = seen.length > 0 ? seen : [...shares.keys()];
+  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - f.level);
+  const least = Math.min(...kinds.map(away));
+  return kinds.filter((kind) => away(kind) === least);
+};
+
+const KEPT_OF_A_SHARE = 0.5;
+
+const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
+  if (people.length === 0) return shares;
   const asked = questKinds(map);
-  const spare = [...shares.keys()].filter((kind) => !asked.has(kind));
-  if (spare.length < 2) return shares;
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...spare.map(away));
-  const nearest = spare.filter((kind) => away(kind) === least);
-  const places = spare.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
-  const levelled = new Map(shares);
-  for (const kind of spare) levelled.set(kind, 0);
-  for (let place = 0; place < places; place++) {
-    const kind = nearest[place % nearest.length];
+  const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
+  const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
+  const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
+  const wanted = people.map((f) => nearestKinds(shares, f));
+  for (let place = 0; place < spare; place++) {
+    const nearest = wanted[place % people.length];
+    const kind = nearest[Math.floor(place / people.length) % nearest.length];
     levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
   }
   return levelled;
@@ -4942,8 +4950,7 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   const listed = PLAINS[field.map].monsters;
   const foughtListed = listed.filter(foughtHere(field));
   const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
-  const people = Object.values(field.fighters);
-  return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
+  return levelledFor(field.map, shares, Object.values(field.fighters));
 };
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
@@ -5117,9 +5124,11 @@ export const newField = (map: PlainsMap, now: number, seed: number, run?: Dungeo
 };
 
 export const addFighter = (field: Field, fighter: Fighter) => {
+  const empty = Object.keys(field.fighters).length === 0;
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
+  if (empty && hasMonsters(field.map)) dealFor(field);
   fillMonsters(field);
 };
 
@@ -5276,6 +5285,16 @@ const foughtHere = (field: Field) => {
 const regularMonsterCount = (field: Field) => {
   const fought = foughtHere(field);
   return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
+};
+
+const dealFor = (field: Field) => {
+  const shares = sharesHere(field);
+  const kept = new Map<MonsterKind, number>();
+  field.monsters = field.monsters.filter((m) => {
+    if (!listedKind(m.kind) || m.hp < MONSTERS[m.kind].hp) return true;
+    kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
+    return (kept.get(m.kind) ?? 0) <= (shares.get(m.kind) ?? 0);
+  });
 };
 
 const fillMonsters = (field: Field) => {
