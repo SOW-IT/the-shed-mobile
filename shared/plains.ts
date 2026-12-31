@@ -10500,7 +10500,11 @@ const entriesOf = (goal: Goal): [string, number][] => Object.entries(goal).flatM
 const knownOf = (goal: Goal) => entriesOf(goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]));
 const sameGoal = (a: Goal, b: Goal) => entriesOf(a).length === entriesOf(b).length && entriesOf(a).every(([kind, count]) => b[kind] === count);
 const questGoalOf = (id: QuestId, saved?: QuestState): Goal => saved?.goal ?? QUESTS[id].goal;
-export const questTargetsOf = (id: QuestId, saved?: QuestState) => knownOf(questGoalOf(id, saved));
+export const questTargetsOf = (id: QuestId, saved?: QuestState) => {
+  const order = Object.keys(QUESTS[id].goal);
+  const place = (kind: string) => (order.includes(kind) ? order.indexOf(kind) : order.length);
+  return knownOf(questGoalOf(id, saved)).sort(([a], [b]) => place(a) - place(b) || MONSTERS[a].level - MONSTERS[b].level);
+};
 export const questCountOf = (id: QuestId, saved?: QuestState) => questTargetsOf(id, saved).reduce((sum, [, count]) => sum + count, 0);
 export const questOthers = (id: QuestId, saved: QuestState | undefined) => {
   const unknown = entriesOf(questGoalOf(id, saved)).filter(([kind]) => !isMonsterKind(kind));
