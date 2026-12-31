@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -16,6 +17,12 @@ export const noteOn = (ctx: Ctx, { groupId, studyId, memberId, questionId }: Pic
     )
     .unique();
 
+export const requireNotesSettled = (...members: readonly Doc<"attendanceMembers">[]) => {
+  if (members.some(({ notesArriving }) => notesArriving)) {
+    throw new ConvexError("The last merge is still moving their study notes. Try again in a minute.");
+  }
+};
+
 export const settleStudyNotes = async (ctx: MutationCtx, from: MemberId, into: MemberId | null) => {
   const notes = await ctx.db
     .query("studyNotes")
@@ -29,7 +36,9 @@ export const settleStudyNotes = async (ctx: MutationCtx, from: MemberId, into: M
     const taken = !note.fromMerge && (await noteOn(ctx, { ...note, memberId: into })) !== null;
     await ctx.db.patch("studyNotes", note._id, { memberId: into, ...(taken ? { fromMerge: true } : {}) });
   }
-  if (notes.length === NOTES_AT_ONCE) await ctx.scheduler.runAfter(0, internal.studyNotes.settleRest, { from, into });
+  const more = notes.length === NOTES_AT_ONCE;
+  if (into !== null) await ctx.db.patch("attendanceMembers", into, { notesArriving: more || undefined });
+  if (more) await ctx.scheduler.runAfter(0, internal.studyNotes.settleRest, { from, into });
 };
 
 export const deleteStudyNotesBy = async (ctx: MutationCtx, userId: Id<"users">, most: number): Promise<boolean> => {

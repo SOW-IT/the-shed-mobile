@@ -1498,6 +1498,7 @@ export default defineSchema({
     metadata: v.optional(v.record(v.string(), v.string())),
     churchId: v.optional(v.id("churches")),
     alumniYear: v.optional(v.number()),
+    notesArriving: v.optional(v.boolean()),
   })
     .index("by_email", ["email"])
     .index("by_name", ["name"])

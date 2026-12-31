@@ -210,6 +210,9 @@ describe("notes belong to the member", () => {
       }
     });
     await merge(t, bo.memberId, ann.memberId);
+    await expect(asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: ann.memberId })).rejects.toThrow(/still moving/);
+    const third = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Anne Lee" });
+    await expect(merge(t, third, ann.memberId)).rejects.toThrow(/still moving/);
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect((await stored(t)).filter(({ memberId }) => memberId === ann.memberId)).toHaveLength(many);
     await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: ann.memberId });

@@ -37,7 +37,7 @@ import { recountEventAttendance } from "./attendanceCounts";
 import { Doc, Id } from "./_generated/dataModel";
 import { accountsOfMember, keepAccountsOn, letGoOfAccounts, moveKeptAccounts } from "./memberAccounts";
 import { moveReapGroups, takeOutOfReapGroups } from "./reapGroupPeople";
-import { settleStudyNotes } from "./studyNoteData";
+import { requireNotesSettled, settleStudyNotes } from "./studyNoteData";
 import { deleteMember, insertMember, memberCount } from "./memberCount";
 import { memberRoleResolver, memberRolesFor } from "./memberRoles";
 import { photoFor } from "./photo";
@@ -767,6 +767,7 @@ export const remove = mutation({
     const { email: actorEmail } = await requireAdmin(ctx);
     const row = await ctx.db.get("attendanceMembers", memberId);
     if (!row) return false;
+    requireNotesSettled(row);
     if (await staffProfileOfMember(ctx, memberId, currentStaffYear())) {
       throw new ConvexError(
         `${row.name} is on staff this year. Remove their staff role in Admin before deleting them.`
@@ -1161,6 +1162,7 @@ export const merge = mutation({
       return { moved: 0, combined: 0 };
     }
 
+    requireNotesSettled(keep.row, remove);
     const [survivor, victim] = survivorOf(
       { row: keep.row, records: await recordsOf(ctx, keep.row._id) },
       { row: remove, records: await recordsOf(ctx, remove._id) }
