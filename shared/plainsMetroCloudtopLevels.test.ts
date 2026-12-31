@@ -117,7 +117,7 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["metro1", 8, { "tunnel-rat": 6, pigeon: 1, stalagmite: 1 }, { "tunnel-rat": 3, pigeon: 4, stalagmite: 1 }],
+    ["metro1", 8, { "tunnel-rat": 6, pigeon: 1, stalagmite: 1 }, { "tunnel-rat": 5, pigeon: 2, stalagmite: 1 }],
     ["metro2", 9, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 1, pigeon: 1 }, { "tunnel-rat": 2, "lamp-moth": 2, "mop-bucket": 4, pigeon: 1 }],
     ["cloudtop", 8, { "cloud-lamb": 2, "sky-jelly": 6 }, { "cloud-lamb": 6, "sky-jelly": 2 }],
   ] as const)("alone, %s holds %i, more of the kind nearest your level at each end of its band", (map, count, low, high) => {

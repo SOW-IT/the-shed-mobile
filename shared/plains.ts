@@ -4941,16 +4941,25 @@ const leastOn = (map: PlainsMap) => {
 export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + SPARE_PLACES, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
-const nearestKinds = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter) => {
-  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }));
+const nearestKinds = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, among: (kind: MonsterKind) => boolean = () => true) => {
+  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }) && among(kind));
   const own = seen.filter((kind) => !PLAINS[map].guests?.includes(kind));
-  const kinds = own.length > 0 ? own : seen.length > 0 ? seen : [...shares.keys()];
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - f.level);
-  const least = Math.min(...kinds.map(away));
-  return kinds.filter((kind) => away(kind) === least);
+  const kinds = own.length > 0 ? own : seen.length > 0 ? seen : [...shares.keys()].filter(among);
+  const least = Math.min(...kinds.map((kind) => levelsAway(kind, f)));
+  return kinds.filter((kind) => levelsAway(kind, f) === least);
 };
+const levelsAway = (kind: MonsterKind, f: Fighter) => Math.abs(MONSTERS[kind].level - f.level);
 
 const KEPT_OF_A_SHARE = 0.5;
+const QUEST_KIND_WITHIN = 1;
+const TURNS: readonly ("quest" | "nearest")[] = ["quest", "nearest"];
+
+const turnsFor = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, asked: ReadonlySet<MonsterKind>) => {
+  const nearest = nearestKinds(map, shares, f);
+  if (nearest.some((kind) => asked.has(kind))) return [nearest];
+  const quest = nearestKinds(map, shares, f, (kind) => asked.has(kind)).filter((kind) => asked.has(kind) && levelsAway(kind, f) <= QUEST_KIND_WITHIN);
+  return quest.length > 0 ? TURNS.map((turn) => (turn === "quest" ? quest : nearest)) : [nearest];
+};
 
 const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
   if (people.length === 0) return shares;
@@ -4958,10 +4967,12 @@ const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: r
   const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
   const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
   const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
-  const wanted = people.map((f) => nearestKinds(map, shares, f));
+  const wanted = people.map((f) => turnsFor(map, shares, f, asked));
   for (let place = 0; place < spare; place++) {
-    const nearest = wanted[place % people.length];
-    const kind = nearest[Math.floor(place / people.length) % nearest.length];
+    const turns = wanted[place % people.length];
+    const round = Math.floor(place / people.length);
+    const kinds = turns[round % turns.length];
+    const kind = kinds[Math.floor(round / turns.length) % kinds.length];
     levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
   }
   return levelled;

@@ -111,9 +111,9 @@ describe("how many there are", () => {
     expect([27, 28, 29, 30, 31].map((level) => sharesFor("ruins2", [level]))).toEqual([
       { skeleton: 5, mummy: 2, scarab: 1, gargoyle: 1, cairn: 1 },
       { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1, cairn: 1 },
-      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1, cairn: 1 },
+      { skeleton: 2, mummy: 4, scarab: 2, gargoyle: 1, cairn: 1 },
       { skeleton: 2, mummy: 5, scarab: 1, gargoyle: 1, cairn: 1 },
-      { skeleton: 2, mummy: 2, scarab: 1, gargoyle: 4, cairn: 1 },
+      { skeleton: 2, mummy: 4, scarab: 1, gargoyle: 2, cairn: 1 },
     ]);
   });
 
@@ -121,7 +121,7 @@ describe("how many there are", () => {
     expect(monstersFor("ruins3", 1)).toBe(9);
     expect([31, 33, 35].map((level) => sharesFor("ruins3", [level]))).toEqual([
       { mummy: 5, "stone-golem": 2, asp: 1, gargoyle: 1 },
-      { mummy: 2, "stone-golem": 2, asp: 4, gargoyle: 1 },
+      { mummy: 2, "stone-golem": 4, asp: 2, gargoyle: 1 },
       { mummy: 2, "stone-golem": 5, asp: 1, gargoyle: 1 },
     ]);
   });
@@ -132,14 +132,14 @@ describe("how many there are", () => {
       [9, 12, 15, 17, 20, 22, 22],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("ruins2", Array.from({ length: people }, () => 29)))).toEqual([
-      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1, cairn: 1 },
-      { skeleton: 3, mummy: 2, scarab: 10, gargoyle: 1, cairn: 1 },
-      { skeleton: 5, mummy: 2, scarab: 15, gargoyle: 1, cairn: 1 },
+      { skeleton: 2, mummy: 4, scarab: 2, gargoyle: 1, cairn: 1 },
+      { skeleton: 3, mummy: 7, scarab: 5, gargoyle: 1, cairn: 1 },
+      { skeleton: 5, mummy: 10, scarab: 7, gargoyle: 1, cairn: 1 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("ruins3", Array.from({ length: people }, () => 33)))).toEqual([
-      { mummy: 2, "stone-golem": 2, asp: 4, gargoyle: 1 },
-      { mummy: 3, "stone-golem": 2, asp: 9, gargoyle: 1 },
-      { mummy: 5, "stone-golem": 2, asp: 14, gargoyle: 1 },
+      { mummy: 2, "stone-golem": 4, asp: 2, gargoyle: 1 },
+      { mummy: 3, "stone-golem": 6, asp: 5, gargoyle: 1 },
+      { mummy: 5, "stone-golem": 10, asp: 6, gargoyle: 1 },
     ]);
   });
 
@@ -149,6 +149,6 @@ describe("how many there are", () => {
       { mummy: 7, "stone-golem": 2 },
     ]);
     expect(sharesFor("ruins2", [29, 29], 2)).toEqual({ skeleton: 3, mummy: 6, cairn: 1 });
-    expect(sharesFor("ruins2", [29, 29], 1)).toEqual({ skeleton: 2, mummy: 4, scarab: 2, gargoyle: 1, cairn: 1 });
+    expect(sharesFor("ruins2", [29, 29], 1)).toEqual({ skeleton: 2, mummy: 5, scarab: 1, gargoyle: 1, cairn: 1 });
   });
 });

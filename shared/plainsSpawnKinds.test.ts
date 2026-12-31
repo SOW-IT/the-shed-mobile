@@ -173,7 +173,7 @@ describe("monster shares", () => {
     }
   });
 
-  test("alone on The Plains 2, two blue snails, two red, a ladybug and a hedgehog, and three more of the kind nearest your level: more of that kind than before at every level of the map", () => {
+  test("alone on The Plains 2, two blue snails, two red, a ladybug and a hedgehog, and three more of the kind nearest your level, shared with a quest's kind a level away: more of that kind than before at every level of the map", () => {
     const hunt = (level: number) => {
       const field = newField("plains2", T0, 5);
       field.miniAt = null;
@@ -190,12 +190,13 @@ describe("monster shares", () => {
     };
     const mix = (level: number) => Object.fromEntries([...counts(hunt(level))].sort(([a], [b]) => a.localeCompare(b)));
     for (const level of [1, 3]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 5, hedgehog: 1, ladybug: 1, "red-snail": 2 });
-    expect(mix(4)).toEqual({ "blue-snail": 2, hedgehog: 1, ladybug: 4, "red-snail": 2 });
+    expect(mix(4)).toEqual({ "blue-snail": 3, hedgehog: 1, ladybug: 2, "red-snail": 3 });
     expect(mix(5)).toEqual({ "blue-snail": 2, hedgehog: 1, ladybug: 1, "red-snail": 5 });
-    for (const level of [6, 9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 4, ladybug: 1, "red-snail": 2 });
+    expect(mix(6)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 1, "red-snail": 4 });
+    for (const level of [9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 4, ladybug: 1, "red-snail": 2 });
     const joined = hunt(3);
     addFighter(joined, newFighter("p1", { level: 6, exp: 0 }, PLAINS.plains2.start, joined.now));
-    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 2, hedgehog: 2 });
+    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 3, hedgehog: 1 });
   });
 
   test("someone joining fills the new places by share, and after they leave kills bring the field back to the smaller shares", () => {
@@ -251,29 +252,41 @@ describe("more of the kinds near the levels of the people there (Daniel, 31 Dec 
     }
   });
 
-  test("alone, the kind nearest your level never has fewer places than its share, and far below or above the map you get what its lowest or highest kind's level gets", () => {
+  test("alone, the kind nearest your level never has fewer places than its share, and far below or above the map its lowest or highest kind has at least what it has at its own level", () => {
     for (const map of HUNTING_MAPS) {
       const base = monsterShares(map, monstersFor(map, 1));
       for (const kind of base.keys()) expect(sharesAt(map, [MONSTERS[kind].level]).get(kind), `${map}: ${kind}`).toBeGreaterThanOrEqual(base.get(kind) ?? 0);
-      expect(sharesAt(map, [1]), map).toEqual(sharesAt(map, [Math.min(...levelsOf(map))]));
-      expect(sharesAt(map, [75]), map).toEqual(sharesAt(map, [Math.max(...levelsOf(map))]));
+      const own = [...base.keys()].filter((kind) => !PLAINS[map].guests?.includes(kind));
+      for (const [far, end] of [[1, Math.min], [75, Math.max]] as const) {
+        const kind = own.find((one) => MONSTERS[one].level === end(...own.map((other) => MONSTERS[other].level))) ?? own[0];
+        expect(sharesAt(map, [far]).get(kind), `${map} at Lv. ${far}: ${kind}`).toBeGreaterThanOrEqual(sharesAt(map, [MONSTERS[kind].level]).get(kind) ?? 0);
+      }
     }
   });
 
-  test("alone at the bottom and top of every map's band, the map's own kind nearest your level has at least 3, and no fewer than any other kind; a guest keeps its one", () => {
+  test("alone at the bottom and top of every map's band, the map's own kind nearest your level has at least 3 and no fewer than any other kind, or 2 when it shares with a quest's kind a level away, which gets more; a guest keeps its one", () => {
+    let shared = 0;
     for (const map of HUNTING_MAPS) {
+      const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
       const [low, high] = PLAINS[map].recommended;
       for (const level of [low, high ?? low]) {
         const shares = sharesAt(map, [level]);
         const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
         const own = [...shares].filter(([kind]) => !PLAINS[map].guests?.includes(kind));
         const least = Math.min(...own.map(([kind]) => away(kind)));
-        const nearest = Math.max(...own.filter(([kind]) => away(kind) === least).map(([, places]) => places));
+        const nearKinds = own.filter(([kind]) => away(kind) === least);
+        const nearest = Math.max(...nearKinds.map(([, places]) => places));
+        const sharing = !nearKinds.some(([kind]) => asked.has(kind)) && own.some(([kind]) => asked.has(kind) && away(kind) <= 1);
         for (const guest of PLAINS[map].guests ?? []) expect(shares.get(guest), `${map} at Lv. ${level}: ${guest}`).toBe(1);
-        expect(nearest, `${map} at Lv. ${level}`).toBeGreaterThanOrEqual(3);
-        expect(nearest, `${map} at Lv. ${level}`).toBe(Math.max(...shares.values()));
+        expect(nearest, `${map} at Lv. ${level}`).toBeGreaterThanOrEqual(sharing ? 2 : 3);
+        if (sharing) {
+          shared++;
+          const questNear = Math.max(...own.filter(([kind]) => asked.has(kind) && away(kind) <= 1).map(([, places]) => places));
+          expect(questNear, `${map} at Lv. ${level}: the quest's kind`).toBeGreaterThan(nearest);
+        } else expect(nearest, `${map} at Lv. ${level}`).toBe(Math.max(...shares.values()));
       }
     }
+    expect(shared).toBeGreaterThan(0);
   });
 
   test("two people at either end of a map split the places that move between their two kinds, within one", () => {
@@ -283,7 +296,9 @@ describe("more of the kinds near the levels of the people there (Daniel, 31 Dec 
       const [low, high] = [Math.min(...own.map((kind) => MONSTERS[kind].level)), Math.max(...own.map((kind) => MONSTERS[kind].level))];
       const lowKinds = own.filter((kind) => MONSTERS[kind].level === low);
       const highKinds = own.filter((kind) => MONSTERS[kind].level === high);
-      if (low === high || lowKinds.length > 1 || highKinds.length > 1) continue;
+      const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+      const sharesWithQuest = (kind: MonsterKind) => !asked.has(kind) && own.some((other) => asked.has(other) && Math.abs(MONSTERS[other].level - MONSTERS[kind].level) <= 1);
+      if (low === high || lowKinds.length > 1 || highKinds.length > 1 || sharesWithQuest(lowKinds[0]) || sharesWithQuest(highKinds[0])) continue;
       const [atLow, atHigh, both] = [sharesAt(map, [low, low]), sharesAt(map, [high, high]), sharesAt(map, [low, high])];
       const lowGain = (both.get(lowKinds[0]) ?? 0) - (atHigh.get(lowKinds[0]) ?? 0);
       const highGain = (both.get(highKinds[0]) ?? 0) - (atLow.get(highKinds[0]) ?? 0);

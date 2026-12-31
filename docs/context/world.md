@@ -653,7 +653,8 @@ that no monster of its own has (since 31 Dec 2026: a blue snail on The Plains 1,
 a mole in The Desert 1). It spawns there as the map's own do and is lit by that
 map's light. It keeps its one place, which adds one to the map's count, and the
 places that go to the monster nearest your level go to the map's own kinds, so
-the quests' monsters keep theirs. No quest there asks for
+the quests' monsters keep theirs. When that nearest kind is one no quest asks
+for and a quest's kind is within a level, the two take the places by turns. No quest there asks for
 it, so the quests and the EXP they pay stay as they were. An older phone knows
 it already and sees it.
 _Avoid_: visitor, stray

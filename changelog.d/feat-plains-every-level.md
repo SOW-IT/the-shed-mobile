@@ -15,6 +15,7 @@
   - The Metro 1 (Lv. 65-67): stalagmites, Lv. 65.
   - The Metro 2 (Lv. 67-70): pigeons, Lv. 67.
 - **Each guest adds one monster to its map.** The extra monsters for your level still go to the map's own monsters nearest your level, so the monsters the quests ask for keep their numbers.
-- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take 10% to 21% longer on most of these maps, and up to 32% on The Plains 1 and 3 and The Desert 3.
+- **When the monster nearest your level isn't one a quest asks for, it shares the extra monsters with a quest's monster a level away**, turn about, so the quests keep pace. Alone on The Ruins 2 at Lv. 29 you meet 4 mummies and 2 scarabs (was 2 and 4).
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take at most 20% longer on most of these maps, and up to 31% on The Plains 1 and 3 and The Desert 3. Some are quicker than before.
 - **The gargoyle's stone horn sells for 2 coins** (was 1), now that gargoyles live in The Ruins 3 too, like the mummy's linen wrap.
 - **Gear drops follow the guests' levels.** A guest can drop the gear its own level drops, so The Plains 1 can now drop Lv. 6 gear from its blue snails, as The Plains 2 does.
