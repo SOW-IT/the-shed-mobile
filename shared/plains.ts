@@ -5256,30 +5256,34 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
   return best;
 };
 
+const freshMonster = (kind: MonsterKind, { id, x, z, heading, restUntil, bornAt }: Pick<Monster, "id" | "x" | "z" | "heading" | "restUntil" | "bornAt">): Monster => ({
+  id,
+  kind,
+  x,
+  z,
+  heading,
+  moving: false,
+  hp: MONSTERS[kind].hp,
+  chasing: null,
+  farSince: null,
+  wanderTo: null,
+  restUntil,
+  damage: {},
+  hitAt: 0,
+  stunUntil: 0,
+  push: null,
+  bornAt,
+});
+
 /** `back`: `owed` itself, on a map still over its count since people left. */
 const spawn = (field: Field, owed?: MonsterKind, back = false) => {
   const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
-  field.monsters.push({
-    id: field.nextId++,
-    kind,
-    x: at.x,
-    z: at.z,
-    heading: between(field, -Math.PI, Math.PI),
-    moving: false,
-    hp: MONSTERS[kind].hp,
-    chasing: null,
-    farSince: null,
-    wanderTo: null,
-    restUntil: field.now + between(field, 0, 2000),
-    damage: {},
-    hitAt: 0,
-    stunUntil: 0,
-    push: null,
-    bornAt: field.now,
-  });
+  field.monsters.push(
+    freshMonster(kind, { id: field.nextId++, x: at.x, z: at.z, heading: between(field, -Math.PI, Math.PI), restUntil: field.now + between(field, 0, 2000), bornAt: field.now }),
+  );
 };
 
 /** Each of a map's drains gets its eel back once it is due (`Field.drainEels`): at its own grate, never anywhere else. */
@@ -5414,8 +5418,10 @@ export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
+  const before = new Set(field.monsters);
   if (empty && hasMonsters(field.map)) dealFor(field);
   fillMonsters(field);
+  if (hasMonsters(field.map)) nearestFirst(fighter, empty ? field.monsters : field.monsters.filter((m) => !before.has(m)));
 };
 
 /** `stale`: this message sat in a stalled link, so a press in it is old news and isn't kept (what is held now still counts). */
@@ -5583,6 +5589,19 @@ const dealFor = (field: Field) => {
     kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
     return (kept.get(m.kind) ?? 0) <= (shares.get(m.kind) ?? 0);
   });
+};
+
+const nearestFirst = (f: Fighter, theirs: readonly Monster[]) => {
+  const free = theirs.filter((m) => listedKind(m.kind) && MONSTERS[m.kind].pack === undefined && m.hp >= MONSTERS[m.kind].hp && m.chasing === null);
+  const rank = (kind: MonsterKind) => (fightsWith(f, { kind }) ? levelsAway(kind, f) : Infinity);
+  const kinds = free.map((m) => m.kind).sort((a, b) => rank(a) - rank(b));
+  const away = (m: Monster) => Math.hypot(m.x - f.x, m.z - f.z);
+  for (const [n, m] of [...free].sort((a, b) => away(a) - away(b)).entries()) {
+    if (m.kind === kinds[n]) continue;
+    const fresh = freshMonster(kinds[n], m);
+    for (const key of Object.keys(m) as (keyof Monster)[]) if (!(key in fresh)) delete m[key as "post"];
+    Object.assign(m, fresh);
+  }
 };
 
 const fillMonsters = (field: Field) => {
