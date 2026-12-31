@@ -11,7 +11,7 @@ const turnsIn = (kind, map, seed, everyMs) => {
   const field = newField(map, START, seed);
   addFighter(field, newFighter("me", { level: 40, exp: 0 }, { x: (seed % 7) - 3, z: -2 }, START));
   const bird = { id: 200 + seed, kind, x: field.fighters.me.x + 1, z: -2, heading: 0, moving: false, hp: MONSTERS[kind].hp, chasing: "me", farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: START, stunUntil: 0, push: null, bornAt: START - 5000 };
-  Object.assign(field, { monsters: [bird], respawns: [], nextId: 1000, bossAt: null });
+  Object.assign(field, { monsters: [bird], respawns: Array.from({ length: 60 }, () => Infinity), nextId: 1000, bossAt: null });
   const see = turnCounter(bird.id, RULES);
   const read = roomReader({ mergeDelta, NO_KEYS });
   const sent = { fighters: new Map(), monsters: new Map() };
