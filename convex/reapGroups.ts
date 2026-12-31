@@ -155,19 +155,21 @@ const tell = async (ctx: MutationCtx, members: readonly MemberId[], group: Group
 const unreadAbout = (ctx: MutationCtx, email: string, group: Group) =>
   ctx.db
     .query("notifications")
-    .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).eq("reapGroupId", group._id))
+    .withIndex("by_user_and_reapGroup_and_read", (q) => q.eq("userEmail", email).eq("reapGroupId", group._id).eq("read", false))
     .take(UNREAD_MAX);
 
 const groupsWithNews = async (ctx: Ctx, user: Doc<"users"> | null) => {
   const email = user?.email?.toLowerCase();
   const news = new Set<Id<"reapGroups">>();
   if (!email) return news;
-  const nextAfter = (last: Id<"reapGroups"> | undefined) =>
+  const unreadFirstAfter = (last: Id<"reapGroups"> | undefined) =>
     ctx.db
       .query("notifications")
-      .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).gt("reapGroupId", last))
+      .withIndex("by_user_and_reapGroup_and_read", (q) => q.eq("userEmail", email).gt("reapGroupId", last))
       .first();
-  for (let unread = await nextAfter(undefined); unread?.reapGroupId; unread = await nextAfter(unread.reapGroupId)) news.add(unread.reapGroupId);
+  for (let row = await unreadFirstAfter(undefined); row?.reapGroupId; row = await unreadFirstAfter(row.reapGroupId)) {
+    if (!row.read) news.add(row.reapGroupId);
+  }
   return news;
 };
 

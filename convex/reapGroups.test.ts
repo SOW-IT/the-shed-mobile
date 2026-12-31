@@ -448,6 +448,8 @@ describe("running a group", () => {
     });
     expect(await leader.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 2 });
     expect((await leader.query(api.reapGroups.mine, {}))?.groups.map(({ news }) => news)).toEqual([true, true]);
+    for (let left = 210; left > 0; left -= REAP_LIMITS.people) await leader.mutation(api.reapGroups.markSeen, { groupId });
+    expect(await leader.query(api.reapGroups.menu, {})).toEqual({ inGroup: true, news: 1 });
   });
 
   test("someone's groups are in order of name", async () => {
