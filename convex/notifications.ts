@@ -33,7 +33,7 @@ export const unreadCountOf = async (ctx: QueryCtx, email: string): Promise<numbe
   (
     await ctx.db
       .query("notifications")
-      .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false))
+      .withIndex("by_user_and_read", (q) => q.eq("userEmail", email).eq("read", false))
       .take(UNREAD_PROBE)
   ).length;
 
@@ -179,7 +179,7 @@ export const markAllRead = mutation({
     for (;;) {
       const unread = await ctx.db
         .query("notifications")
-        .withIndex("by_user_and_read_and_reapGroup", (q) =>
+        .withIndex("by_user_and_read", (q) =>
           q.eq("userEmail", email).eq("read", false)
         )
         .take(200);
