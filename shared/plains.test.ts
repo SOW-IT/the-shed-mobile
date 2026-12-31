@@ -50,6 +50,7 @@ import {
   questsAfterKills,
   QUEST_GOALS_BEFORE,
   QUEST_GOALS_SINCE,
+  questTargetsBefore,
   acceptClaim,
   addFighter,
   advance,
@@ -1263,6 +1264,8 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 30, killsBy: { "blue-snail": 20, "red-snail": 10 }, acceptedAt: 0 })).toBe(true);
     expect(questReady("still-feeling-blue", { kills: 29, killsBy: { "blue-snail": 20, "red-snail": 9 }, acceptedAt: 0 })).toBe(false);
     expect(questProgress("pinch-and-oink", { kills: 9, killsBy: { crab: 6, pig: 3 }, acceptedAt: 0 }, {})).toEqual({ crab: 6, pig: 3 });
+    expect(questTargetsBefore("snail-trouble", {})).toEqual([["green-snail", 12]]);
+    expect(questTargetsBefore("pinch-and-oink", {})).toBeNull();
   });
 
   test("a save keeps an older app's view of a changed quest in kills and killsBy, by its old goal and in step with the new, full only once the new one is met; the new progress goes in progress", () => {
