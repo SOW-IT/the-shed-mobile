@@ -52,6 +52,7 @@ const signedIn = async (email) => {
   return page;
 };
 const words = (page, text) => page.getByText(text, { exact: true }).filter({ visible: true }).first();
+const listed = (page, title) => page.getByTestId("study-card").filter({ hasText: title, visible: true }).first();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
 const field = (page, id) => page.getByTestId(id).filter({ visible: true }).last();
 const shot = (page, name) => page.screenshot({ path: `${OUT}/studies-${name}.png`, fullPage: true });
@@ -59,7 +60,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}/studies-${name}.png
 try {
   const page = await signedIn(ADMIN);
   await page.goto(`${BASE}/reap`);
-  await words(page, "Sweep John 15").waitFor();
+  await listed(page, "Sweep John 15").waitFor();
 
   await button(page, "Tags").click();
   await field(page, "study-tag-name").fill(TAG);
@@ -104,13 +105,13 @@ try {
   await leader.goto(studyUrl);
   await words(leader, "We couldn't open this study").waitFor();
   await leader.goto(`${BASE}/reap`);
-  await words(leader, "Sweep John 15").waitFor();
+  await listed(leader, "Sweep John 15").waitFor();
   expect("a leader doesn't see drafts", (await leader.getByText(TITLE).count()) === 0);
   expect("a leader can't add a study", (await leader.getByRole("button", { name: "New study" }).count()) === 0);
   await leader.getByPlaceholder("Search studies").fill("nothing like this");
   await words(leader, "No studies match").waitFor();
   await leader.getByPlaceholder("Search studies").fill("vine");
-  await words(leader, "Sweep John 15").click();
+  await listed(leader, "Sweep John 15").click();
   await words(leader, "What does it mean to remain in the vine?").waitFor();
   expect("a leader can't edit a study", (await leader.getByRole("button", { name: "Edit" }).count()) === 0);
   await shot(leader, "leader");
@@ -146,7 +147,7 @@ try {
   await button(page, "Delete").click();
   await button(page, "Delete draft").click();
   await page.waitForURL(/\/reap$/);
-  await words(page, "Sweep John 15").waitFor();
+  await listed(page, "Sweep John 15").waitFor();
   expect("a deleted draft leaves the library", (await page.getByText(TITLE).filter({ visible: true }).count()) === 0);
 
   await page.goto(`${BASE}/reap/study/${seed.studyId}`);

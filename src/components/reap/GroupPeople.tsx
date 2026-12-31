@@ -6,10 +6,9 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { peopleLine } from "@shared/reapGroups";
 import { Btn, Card, ConfirmDialog, ErrorBanner, IconButton, SectionTitle, Sheet } from "@/components/ui";
-import { StatusPill } from "@/components/ui/StatusPill";
 import { spacing } from "@/theme";
 import { AddPeopleSheet } from "./AddPeopleSheet";
-import { PersonLine } from "./PersonLine";
+import { INVITED, LEADS, PersonLine } from "./PersonLine";
 import { useAttempt } from "./useAttempt";
 
 export type Group = Extract<NonNullable<FunctionReturnType<typeof api.reapGroups.get>>, { invited: false }>;
@@ -33,16 +32,14 @@ export const GroupPeople = ({ group }: { group: Group }) => {
       <ErrorBanner message={error} />
       <Card style={styles.list}>
         {group.people.map((person) => (
-          <PersonLine key={person.memberId} name={person.isMe ? `${person.name} (you)` : person.name}>
-            {person.isLeader ? <StatusPill label="Group leader" tone="info" /> : null}
+          <PersonLine key={person.memberId} name={person.isMe ? `${person.name} (you)` : person.name} status={person.isLeader ? LEADS : undefined}>
             {group.canLead && (!person.isMe || person.isLeader) ? (
               <IconButton name="ellipsis-horizontal" size={44} disabled={busy} accessibilityLabel={`Change ${person.name}`} onPress={() => setManaging(person)} />
             ) : null}
           </PersonLine>
         ))}
         {group.waiting.map(({ memberId, name }) => (
-          <PersonLine key={memberId} name={name}>
-            <StatusPill label="Invited" tone="waiting" />
+          <PersonLine key={memberId} name={name} status={INVITED}>
             <IconButton
               name="close"
               size={44}
