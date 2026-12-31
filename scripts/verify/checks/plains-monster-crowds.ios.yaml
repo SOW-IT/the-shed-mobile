@@ -1,6 +1,6 @@
 appId: au.org.sow.theshed
 ---
-- openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-highlands1"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-highlands1"
 - extendedWaitUntil:
     visible:
       id: plains-bench-result
@@ -8,7 +8,7 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-highlands1"
-- openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-ruins2"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-ruins2"
 - extendedWaitUntil:
     visible:
       id: plains-bench-result
@@ -16,7 +16,7 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins2"
-- openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-ruins3"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-ruins3"
 - extendedWaitUntil:
     visible:
       id: plains-bench-result
