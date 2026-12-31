@@ -4821,3 +4821,45 @@ EXP is before `killExpShare`, as in `monsterExp`.
   again after #1294 changed some of them. No table is needed for that: a save from #1294 on keeps the goal its progress
   was measured against (`goal`), and Convex carries that progress over to the new goal in proportion. The chains #1294
   left alone join `QUEST_GOALS_BEFORE` with the goal released before it, for saves and apps from before #1294.
+
+## Monsters we already have, on the levels they fill next door (31 Dec 2026, `feat/plains-gap-monsters`)
+
+Existing monsters first, as asked, each only where it fits the place and its level is in the map's range.
+
+| Map | Lv. | Gains | Why it suits | Still missing |
+| --- | --- | --- | --- | --- |
+| The Ruins 1 | 23-27 | Hawk 23, haggis 25 | Its branch gate is The Highlands 2's | none |
+| The Mountains 1 | 35-39 | Blossom hare 35 | The Outpost joins it to The Terraces 1 | 37 |
+| The Mountains 2 | 39-43 | Dango 41 | The Terraces 4's east gate leads in | 40 |
+| The Desert 2 | 52-57 | Pale newt 53, crystal crab 56 | Its sinkhole drops into The Caverns 2 | 54 |
+| The Desert 3 | 57-62 | Pangolin 60 | It already shares the boulder bug and quartz tortoise with The Caverns 3 | 61 |
+| The Caverns 1 | 48-50 | Firefly 50 | The Caverns 2's | none |
+| The Terraces 1 | 34-36 | Stone golem 34 | The terraces are built of stone | none |
+
+- **Left out, and why**:
+  - The suitcase mimic (The Metro 3, 73), the tile gecko (The Mountains 2, 40) and the lantern keeper (The Mountains 1,
+    37) have moves an app older than their own map's round can't draw, and those maps' rounds can't go up without
+    turning away today's apps.
+  - The scorpion on The Mountains 3 (47) and the blossom hare on The Ruins 3 (35) would each have led their map's last
+    quest, in snow and among tombs.
+  - The glowcap on The Desert 2, the cave wisp on The Desert 3 and the cave slug on The Caverns 2 would have taken those
+    maps past 1.55 times The Plains 1's monsters alone (`monstersFor`), since each kind a quest asks for keeps two places.
+  - Every other gap still has no monster of its level that suits the place; `plainsNewMonsters.test.ts` lists them.
+- **The hawk on The Ruins 1** gets the bold mark the eagle has on The Mountains 2 (`boldBirds`): plain red is lost on that
+  ground. Both are still red, as Daniel chose for birds.
+- **The Mountains 2's spacing** is held to the plan's rule now: its exception was for the wolf packs, which moved to The
+  Mountains 1.
+- **Quests**: each map's quests are reshared by what a lone player meets at each quest's level, the window of two or
+  three kinds sliding up the map's levels as before, so every kind has a step. A quest that came out more than 8% slower
+  alone than on `main` is cut back to about main's time; none is more than 12% slower (The Ruins 1's first), and most of
+  the later ones are much quicker. Renamed to fit: Bird's-eye view (was Bats in the belfry), Hare-raising (Old goats),
+  Bubbling up (Circling overhead), Crystal ball (The worm turns), Stepping stones (Spring in its step). The Terraces 1's
+  first two join `QUEST_GOALS_BEFORE`, the rest already had entries, and saves from #1294 on carry over by their saved
+  goal. `QUEST_KILL_EXP_BEFORE` keeps The Terraces 1's quest EXP.
+- **Pace**: The Ruins 1 lists one hawk, three bats, one haggis, one skeleton and two cairns, which keeps Lv. 26 to 27
+  within 12.5%. Hours a band are unchanged.
+- **The Big Green Snail** drops 0.45 of what its HP is worth (was 0.5): with a dango on The Mountains 2 its Big Wolf adds
+  less, and The Plains 1's mini has to stay below the most any other map's adds.
+- **Mood bodies** baked for the new kinds on lit maps: `ruins-hawk`, `ruins-haggis`, `alpine-blossom-hare`,
+  `alpine-dango`, `desert-pale-newt`, `desert-crystal-crab`, `desert3-pangolin`, `terraces1-stone-golem` (8 files; the
+  update estimate is 909 for iOS).

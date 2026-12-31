@@ -145,6 +145,7 @@ const LANTERN_NIGHT: Look = {
 const SPRING_MONSTERS: MapMood["monsters"] = {
   "blossom-hare": { body: require("../../../assets/images/plains/mood/terraces1-blossom-hare-body.webp") as ImageSourcePropType },
   "stray-kite": { body: require("../../../assets/images/plains/mood/terraces1-stray-kite-body.webp") as ImageSourcePropType },
+  "stone-golem": { body: require("../../../assets/images/plains/mood/terraces1-stone-golem-body.webp") as ImageSourcePropType },
 };
 
 const AFTERNOON_MONSTERS: MapMood["monsters"] = {

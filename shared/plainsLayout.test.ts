@@ -147,28 +147,18 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     return sum / (probes.length * seeds);
   };
 
-  // The Outpost has no monsters: the rule is for hunting maps. The Mountains 2 is held to its own first shape instead.
-  const PACKED: readonly PlainsMap[] = ["mountains2"];
-  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0 && !PACKED.includes(map)))("%s: a monster is as near you as in The Plains 1 before it held its blue snails as a quest's (31 Dec 2026), within 15% (the plan's spacing rule)", (map) => {
+  // The Outpost has no monsters: the rule is for hunting maps. The Mountains 2 was held to its own first shape while its
+  // wolves spawned in packs; they moved to The Mountains 1 on 31 Dec 2026, so it keeps the plan's rule as every map does.
+  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0))("%s: a monster is as near you as in The Plains 1 before it held its blue snails as a quest's (31 Dec 2026), within 15% (the plan's spacing rule)", (map) => {
     const ratio = meanNearest(map) / FIRST_MAP_NEAREST.two;
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);
   });
   // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.
-  test.each(CHANGED.filter((map) => !PACKED.includes(map)))("%s: alone, a monster is as near you as in The Plains 1 before its blue snail, within 30%", (map) => {
+  test.each(CHANGED)("%s: alone, a monster is as near you as in The Plains 1 before its blue snail, within 30%", (map) => {
     const ratio = meanNearest(map, 1) / FIRST_MAP_NEAREST.alone;
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(1.3);
-  });
-  // Not the plan's rule (Fable on #955): its wolves spawn in packs, so its nearest monster was already further off than in
-  // The Plains 1 before it was redrawn. 1.28 is that figure, measured with this test's meanNearest on its first shape
-  // (main at 2053ba91, before #955); the redraw keeps it within 15%, with `crowd` 1.1.
-  test("mountains2: a monster is as near you as on its first shape, within 15% (wolf packs; not the plan's rule)", () => {
-    const seeds = 200;
-    const ratio = meanNearest("mountains2", 2, seeds) / meanNearest("plains1", 2, seeds) / 1.28;
-    expect(ratio).toBeGreaterThan(0.85);
-    expect(ratio).toBeLessThan(1.15);
-    expect(ratio).toBeLessThan(1.15);
   });
 });
 

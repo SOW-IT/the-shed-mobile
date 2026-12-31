@@ -69,7 +69,7 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
   });
 
   test("two of the easier monster spawn for each harder one: bats and skeletons, skeletons and mummies, mummies and stone golems (Q5)", () => {
-    expect(PLAINS.ruins1.monsters).toEqual(["bat", "bat", "bat", "bat", "skeleton", "skeleton", "cairn"]);
+    expect(PLAINS.ruins1.monsters).toEqual(["hawk", "bat", "bat", "bat", "haggis", "skeleton", "cairn", "cairn"]);
     expect(PLAINS.ruins2.monsters).toEqual(["cairn", "cairn", "cairn", "cairn", "canopic-jar", "canopic-jar", "canopic-jar", "scarab", "scarab", "mummy", "mummy", "gargoyle"]);
     expect(PLAINS.ruins3.monsters).toEqual(["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem"]);
   });
@@ -420,7 +420,7 @@ describe("Ruins quests and spoils", () => {
       [8050, 9660, 11590, 13910],
     ]);
     expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("boar-hunt"));
-    expect(questGoal("bats-in-the-belfry")).toBe("Beat 9 bats, 3 skeletons and 3 cairns in The Ruins 1");
+    expect(questGoal("bats-in-the-belfry")).toBe("Beat 7 hawks, 3 bats and 2 haggises in The Ruins 1");
     expect(questGoal("heart-of-stone")).toBe("Beat 11 jackals, 10 asps and 27 stone golems in The Ruins 3");
     expect(questGoal("stone-cold")).toBe("Beat 12 jackals, 12 asps and 30 stone golems in The Ruins 3");
   });
