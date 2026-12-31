@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { plains as colours } from "../palette";
-import { breathMarkCorners, flightOf, moveSpecFor, MONSTERS, type MonsterKind, type Move, type Shot } from "../../../shared/plains";
+import { breathMarkCorners, flightOf, isMiniKind, moveSpecFor, MONSTERS, type MonsterKind, type Move, type Shot } from "../../../shared/plains";
 
 // Metro turns a required picture into a number; Node would try to run it.
 vi.hoisted(() => {
@@ -16,7 +16,8 @@ vi.mock("react-native", () => ({ Image: "Image", Platform: platform, View: "View
 vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {}, SUGAR_CUBE: 0, LIT_LAMP: 0 }));
 vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 
-const { MoveMark, throwsCoconuts } = await import("./MoveFx");
+const { MoveMark } = await import("./MoveFx");
+const { shotArtOf } = await import("./shotArt");
 const { StompBand } = await import("./StompBand");
 const { fixedCamera } = await import("./plainsCamera");
 
@@ -201,10 +202,10 @@ test("the vulture's first mark follows whoever it chases by its transform, so an
 });
 
 test("only monkeys throw coconuts", () => {
-  const drawnApart = new Set<MonsterKind>(["cave-wisp", "lamp-moth", "big-lamp-moth", "vulture", "big-vulture"]);
+  const drawnApart = new Set<MonsterKind>(["cave-wisp", "lamp-moth", "vulture"]);
   const throwers = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => {
     const { move, moves } = MONSTERS[kind];
-    return [move, ...(moves ?? [])].some((spec) => spec && ["throw", "star", "fan", "barrage"].includes(spec.kind)) && !drawnApart.has(kind);
+    return [move, ...(moves ?? [])].some((spec) => spec && ["throw", "star", "fan", "barrage"].includes(spec.kind)) && !drawnApart.has(kind) && !isMiniKind(kind);
   });
-  expect(throwers.filter(throwsCoconuts).sort()).toEqual(["giant-monkey", "monkey"]);
+  expect(throwers.filter((kind) => shotArtOf(kind).leaf).sort()).toEqual(["giant-monkey", "monkey"]);
 });
