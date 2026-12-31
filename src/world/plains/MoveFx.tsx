@@ -6,6 +6,8 @@ import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { inPlainRed } from "./plainRed";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
+import type { Picture } from "./litSheets";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { EDGE_ONLY, Streak } from "./fxParts";
 import { warned } from "./warned";
@@ -21,7 +23,7 @@ const RAINDROP = require("../../../assets/images/plains/raindrop.png") as ImageS
 const SNOWBALL = require("../../../assets/images/plains/snowball.png") as ImageSourcePropType;
 const BOLT = require("../../../assets/images/plains/bolt.png") as ImageSourcePropType;
 /** What a monster throws: a coconut, or one of SHOT_ART, with dust off its hand instead of a leaf. */
-type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
+type ShotArt = { source: Picture; size: number; leaf: boolean };
 const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true };
 const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "golem-king": { source: BOULDER, size: 0.62, leaf: false },
@@ -483,7 +485,7 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
     return (
       <View pointerEvents="none" testID="plains-move-shot" style={[styles.centre, { left: at.x, top: at.y, zIndex: depthOf(z) + 1 }]}>
         {kind === "cave-wisp" ? (
-          <Image source={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
+          <ArtImage picture={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
         ) : (
           [0, 1, 2, 3, 4, 5, 6].map((i) => {
             const angle = i * 2.4;
@@ -509,7 +511,7 @@ const FallingBone = ({ cam, shot, from, high, flown }: { cam: PlainsCamera; shot
   const size = BONE_SIZE * cam.k;
   return (
     <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">
-      <Image source={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
+      <ArtImage picture={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
     </View>
   );
 };
@@ -588,7 +590,7 @@ const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from
           }}
         />
       ) : null}
-      <Image source={art.source} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
+      <ArtImage picture={art.source} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
     </View>
   );
 };

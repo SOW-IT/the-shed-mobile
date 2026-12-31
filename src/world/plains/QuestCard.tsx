@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useRef, useState, type ReactNode } from "react";
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { levelToEnter, MONSTERS, PLAINS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
@@ -9,6 +9,7 @@ import { garden, glass, hud, menu, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { openQuestMap, QUEST_LIST_MAPS, questDefeated, questDefeatedLabel, questMaps, type QuestMapGroup } from "./questMaps";
 import { TapBox } from "./TapBox";
 import { playEffect } from "../effects";
@@ -317,7 +318,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
           return (
             <View key={kind} style={styles.target}>
               <View style={styles.targetArt}>
-                <Image source={art.source} style={{ width: 26, height: 26 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
+                <ArtImage picture={art.source} style={{ width: 26, height: 26 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
               </View>
               <View style={styles.track}>
                 <View style={[styles.fill, got >= goal ? styles.fillDone : null, { width: `${(100 * got) / goal}%` }]} />
@@ -363,7 +364,7 @@ const MonsterChip = ({ kind, count, finished = false }: { kind: MonsterKind; cou
   return (
     <View style={styles.chip}>
       <View style={styles.chipArt}>
-        <Image source={art.source} style={{ width: 22, height: 22 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
+        <ArtImage picture={art.source} style={{ width: 22, height: 22 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
       </View>
       <Text style={styles.chipCount}>{`×${count}`}</Text>
       {finished ? <Ionicons name="checkmark" size={12} color={hud.primary} /> : null}

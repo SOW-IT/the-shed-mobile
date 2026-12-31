@@ -6,7 +6,7 @@ import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { plains } from "../palette";
-import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE } from "./litSheets";
+import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, type Picture } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 import { poolsOf } from "./moodLight";
 
@@ -79,7 +79,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   if (look.unpainted) return wanted;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying } = MONSTER_ART[kind];
-    wanted[`${kind} body`] = `${look.prefix}${plainName(source)}-body`;
+    wanted[`${kind} body`] = `${look.prefix}${isCell(source) ? source.of : plainName(source)}-body`;
     wanted[`${kind} flies`] = String(flying !== undefined);
   }
   return wanted;
@@ -139,7 +139,7 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 });
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
-const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+const artPath = (picture: Picture) => (isCell(picture) ? `${picture.of}${picture.part === "dying" ? "-dying" : ""}` : shown(picture).split("/images/plains/")[1].replace(/\.png$/, ""));
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
@@ -199,7 +199,9 @@ describe("a picture in the wrong place is caught", () => {
     const { mood, eagle, yeti } = mountains();
     expect(wrong(mood)).toEqual([]);
     delete eagle.flies;
-    yeti.body = MONSTER_ART.yeti.source;
+    const plainYeti = MONSTER_ART.yeti.source;
+    if (isCell(plainYeti)) throw new Error("the yeti is drawn from a packed sheet");
+    yeti.body = plainYeti;
     expect(wrong(mood).sort()).toEqual(["eagle flies", "yeti body"]);
   });
 

@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { HawkSkill } from "@shared/plainsJobs";
 import { plains as colours } from "../palette";
 import { FADE_MS, type HawkFlight } from "./hawks";
 import type { PlainsCamera } from "./plainsCamera";
 import { MONSTER_ART } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 
 // The Archer's fourth skill (docs/plains/plans/skills-layer3.md, section 4): their hawk, circling over the monster it
 // pecks (or over them, while it has none), and the gold eye of Scout Hawk's and Eagle Eye's mark.
@@ -23,7 +24,7 @@ const HawkArt = ({ k, skill }: { k: number; skill: HawkSkill }) => {
   return (
     <>
       <View style={[styles.band, { left: -size * 0.18, top: size * 0.1, width: size * 0.36, height: Math.max(3, size * 0.08) }]} />
-      <Image source={HAWK_ART} resizeMode="contain" style={{ position: "absolute", left: -size / 2, top: -size / 2, width: size, height: size }} />
+      <ArtImage picture={HAWK_ART} resizeMode="contain" style={{ position: "absolute", left: -size / 2, top: -size / 2, width: size, height: size }} />
     </>
   );
 };

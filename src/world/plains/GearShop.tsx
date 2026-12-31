@@ -2,13 +2,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { coinCount } from "@shared/coins";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
 import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours, tiles } from "../palette";
@@ -175,7 +176,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
                     testID={`wilfred-spoil-${id}`}
                     style={({ pressed }) => [pressed && styles.pressed]}
                   >
-                    <ItemTile width={width} look={choice === id ? "on" : "plain"} art={<Image source={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} footer={<CoinText amount={spoilPrice(id)} style={styles.tilePrice} />} />
+                    <ItemTile width={width} look={choice === id ? "on" : "plain"} art={<ArtImage picture={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} footer={<CoinText amount={spoilPrice(id)} style={styles.tilePrice} />} />
                   </Pressable>
                 </Animated.View>
               ))
