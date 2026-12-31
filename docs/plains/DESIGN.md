@@ -4015,7 +4015,7 @@ Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to
   many kinds still has three to move. Most maps hold 1 to 4 more for one person: The Plains 1 6 (5 before), The Plains 2
   9 (7), The Plains 3 8 (5), The Beach 1 and 2 7 (4), The Caverns 3 10 (6), The Metro 4 11 (8). Two people get 9 on The
   Plains 2 (8); every other count for two or more is as it was. `alone` still counts where it is higher: The Desert 1's
-  9 and The Metro 1's 7, where the rule gives 8 and 6. On the other maps it is now below the rule and does nothing.
+  9 and The Metro 1's 7, where the rule gives 8 and 6. The other eight maps' `alone` went, as the rule gives them more.
 - **Alone**, then: The Plains 2 has five blue snails at Lv. 3, four ladybugs at Lv. 4, five red snails at Lv. 5 and four
   hedgehogs from Lv. 6, with two of each snail and one ladybug and hedgehog always there. At the ends of a few bands:
 

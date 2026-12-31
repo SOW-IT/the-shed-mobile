@@ -298,6 +298,21 @@ describe("more of the kinds near the levels of the people there (Daniel, 31 Dec 
     expect(field.monsters.length).toBe(monstersFor(map, 1));
   });
 
+  test("a hurt monster that stays counts toward its kind: walking in, you get no more of its kind than your share", () => {
+    const map: PlainsMap = "desert1";
+    const [low, high] = [Math.min(...levelsOf(map)), Math.max(...levelsOf(map))];
+    const field = enter(map, [low]);
+    removeFighter(field, "me");
+    const lowKind = [...new Set(PLAINS[map].monsters)].find((kind) => MONSTERS[kind].level === low) ?? PLAINS[map].monsters[0];
+    const hurt = field.monsters.find((m) => m.kind === lowKind);
+    if (!hurt) throw new Error(`no ${lowKind} on the field`);
+    hurt.hp -= 1;
+    addFighter(field, newFighter("me", { level: high, exp: 0 }, PLAINS[map].start, field.now));
+    expect(field.monsters).toContain(hurt);
+    expect(counts(field).get(lowKind)).toBe(held(field).get(lowKind));
+    expect(field.monsters.length).toBe(monstersFor(map, 1));
+  });
+
   test("joining someone there takes no monster away: the new places come at once, and respawns bring the rest round to the new shares", () => {
     const map: PlainsMap = "desert1";
     const field = enter(map, [Math.max(...levelsOf(map))]);
