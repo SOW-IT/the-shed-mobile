@@ -126,7 +126,7 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
   });
 
   test("three rats to two lamp moths and a mop bucket, by its ground, with an eel in each of three drain grates besides; three quests at its signpost", () => {
-    expect(PLAINS.metro2.monsters).toEqual(["pigeon", "pigeon", "pigeon", "lamp-moth", "lamp-moth", "lamp-moth", "mop-bucket", "mop-bucket"]);
+    expect(PLAINS.metro2.monsters).toEqual(["pigeon", "pigeon", "pigeon", "pigeon", "lamp-moth", "lamp-moth", "lamp-moth", "mop-bucket", "mop-bucket", "raccoon"]);
     expect(DRAINS).toHaveLength(3);
     for (const drain of DRAINS) expect([isBlocked(PLAINS.metro2.layout, drain), inAnyLane(drain)]).toEqual([false, false]);
     const field = newField("metro2", START, 3);

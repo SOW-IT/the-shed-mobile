@@ -4753,3 +4753,51 @@ increments".
 | The Cloudtop 2 | 71-73 | Cloud lamb 71 x3, Sky ray 73 x2 | Counting sheep: 10 cloud lamb, 6 sky ray; Head in the clouds: 18 cloud lamb, 12 sky ray; Silver lining: 24 cloud lamb, 16 sky ray | Counting sheep: 10 cloud lamb, 6 sky ray; Head in the clouds: 18 cloud lamb, 12 sky ray; Silver lining: 24 cloud lamb, 16 sky ray |
 | The Cloudtop 3 | 73-75 | Sky ray 73 x2, Thunderhead 75 | Storm in a teacup: 18 sky ray, 9 thunderhead; Steal their thunder: 22 sky ray, 11 thunderhead; Eye of the storm: 32 sky ray, 16 thunderhead | Storm in a teacup: 18 sky ray, 9 thunderhead; Steal their thunder: 22 sky ray, 11 thunderhead; Eye of the storm: 32 sky ray, 16 thunderhead |
 
+## Lv. 55, 70 and 72 as built (31 Dec 2026, `feat/plains-monsters-55-70-72-quests`)
+
+The other three of the six levels missing on two maps each, packed.
+
+| Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cave slug | 55 | The Caverns 3 | 6,900, 33,983 | 115-130 | 768 | Cave moss, 2 coins | `ooze` | `cross`, 120-135 |
+| Raccoon | 70 | The Metro 2, The Metro 3 | 22,000, 107,938 | 143-159 | 2,215 | Bottle cap, 2 coins | `sneak` | `fan`, 155-172 |
+| Sky snail | 72 | The Cloudtop 1, The Cloudtop 2 | 26,000, 128,185 | 147-163 | 2,551 | Rain pearl, 2 coins | `ripple` | `barrage`, 58-65 a drop |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the glowcap and the crystal crab, the mop bucket and the track cricket, the cloud lamb and the
+  sky ray, on HP listed and in play, touch and EXP. Spoils at their neighbours' chance and price. None chases faster
+  than its faster neighbour. The sky snail's drops hit for about what the glowcap's do for its level, since each of
+  three can land.
+- **Moves**: existing kinds no other ordinary monster on their maps has. The cave slug splats slime in a cross round
+  itself after 1 s, as the petal mantis does on The Terraces; the raccoon flicks three bottle caps in a fan 5 long after
+  0.9 s; the sky snail rains three drops, one where you stand every 0.7 s. The caps and drops have their lines in
+  `shotArt.ts` (the raccoon's own Bottle cap, the paper parasol's raindrop). Walking aside as the mark shows dodges each
+  (tested).
+- **Walks**, each new: the cave slug oozes on in slow surges, leaning into each (`ooze`); the raccoon tiptoes three
+  quick steps, then stops and looks from side to side (`sneak`); the sky snail glides in gentle surges, swaying a
+  little (`ripple`).
+- **Where they live**: the cave slug on The Caverns 3 only; on The Caverns 2 as well, a sixth kind there made its first quest 33% longer alone, so The Caverns 2's Lv. 55 stays open. The raccoon on The Metro 2 and 3, the sky snail on The Cloudtop 1 and 2, each one of its maps' own kinds with its place in their quests. Solo quests against main at the level each is for: The Metro 2's first 17% longer (its pigeons share a map with one more kind), every other quest on these maps as quick as today or quicker.
+- **Quest steps**: each new kind joins its maps' chains by the same rule as #1294's (the lowest kinds first, the highest last, counts by what a lone player meets at the quest's level). The Caverns 3's first quest is now Slug it out, The Metro 3's Bin raiders, and The Terraces 2's Go fly a kite.
+- **Older apps**: set 12 (`MONSTER_SET` 12).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet: the beaten sky snail had lost its
+  eye stalks and its cloud went dark and flat, so it was redrawn on model; the rain pearl read as an egg and became a
+  round pearl. Fable also asked for a warmer, simpler raccoon with a bigger bottle cap; the redraw came out brown and
+  smiling, off model from the grey beaten one, so the first raccoon stays.
+- **Light**: lit body `cloudtop-sky-snail-body`; The Caverns and The Metro aren't painted.
+- **Files**: 4 (3 sheets, 1 lit body).
+
+## Chains that climb on every map, and a second change to some (31 Dec 2026, `feat/plains-monsters-55-70-72-quests`)
+
+- **The last same-mix chains climb**: The Beach 1 and 2, The Terraces 1 and 2 and The Cloudtop 2 and 3 asked for the same
+  mix three times. Now their first quest asks mostly for the lower kind, the second turns the mix (The Terraces 1's keeps
+  its 20 hares and 10 kites, as an even split there made it 20% longer alone), the last mostly the higher: The Beach 1
+  10 crabs and 5 pigs, then 15 and 15, then 18 and 30; The Cloudtop 3 18 sky rays and 9 thunderheads, then 16 and 17,
+  then 16 and 32. The Terraces 2 and The Cloudtop 2 climb over their three kinds as the rest do.
+- **A goal changed twice**: these chains, and The Metro 2 and 3's, The Cloudtop 1's and The Caverns 3's first, change
+  again after #1294 changed some of them, and #1294 goes out first. `QUEST_GOALS_SINCE` keeps the goal each had in #1294
+  (or the first one where #1294 left it). An app on #1294 reads `progress` before anything else, so a save now keeps
+  three views: `kills` and `killsBy` by the first released goal, `progress` by #1294's, and the progress toward its own
+  goal in `toward` (additive in the schema and Convex). Each view is the share of the real progress, full only when the
+  real goal is met, so every app shows its own goal filling, and can claim when Convex pays. Progress saved under #1294's
+  goal counts toward the new one in proportion, as #1294 did for the goals before it.

@@ -145,6 +145,7 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     desert2: [53, 54, 56],
     desert3: [60, 61],
     caverns1: [50],
+    caverns2: [55],
     caverns3: [57],
     caverns4: [62],
     metro3: [73],

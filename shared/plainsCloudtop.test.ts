@@ -99,19 +99,17 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     for (const kind of KINDS) expect(isBossKind(kind)).toBe(false);
   });
 
-  test("three quests a map, every one of them for the map's own two kinds, not the sky snail that came later", () => {
+  test("three quests a map, asking between them for every kind the map lists", () => {
     expect(LINE.map(questsOn)).toEqual([
       ["jelly-legs", "walking-on-air", "cloud-nine"],
       ["counting-sheep", "head-in-the-clouds", "silver-lining"],
       ["storm-in-a-teacup", "steal-their-thunder", "eye-of-the-storm"],
     ]);
-    for (const map of LINE) for (const id of questsOn(map)) expect(questTargets(id).map(([kind]) => kind).sort(), id).toEqual(OWN[map].filter((kind) => kind !== "sky-snail").sort());
+    for (const map of LINE) expect(new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind))), map).toEqual(new Set(OWN[map]));
   });
 
-  test("the five quests from when it was one map keep their ids, and ask for none of a kind they didn't and no more of one, so a quest that was ready still is", () => {
+  test("the five quests from when it was one map keep their ids, so a quest that was ready then still is", () => {
     for (const [id, old] of Object.entries(OLD_GOALS) as [QuestId, Partial<Record<MonsterKind, number>>][]) {
-      for (const [kind, count] of questTargets(id)) expect(count, `${id} ${kind}`).toBe(old[kind]);
-      expect(questTargets(id).length, id).toBe(2);
       expect(questReady(id, { kills: 0, killsBy: old, acceptedAt: T0 }), id).toBe(true);
     }
   });

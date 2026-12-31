@@ -189,7 +189,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
     expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
     expect(questGoal("pinch-and-oink")).toBe("Beat 10 crabs and 5 pigs in The Beach 1");
-    expect(questGoal("shore-thing")).toBe("Beat 32 ribboned pigs and 16 lobsters in The Beach 2");
+    expect(questGoal("shore-thing")).toBe("Beat 18 ribboned pigs and 30 lobsters in The Beach 2");
   });
 
   test("four new 1-coin spoils, and Convex keeps a beach's own kills only", () => {

@@ -136,9 +136,9 @@ try {
   await expect(page, `The Metro 2 has two lines, one each way (${ground.tracks.map((t) => t.along).join(", ")})`, ground.tracks.map((t) => t.along).join() === "x,z");
   for (const line of [0, 1]) await page.getByTestId(`plains-signal-${line}-start-green`).or(page.getByTestId(`plains-signal-${line}-start-red`)).waitFor({ state: "attached" });
   await expect(page, `The Metro 2 has three drain grates (${ground.drains.length})`, ground.drains.length === 3);
-  await page.waitForFunction(() => ["pigeon", "lamp-moth", "mop-bucket", "drain-eel"].every((kind) => window.seen.kinds.includes(kind)), null, { timeout: TIMEOUT_MS }).catch(() => {});
+  await page.waitForFunction(() => ["pigeon", "lamp-moth", "mop-bucket", "raccoon", "drain-eel"].every((kind) => window.seen.kinds.includes(kind)), null, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
-  await expect(page, `pigeons, lamp moths, mop buckets and drain eels live in The Metro 2, and its mini boss, nothing else (${kinds.join(", ")})`, ["pigeon", "lamp-moth", "mop-bucket", "drain-eel"].every((kind) => kinds.includes(kind)) && kinds.every((kind) => ["pigeon", "lamp-moth", "drain-eel", "mop-bucket", "big-lamp-moth"].includes(kind)));
+  await expect(page, `pigeons, lamp moths, mop buckets, raccoons and drain eels live in The Metro 2, and its mini boss, nothing else (${kinds.join(", ")})`, ["pigeon", "lamp-moth", "mop-bucket", "drain-eel"].every((kind) => kinds.includes(kind)) && kinds.every((kind) => ["pigeon", "lamp-moth", "drain-eel", "mop-bucket", "raccoon", "big-lamp-moth"].includes(kind)));
   const eels = monsters.filter((m) => m.kind === "drain-eel");
   await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 3 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
   await page.screenshot({ path: `${OUT}/plains-metro-2.png` });

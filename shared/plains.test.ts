@@ -49,6 +49,7 @@ import {
   isQuestId,
   questsAfterKills,
   QUEST_GOALS_BEFORE,
+  QUEST_GOALS_SINCE,
   acceptClaim,
   addFighter,
   advance,
@@ -1268,6 +1269,17 @@ describe("quests", () => {
     const done = questsAfterKills({ "still-feeling-blue": next ?? old }, { ladybug: 4, "red-snail": 6 });
     expect(done.ready).toEqual(["still-feeling-blue"]);
     expect(done.quests["still-feeling-blue"]).toMatchObject({ kills: 30, killsBy: { "blue-snail": 20, "red-snail": 10 }, progress: { ladybug: 7, "red-snail": 17, hedgehog: 6 } });
+  });
+
+  test("a quest changed again since 31 Dec 2026 reads progress saved under the goal before as its share, and saves a view for each released goal: the first in kills and killsBy, the one before in progress, its own in toward", () => {
+    expect(QUEST_GOALS_SINCE["leap-of-faith"]).toEqual({ "track-cricket": 11, "rust-centipede": 4 });
+    const between = { kills: 8, killsBy: { "track-cricket": 5, "rust-centipede": 2 }, acceptedAt: 0, progress: { "track-cricket": 6, "rust-centipede": 2 } };
+    expect(questProgress("leap-of-faith", between, {})).toEqual({ raccoon: 4, "track-cricket": 1, "rust-centipede": 1 });
+    const next = questsAfterKills({ "leap-of-faith": between }, { raccoon: 5, "track-cricket": 2, "rust-centipede": 2 }, undefined, "metro3");
+    expect(next.ready).toEqual(["leap-of-faith"]);
+    expect(next.quests["leap-of-faith"]).toEqual({ kills: 15, killsBy: { "track-cricket": 10, "rust-centipede": 5 }, acceptedAt: 0, progress: { "track-cricket": 11, "rust-centipede": 4 }, toward: { raccoon: 9, "track-cricket": 3, "rust-centipede": 3 } });
+    const beach = questsAfterKills({ "snip-snap": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0 } }, { crab: 1 }, undefined, "beach1").quests["snip-snap"];
+    expect(beach).toEqual({ kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0, progress: { crab: 10, pig: 5 }, toward: { crab: 8, pig: 7 } });
   });
 
   test("an app that can't see a monster a quest asks for counts its other kills on that map toward it, after the ones it can see", () => {

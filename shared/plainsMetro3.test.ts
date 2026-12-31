@@ -109,7 +109,7 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
   });
 
   test("two crickets to each centipede, an eel in each of its four grates, and three quests", () => {
-    expect(PLAINS.metro3.monsters).toEqual(["track-cricket", "track-cricket", "track-cricket", "track-cricket", "rust-centipede", "rust-centipede", "raccoon"]);
+    expect(PLAINS.metro3.monsters).toEqual(["raccoon", "raccoon", "raccoon", "track-cricket", "track-cricket", "track-cricket", "rust-centipede", "rust-centipede"]);
     expect(DRAINS).toHaveLength(4);
     for (const drain of DRAINS) expect([isBlocked(PLAINS.metro3.layout, drain), inAnyLane(drain)]).toEqual([false, false]);
     const field = newField("metro3", START, 3);

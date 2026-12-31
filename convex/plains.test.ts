@@ -1366,6 +1366,21 @@ describe("quests", () => {
     expect(await other.t.mutation(internal.plains.claimQuestFor, { userId: other.userId, map: "plains1", quest: "snail-trouble" })).toMatchObject({ expGained: questExp("snail-trouble") });
   });
 
+  test("a quest whose goal changed twice keeps each released app's view of it, and pays when its own goal is met", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await reachLevel(t, ANNA, 13);
+    expect(await anna.mutation(api.world.travel, { to: "beach1", teleport: true })).toMatchObject({ ok: true, place: "beach1" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "pinch-and-oink" });
+    later(60_000);
+    await save({ map: "beach1", batch: 1, exp: 300, kills: 15, killsBy: { crab: 10, pig: 5 }, spoils: {}, died: false });
+    await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "snip-snap" });
+    later(60_000);
+    await save({ map: "beach1", batch: 2, exp: 600, kills: 30, killsBy: { crab: 15, pig: 15 }, spoils: {}, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["snip-snap"]).toMatchObject({ kills: 30, killsBy: { crab: 20, pig: 10 }, progress: { crab: 20, pig: 10 }, toward: { crab: 15, pig: 15 } });
+    expect(await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "snip-snap" })).toMatchObject({ expGained: questExp("snip-snap") });
+  });
+
   test("claimQuestFor refuses wrong quest id, wrong map, unaccepted, not ready and already paid", async () => {
     const { t, anna, userId, save } = await inThePlains();
     expect(await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "dragons" })).toBeNull();
