@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { curveShape } from "./lib/curveShape.mjs";
 import { drawPictures, load, seeded } from "./lib/drawPictures.mjs";
 
 const { PLAINS } = await load("shared/plains.ts");
@@ -13,6 +14,9 @@ const STONE = ["#f3e6c4", "#ecdcb4", "#f8eed3"];
 const STONE_LINE = "#c9b27f";
 const SOFT = "#eef3ff";
 
+const curves = curveShape();
+const middleX = (hole) => hole.x ?? (hole.minX + hole.maxX) / 2;
+
 const fieldOf = ({ map, name, seed, sky: tones, around, approach }) => {
 const { layout, snow, portals, signpost } = PLAINS[map];
 const { art, edges, blocks } = layout;
@@ -26,12 +30,22 @@ const pick = (from) => from[Math.floor(random() * from.length)];
 const FLAT = down / across;
 
 const puffs = (points, r, colour, dy = 0) => points.map(({ x, z, size }) => `<ellipse cx="${px(x)}" cy="${pz(z) + dy}" rx="${r * size * across}" ry="${r * size * across * (FLAT + 0.12)}" fill="${colour}"/>`).join("");
-const ringOf = (oval, count) => Array.from({ length: count }, (_, i) => {
+const alongCurve = (curve, count, out = 0) => {
+  const { points } = curve;
+  return Array.from({ length: count }, (_, i) => {
+    const at = (i / count) * points.length;
+    const [a, b] = [points[Math.floor(at)], points[(Math.floor(at) + 1) % points.length]];
+    const long = Math.hypot(b.x - a.x, b.z - a.z);
+    const side = curve.shape === "curve" ? out : -out;
+    return { x: a.x + (at % 1) * (b.x - a.x) + (side * (b.z - a.z)) / long, z: a.z + (at % 1) * (b.z - a.z) - (side * (b.x - a.x)) / long };
+  });
+};
+const ringOf = (oval, count) => curves.isCurve(oval) ? alongCurve(oval, count).map((at) => ({ ...at, size: 0.5 + random() * 0.25 })) : Array.from({ length: count }, (_, i) => {
   const turn = (i / count) * Math.PI * 2;
   return { x: oval.x + Math.cos(turn) * oval.rx, z: oval.z + Math.sin(turn) * oval.rz, size: 0.5 + random() * 0.25 };
 });
-const holes = blocks.filter((block) => block.shape === "oval");
-const inside = (block, x, z) => ((x - block.x) / block.rx) ** 2 + ((z - block.z) / block.rz) ** 2 < 1;
+const holes = blocks.filter((block) => block.shape !== "box");
+const inside = (block, x, z) => curves.isCurve(block) ? curves.inside(block, x, z) : ((x - block.x) / block.rx) ** 2 + ((z - block.z) / block.rz) ** 2 < 1;
 const open = (x, z) => !holes.some((hole) => inside(hole, x, z));
 
 const wisps = Array.from({ length: 26 }, () => {
@@ -46,9 +60,9 @@ const outline = [
   ...Array.from({ length: 40 }, (_, i) => edges.minX + ((edges.maxX - edges.minX) * i) / 39).flatMap((x) => [{ x, z: edges.minZ - 0.5 }, { x, z: edges.maxZ + 0.7 }]),
   ...Array.from({ length: 24 }, (_, i) => edges.minZ + ((edges.maxZ - edges.minZ) * i) / 23).flatMap((z) => [{ x: edges.minX - 0.5, z }, { x: edges.maxX + 0.5, z }]),
 ].filter(({ x, z }) => open(x, z)).map((at) => ({ ...at, size: 0.85 + random() * 0.4 }));
-const rims = holes.flatMap((hole) => ringOf(hole, Math.round((hole.rx + hole.rz) * 4.6))).filter(({ x, z }) => x > edges.minX - side && x < edges.maxX + side && z > edges.minZ - side && z < edges.maxZ + side);
+const rims = holes.flatMap((hole) => ringOf(hole, Math.round((curves.isCurve(hole) ? (hole.maxX - hole.minX + hole.maxZ - hole.minZ) / 2 : hole.rx + hole.rz) * 4.6))).filter(({ x, z }) => x > edges.minX - side && x < edges.maxX + side && z > edges.minZ - side && z < edges.maxZ + side);
 const shore = [...outline, ...rims];
-const land = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ)}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ)}" fill="#fff"/>${holes.map((hole) => `<ellipse cx="${px(hole.x)}" cy="${pz(hole.z)}" rx="${hole.rx * across}" ry="${hole.rz * down}" fill="#000"/>`).join("")}`;
+const land = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ)}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ)}" fill="#fff"/>${holes.map((hole) => curves.isCurve(hole) ? `<path d="${curves.path(hole, px, pz)}" fill="#000"/>` : `<ellipse cx="${px(hole.x)}" cy="${pz(hole.z)}" rx="${hole.rx * across}" ry="${hole.rz * down}" fill="#000"/>`).join("")}`;
 const swells = Array.from({ length: 190 }, () => {
   const x = edges.minX + random() * (edges.maxX - edges.minX);
   const z = edges.minZ + random() * (edges.maxZ - edges.minZ);
@@ -60,7 +74,7 @@ const curls = Array.from({ length: 90 }, () => {
   return open(x, z) ? `<path d="M${px(x)} ${pz(z)} q12 -13 25 0 q9 -8 18 1" fill="none" stroke="#dbe4fb" stroke-width="4" stroke-linecap="round" opacity="0.85"/>` : "";
 }).join("");
 
-const loop = (hole) => Array.from({ length: 25 }, (_, i) => {
+const loop = (hole) => curves.isCurve(hole) ? alongCurve(hole, 25, 2.3) : Array.from({ length: 25 }, (_, i) => {
   const turn = (i / 25) * Math.PI * 2;
   return { x: hole.x + Math.cos(turn) * (hole.rx + 2.3), z: hole.z + Math.sin(turn) * (hole.rz + 2.2) };
 });
@@ -90,7 +104,7 @@ return { name, svg, width, height };
 const DUSK = ["#4d62ad", "#5579cc", "#5f9be0"];
 const STORM = ["#3f4f9c", "#4a68bd", "#5a8fd6"];
 await drawPictures([
-  fieldOf({ map: "cloudtop", name: "field-cloudtop.jpg", seed: 7075, sky: DUSK, around: (hole) => Math.abs(hole.x) < 8, approach: 4 }),
-  fieldOf({ map: "cloudtop2", name: "field-cloudtop-2.jpg", seed: 7076, sky: DUSK, around: (hole) => Math.abs(hole.x) < 8, approach: 4 }),
-  fieldOf({ map: "cloudtop3", name: "field-cloudtop-3.jpg", seed: 7077, sky: STORM, around: (hole) => Math.abs(hole.x) < 1, approach: 9 }),
+  fieldOf({ map: "cloudtop", name: "field-cloudtop.jpg", seed: 7075, sky: DUSK, around: (hole) => hole.shape !== "outline" && Math.abs(middleX(hole)) < 8, approach: 4 }),
+  fieldOf({ map: "cloudtop2", name: "field-cloudtop-2.jpg", seed: 7076, sky: DUSK, around: (hole) => hole.shape !== "outline" && Math.abs(middleX(hole)) < 8, approach: 4 }),
+  fieldOf({ map: "cloudtop3", name: "field-cloudtop-3.jpg", seed: 7077, sky: STORM, around: (hole) => hole.shape !== "outline" && Math.abs(middleX(hole)) < 1, approach: 9 }),
 ]);

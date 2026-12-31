@@ -1,3 +1,5 @@
+import { smoothLoop } from "./plainsCurve";
+
 /** A box on the ground, in the game's units: x runs right, z runs down the screen. */
 export type MapBox = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -9,7 +11,10 @@ export const FIELD_TOP = -8;
  * Ground nobody can stand on: thicket, cliff, wall, water or mesa, painted on the field. Fliers cross it in the air.
  * An oval is `rx` across and `rz` up and down from its middle.
  */
-export type Block = ({ shape: "box" } & MapBox) | { shape: "oval"; x: number; z: number; rx: number; rz: number };
+export type Block = ({ shape: "box" } & MapBox) | { shape: "oval"; x: number; z: number; rx: number; rz: number } | ({ shape: "curve" | "outline" } & Curve);
+export type Spot = { x: number; z: number };
+export type Curve = MapBox & { points: readonly Spot[] };
+type Drawn = readonly (readonly [number, number])[];
 
 /**
  * A map's own shape (docs/plains/plans/map-layouts.md). `edges`: the ground you can walk on, less its `blocks`. `art`:
@@ -53,14 +58,22 @@ export const FIRST_LAYOUT = layout(0, -11.4, 11.4, 9.3);
 const PAST_EDGE = 1;
 const TOUCHING = 1e-6;
 
+const boundsOf = (points: readonly Spot[]): MapBox => {
+  const xs = points.map(({ x }) => x);
+  const zs = points.map(({ z }) => z);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+};
+
 /**
  * A map as docs/plains/plans/map-layouts/layouts.mjs draws it: `w` by `d` units, with everything measured from its top
  * left corner (the fence is the top edge). `boxes` are `[x, z, w, d]` and `ovals` `[x, z, rx, rz]`. The map is centred
  * across and hangs from the fence; `at` turns any other spot on the drawing into the game's units.
  */
-export const drawnLayout = ({ round, w, d, boxes = [], ovals = [], crowd }: { round: number; w: number; d: number; boxes?: readonly (readonly [number, number, number, number])[]; ovals?: readonly (readonly [number, number, number, number])[]; crowd?: number }) => {
+export const drawnLayout = ({ round, w, d, boxes = [], ovals = [], curves = [], outline, crowd }: { round: number; w: number; d: number; boxes?: readonly (readonly [number, number, number, number])[]; ovals?: readonly (readonly [number, number, number, number])[]; curves?: readonly Drawn[]; outline?: Drawn; crowd?: number }) => {
   const at = (x: number, z: number) => ({ x: x - w / 2, z: z + FIELD_TOP });
   const shape = layout(round, -w / 2, w / 2, FIELD_TOP + d);
+  const pastEdge = (v: number, far: number) => (v <= TOUCHING ? v - PAST_EDGE : v >= far - TOUCHING ? v + PAST_EDGE : v);
+  const smooth = (points: Drawn) => smoothLoop(points.map(([x, z]) => at(pastEdge(x, w), pastEdge(z, d))));
   const blocks: Block[] = [
     ...boxes.map(([x, z, wide, deep]): Block => {
       const from = at(x <= TOUCHING ? x - PAST_EDGE : x, z <= TOUCHING ? z - PAST_EDGE : z);
@@ -68,6 +81,11 @@ export const drawnLayout = ({ round, w, d, boxes = [], ovals = [], crowd }: { ro
       return { shape: "box", minX: from.x, maxX: to.x, minZ: from.z, maxZ: to.z };
     }),
     ...ovals.map(([x, z, rx, rz]): Block => ({ shape: "oval", ...at(x, z), rx, rz })),
+    ...curves.map((drawn): Block => {
+      const points = smooth(drawn);
+      return { shape: "curve", ...boundsOf(points), points };
+    }),
+    ...(outline ? [{ shape: "outline", points: smooth(outline), minX: -w / 2 - PAST_EDGE, maxX: w / 2 + PAST_EDGE, minZ: FIELD_TOP - PAST_EDGE, maxZ: FIELD_TOP + d + PAST_EDGE } as const] : []),
   ];
   return { layout: { ...shape, blocks, ...(crowd === undefined ? {} : { crowd }) }, at };
 };

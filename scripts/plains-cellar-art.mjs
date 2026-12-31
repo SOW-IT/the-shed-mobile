@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { clippedTo } from "./lib/curveShape.mjs";
 import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
 
 const { PLAINS } = await load("shared/plains.ts");
@@ -55,7 +56,7 @@ const cellarField = () => {
     beans.push(`<g transform="rotate(${turn} ${a} ${b})" opacity="0.8"><ellipse cx="${a}" cy="${b}" rx="7" ry="4.6" fill="#6b4029"/><path d="M${a - 5} ${b} q5 3 10 0" fill="none" stroke="#a9754f" stroke-width="1.6"/></g>`);
   }
 
-  const boxes = blocks.filter((block) => block.shape === "box");
+  const boxes = blocks.filter((block) => block.shape !== "oval");
   const bricks = boxes.map((box) => {
     const parts = [`<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${MORTAR}"/>`];
     let row = 0;
@@ -66,9 +67,9 @@ const cellarField = () => {
         if (to > from) parts.push(`<rect x="${px(from)}" y="${pz(z)}" width="${(to - from) * across}" height="${0.43 * down}" rx="4" fill="${BRICK[Math.floor(random() * BRICK.length)]}"/>`);
       }
     }
-    return parts.join("");
+    return clippedTo(box, px, pz, parts.join(""), `stroke="${INK}" stroke-width="8" stroke-linejoin="round"`);
   });
-  const outlines = `<path d="${boxes.map((box) => `M${px(box.minX) - 3} ${pz(box.minZ) - 3} H${px(box.maxX) + 3} V${pz(box.maxZ) + 3} H${px(box.minX) - 3} Z`).join(" ")}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
+  const outlines = `<path d="${boxes.filter((box) => box.shape === "box").map((box) => `M${px(box.minX) - 3} ${pz(box.minZ) - 3} H${px(box.maxX) + 3} V${pz(box.maxZ) + 3} H${px(box.minX) - 3} Z`).join(" ")}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
   const lips = rooms.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${0.42 * down}" fill="${INK}" opacity="0.22"/>`).join("");
 
   const wall = [`<rect width="${width}" height="${horizon}" fill="${MORTAR}"/>`];

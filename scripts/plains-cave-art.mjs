@@ -13,6 +13,7 @@
 //   The Caverns 4's cave wisp, spiderling, Crystal Spider, Wisp ember and Spider silk are painted, so they're no
 //                       longer drawn here.
 //   node scripts/plains-cave-art.mjs
+import { clippedTo } from "./lib/curveShape.mjs";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,7 +98,7 @@ const caveField = (map) => {
   const pathZ = gates.length > 0 ? gates[0].z : (edges.minZ + edges.maxZ) / 2;
   const path = `M${px(art.minX)} ${pz(pathZ)} C${px(edges.minX / 2)} ${pz(pathZ) + 22} ${px(edges.maxX / 2)} ${pz(pathZ) - 22} ${px(art.maxX)} ${pz(pathZ)}`;
   const rock = blocks
-    .filter((block) => block.shape === "box")
+    .filter((block) => block.shape !== "oval")
     .map((block) => {
       const left = px(Math.max(block.minX, art.minX - 1));
       const right = px(Math.min(block.maxX, art.maxX + 1));
@@ -108,7 +109,7 @@ const caveField = (map) => {
         const y = top + 10 + random() * Math.max(10, bottom - top - 40);
         return `<path d="M${x} ${y} l26 10 l-8 24 l-28 -6 Z" fill="${random() > 0.5 ? "#5d567a" : "#443e5e"}"/>`;
       }).join("");
-      return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#4f486b" stroke="${INK}" stroke-width="5"/>${facets}`;
+      return clippedTo(block, px, pz, `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#4f486b" stroke="${INK}" stroke-width="5"/>${facets}`, `stroke="${INK}" stroke-width="5"`);
     })
     .join("");
   const stones = Array.from({ length: 34 }, () => {

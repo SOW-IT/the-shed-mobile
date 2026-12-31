@@ -44,6 +44,8 @@ export function installShadowArt() {
       if (block.shape === "oval") {
         to.moveTo(x(block.x + dx + block.rx), y(block.z + dz));
         to.ellipse(x(block.x + dx), y(block.z + dz), unit * block.rx, deep * block.rz, 0, 0, Math.PI * 2);
+      } else if (globalThis.curves.isCurve(block)) {
+        to.addPath(new Path2D(globalThis.curves.path(block, (v) => x(v + dx), (v) => y(v + dz), 10)));
       } else to.rect(x(block.minX + dx), y(block.minZ + dz), unit * (block.maxX - block.minX), deep * (block.maxZ - block.minZ));
     };
     const offTheWalls = () => {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { clippedTo } from "./lib/curveShape.mjs";
 import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
 
 const { PLAINS } = await load("shared/plains.ts");
@@ -64,17 +65,19 @@ const templeField = () => {
     }).join(" ");
     return `<g opacity="0.5"><ellipse cx="${a}" cy="${b}" rx="${rx}" ry="${ry}" fill="none" stroke="#d6ece4" stroke-width="7"/><ellipse cx="${a}" cy="${b}" rx="${rx * 0.6}" ry="${ry * 0.6}" fill="#5e918f" stroke="${GOLD}" stroke-width="5"/><path d="${swirl}" fill="none" stroke="#d6ece4" stroke-width="6" stroke-linecap="round"/>${petals}</g>`;
   };
-  const boxes = blocks.filter((block) => block.shape === "box");
-  const paths = (inset) => boxes.map((box) => `M${px(box.minX) + inset} ${pz(box.minZ) + inset} H${px(box.maxX) - inset} V${pz(box.maxZ) - inset} H${px(box.minX) + inset} Z`).join(" ");
-  const faces = boxes.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${WALL_TOP}"/>`).join("");
+  const boxes = blocks.filter((block) => block.shape !== "oval");
+  const paths = (inset) => boxes.filter((box) => box.shape === "box").map((box) => `M${px(box.minX) + inset} ${pz(box.minZ) + inset} H${px(box.maxX) - inset} V${pz(box.maxZ) - inset} H${px(box.minX) + inset} Z`).join(" ");
+  const faces = boxes.map((box) => clippedTo(box, px, pz, `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${WALL_TOP}"/>`, `stroke="${INK}" stroke-width="8" stroke-linejoin="round"`)).join("");
   const outlines = `<path d="${paths(-3)}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
   const wallStones = [];
   for (const box of boxes) {
+    const stones = [];
     for (let z = box.minZ + 0.25; z < box.maxZ - 0.3; z += 1.05) {
       for (let x = Math.max(box.minX, art.minX) + 0.15 + random() * 0.4; x < box.maxX - 0.9; x += 1.55) {
-        wallStones.push(`<rect x="${px(x)}" y="${pz(z)}" width="${Math.min(1.35, box.maxX - x - 0.1) * across}" height="${0.8 * down}" rx="6" fill="${random() < 0.5 ? "#456874" : "#3b5a66"}" stroke="${WALL_LINE}" stroke-width="2"/>`);
+        stones.push(`<rect x="${px(x)}" y="${pz(z)}" width="${Math.min(1.35, box.maxX - x - 0.1) * across}" height="${0.8 * down}" rx="6" fill="${random() < 0.5 ? "#456874" : "#3b5a66"}" stroke="${WALL_LINE}" stroke-width="2"/>`);
       }
     }
+    wallStones.push(clippedTo(box, px, pz, stones.join("")));
   }
   const lips = rooms.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${0.42 * down}" fill="${INK}" opacity="0.2"/>`).join("");
   const horizon = pz(edges.minZ);

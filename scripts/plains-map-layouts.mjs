@@ -5,6 +5,8 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
+import { curveShape } from "./lib/curveShape.mjs";
+import { isCurvedDrawing, kindsOf, layoutOf } from "./lib/drawnMap.mjs";
 import { AREAS, BLOCK_KINDS, LAYOUTS, LEVELS, ROADS, TODAY, walkable, WORLD, WORLD_TODAY } from "../docs/plains/plans/map-layouts/layouts.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "../docs/plains/plans/map-layouts");
@@ -14,6 +16,17 @@ const BOSS = "#d6453d";
 const SIGN = "#f2b632";
 const FONT = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
 const TODAY_AREA = walkable(TODAY);
+const { runnerImport } = await import("vite");
+const shared = async (file) => (await runnerImport(join(HERE, "../../../..", file), { configFile: false, logLevel: "silent" })).module;
+const { drawnLayout } = await shared("shared/plainsLayout.ts");
+const { groundShare } = await shared("shared/plainsGround.ts");
+const curves = curveShape();
+const curvesIn = (map) => {
+  if (!isCurvedDrawing(map)) return [];
+  const { layout } = layoutOf(map, drawnLayout);
+  const kinds = kindsOf(map);
+  return layout.blocks.flatMap((block, i) => (curves.isCurve(block) ? [{ block, kind: kinds[i], fromLeft: layout.edges.minX, fromTop: layout.edges.minZ }] : []));
+};
 
 const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const n = (value) => Math.round(value * 10) / 10;
@@ -62,10 +75,12 @@ const treesOf = (map) => {
   const want = map.id === "outpost" ? 4 : 6;
   const keepOff = [...map.gates, ...(map.signpost ? [map.signpost] : [])];
   const trees = [];
+  const curved = curvesIn(map);
   for (let i = 0; i < 600 && trees.length < want; i++) {
     const p = { x: 3 + random() * (map.w - 6), z: 3 + random() * (map.d - 6) };
     if (map.blocks.some((b) => toBlock(p, b) < 3)) continue;
     if (map.ovals.some((o) => ((p.x - o.x) / (o.rx + (o.kind === "snow" ? 0.6 : 3))) ** 2 + ((p.z - o.z) / (o.rz + (o.kind === "snow" ? 0.6 : 3))) ** 2 < 1)) continue;
+    if (curved.some(({ block, fromLeft, fromTop }) => curves.inside(block, p.x + fromLeft, p.z + fromTop, 3))) continue;
     if (keepOff.some((spot) => Math.hypot(spot.x - p.x, spot.z - p.z) < 2.4)) continue;
     if (map.boss && Math.hypot(map.boss.x - p.x, map.boss.z - p.z) < 4.5) continue;
     if ((map.labels ?? []).some((label) => Math.hypot(label.x - p.x, label.z - p.z) < 2.4)) continue;
@@ -87,6 +102,7 @@ const mapSvg = (map, s, { detail, ghost }) => {
   const D = map.d * s;
   const text = detail ? 21 : 15;
   const parts = [];
+  if (isCurvedDrawing(map)) parts.push(`<clipPath id="map-${map.id}"><rect x="0" y="0" width="${W}" height="${D}"/></clipPath>`);
   parts.push(`<rect x="0" y="${-1.1 * s}" width="${W}" height="${1.1 * s}" fill="#cfe9f5"/>`);
   if (map.sea) parts.push(`<rect x="0" y="${D}" width="${W}" height="${1.3 * s}" fill="#6bb7e0"/><path d="M0 ${D + 0.35 * s} H${W}" stroke="#fff" stroke-width="${0.16 * s}" stroke-dasharray="${0.9 * s} ${0.5 * s}" opacity="0.8"/>`);
   parts.push(`<rect x="0" y="0" width="${W}" height="${D}" fill="${area.ground}"/>`);
@@ -95,6 +111,7 @@ const mapSvg = (map, s, { detail, ghost }) => {
   for (const o of map.ovals.filter((oval) => oval.kind === "snow")) parts.push(`<ellipse cx="${o.x * s}" cy="${o.z * s}" rx="${o.rx * s}" ry="${o.rz * s}" fill="#fff" stroke="#9fb4c2" stroke-width="2" stroke-dasharray="6 5"/>`);
   for (const b of map.blocks) parts.push(`<rect x="${b.x * s}" y="${b.z * s}" width="${b.w * s}" height="${b.d * s}" fill="${BLOCK_KINDS[b.kind].fill}" stroke="${INK}" stroke-width="2"/>`);
   for (const o of map.ovals.filter((oval) => oval.kind !== "snow")) parts.push(`<ellipse cx="${o.x * s}" cy="${o.z * s}" rx="${o.rx * s}" ry="${o.rz * s}" fill="${BLOCK_KINDS[o.kind].fill}" stroke="${INK}" stroke-width="2"/>`);
+  for (const { block, kind, fromLeft, fromTop } of curvesIn(map)) parts.push(`<path d="${curves.path(block, (x) => (x - fromLeft) * s, (z) => (z - fromTop) * s, -1)}" fill="${BLOCK_KINDS[kind].fill}" stroke="${INK}" stroke-width="2" clip-path="url(#map-${map.id})"/>`);
   for (const tree of treesOf(map)) parts.push(`<circle cx="${n(tree.x * s)}" cy="${n(tree.z * s)}" r="${0.55 * s}" fill="${TREE_FILL[map.area]}" stroke="${INK}" stroke-width="1.5"/>`);
   parts.push(`<rect x="0" y="0" width="${W}" height="${D}" fill="none" stroke="${INK}" stroke-width="3"/>`);
   parts.push(`<path d="M0 0 H${W}" stroke="#8a5a2b" stroke-width="5" stroke-dasharray="3 9"/>`);
@@ -150,7 +167,7 @@ const wrap = (text, chars) => {
 };
 
 const sizeLine = (map) => {
-  const share = Math.round((walkable(map) / TODAY_AREA) * 100);
+  const share = Math.round((isCurvedDrawing(map) ? groundShare(layoutOf(map, drawnLayout).layout) : walkable(map) / TODAY_AREA) * 100);
   return `${n(map.w)} × ${n(map.d)} units, ${share}% of today's ground`;
 };
 
@@ -183,7 +200,7 @@ const legend = (x, y, size, kinds, withGhost) => {
   return { svg: parts.join("\n"), bottom: cy + size };
 };
 
-const kindsIn = (maps) => Object.keys(BLOCK_KINDS).filter((kind) => maps.some((map) => [...map.blocks, ...map.ovals].some((shape) => shape.kind === kind)));
+const kindsIn = (maps) => Object.keys(BLOCK_KINDS).filter((kind) => maps.some((map) => [...map.blocks, ...map.ovals, ...(map.curves ?? []), ...(map.outline ? [map.outline] : [])].some((shape) => shape.kind === kind)));
 
 const WIDTH = 1240;
 const page = (height, body) =>
