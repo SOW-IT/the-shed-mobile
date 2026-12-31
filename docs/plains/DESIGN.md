@@ -4598,3 +4598,37 @@ EXP is before `killExpShare`, as in `monsterExp`.
   antlion now lies on its back; the frost tuft lost its hair tie and the antlion jaw became a slim hooked pincer. Lit
   bodies: `snow-fox-body` (`snowyDusk`) and `desert-antlion-body`; The Caverns 1 isn't painted.
 - **Files**: 4 (2 sheets, 2 lit bodies).
+
+## Lv. 60 and 64 as built (31 Dec 2026, `feat/plains-monsters-60-64`)
+
+The last two levels no ordinary monster had anywhere, both packed. Every level from 9 to 75 now has one on some map.
+
+| Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pangolin | 60 | The Caverns 3, The Caverns 4 | 11,300, 55,344 | 125-140 | 1,093 | Pangolin scale, 2 coins | `sniff` | `fan`, 140-157 |
+| Cave toad | 64 | The Caverns 4 | 15,000, 74,809 | 130-146 | 1,450 | Toad spawn, 2 coins | `flop` | `breath`, 145-160 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the quartz tortoise and the cave wisp for the pangolin, the spiderling and the stalagmite for the
+  cave toad, on HP listed and in play, touch and EXP. Spoils at their neighbours' chance and price. Neither chases faster
+  than its faster neighbour; their moves hit within their neighbours'.
+- **Moves**: existing kinds that no other ordinary monster on their maps has (The Caverns 3: the crab's lunge, the boulder
+  bug's charge, the tortoise's star; The Caverns 4: charge, throw, the spiderling's lunge and web, the stalagmite's leap).
+  The pangolin flicks three scales in a fan 5 long after 0.9 s, as the tile gecko does on The Terraces; the cave toad
+  croaks a cone 3 long in front of it after 1 s. Walking aside as the mark shows dodges each (tested).
+- **Walks**, each new: the pangolin walks, then stops to dip its snout (`sniff`, leaning forward); the cave toad sits,
+  then flops forward in one big slow hop (`flop`, leaning into it). Each averages its own speed.
+- **Where they live**: by the rule of thumb from The Caverns 1 (a map's own kind only where its quests stay within about
+  30% of main, otherwise a guest), both are own kinds. Quests alone are 11% to 13% slower on The Caverns 3 and 19% to
+  21% on The Caverns 4. The pangolin is not on The Desert 3, though Lv. 60 is a gap there: as its own kind the vulture
+  quests were up to three times as long, and as a third guest beside the boulder bug and quartz tortoise still 38% to
+  45%. The Desert 3's Lv. 60 and 61 stay open.
+- **Older apps**: set 10 (`MONSTER_SET` 10).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet: the toad was navy on a navy
+  outline and sank into the cave floor, so it became a mid violet with the usual slate outline; its beaten pose became
+  belly up with light crosses for eyes and its spots showing; the toad spawn's ringed dots read as eyeballs, so they
+  became plain dots in clear aqua jelly; the pangolin scale looked like a chestnut, then a seed, and became a smooth
+  rounded plate.
+- **Light**: The Caverns aren't painted, so no lit bodies.
+- **Files**: 2 (2 sheets).

@@ -292,6 +292,8 @@ describe("levels and EXP", () => {
       jackal: 151,
       "snow-fox": 353,
       antlion: 468,
+      pangolin: 1093,
+      "cave-toad": 1450,
       "giant-snail": 190,
       "giant-monkey": 580,
       "giant-bull": 830,

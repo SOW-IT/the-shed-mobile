@@ -172,6 +172,8 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   jackal: "mid",
   "snow-fox": "mid",
   antlion: "mid",
+  pangolin: "mid",
+  "cave-toad": "mid",
   pigeon: "small",
   "mop-bucket": "mid",
   "sky-jelly": "mid",

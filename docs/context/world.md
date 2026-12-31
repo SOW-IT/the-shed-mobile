@@ -383,9 +383,10 @@ glow-worms, with antlions as guests), through **The Lantern Camp** to The Cavern
 glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
 guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
-newts, crystal crabs, boulder bugs and quartz tortoises that fling shards) is
-beyond it, and The Caverns 4 (Lv. 60-65, boulder bugs, cave wisps, spiderlings,
-stalagmites that spring onto you, and the **Crystal Spider**) beyond
+newts, crystal crabs, boulder bugs, quartz tortoises that fling shards and
+pangolins that flick their scales) is beyond it, and The Caverns 4 (Lv. 60-65,
+boulder bugs, cave wisps, spiderlings, stalagmites that spring onto you,
+pangolins, cave toads that croak at you, and the **Crystal Spider**) beyond
 that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
 island by dashed tunnels.
 _Avoid_: cave, dungeon, underground (as its name)
@@ -645,7 +646,7 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026), set 9 the snow fox and antlion (31 Dec 2026), set 10 the pangolin and cave toad (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Guest**:

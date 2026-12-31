@@ -48,6 +48,14 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-caverns1"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-caverns4"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-caverns4"
 - openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-highlands1&mood=off"
 - extendedWaitUntil:
     visible:
