@@ -281,8 +281,8 @@ export const NavMenu = ({
   const { isAuthenticated } = useConvexAuth();
   const signOut = useSignOut();
   const me = useQuery(api.directory.me);
-  const inReapGroup = useQuery(api.reapGroups.belongs, isAuthenticated ? {} : "skip");
-  const viewer = navViewer(isAuthenticated, me, inReapGroup);
+  const reap = useQuery(api.reapGroups.menu, isAuthenticated ? {} : "skip");
+  const viewer = navViewer(isAuthenticated, me, reap?.inGroup);
   const reimbursementsBadge = useReimbursementsBadge();
   const designRequestsBadge = useStaffWaitingBadge(api.designRequests.waitingOnMe);
   const eventRequestsBadge = useStaffWaitingBadge(api.eventRequests.waitingOnMe);
@@ -308,7 +308,9 @@ export const NavMenu = ({
             ? grievancesBadge
             : key === "music"
               ? musicRequestsBadge
-              : 0;
+              : key === "reap"
+                ? (reap?.news ?? 0)
+                : 0;
 
   const go = (key: NavKey) => {
     onNavigate?.();

@@ -19,12 +19,12 @@ export const placesIn = (ctx: Ctx, groupId: GroupId, status: Place["status"]): P
     .withIndex("by_groupId_and_status", (q) => q.eq("groupId", groupId).eq("status", status))
     .take(REAP_LIMITS.people);
 
-export const placesOf = (ctx: Ctx, memberId: MemberId): Promise<Place[]> =>
+export const placesOf = (ctx: Ctx, memberId: MemberId, most: number = REAP_LIMITS.groups): Promise<Place[]> =>
   ctx.db
     .query("reapGroupPeople")
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .order("desc")
-    .take(REAP_LIMITS.groups);
+    .take(most);
 
 async function eachPlaceOf(ctx: MutationCtx, memberId: MemberId, move: (place: Place) => Promise<void>) {
   for (let places = await placesOf(ctx, memberId); places.length > 0; places = await placesOf(ctx, memberId)) {
@@ -37,6 +37,9 @@ export const takeOutOfReapGroups = (ctx: MutationCtx, memberId: MemberId) =>
 
 export const moveReapGroups = (ctx: MutationCtx, from: MemberId, into: MemberId) =>
   eachPlaceOf(ctx, from, async (place) => {
+    for (const invited of place.isLeader ? await placesIn(ctx, place.groupId, "invited") : []) {
+      if (invited.invitedBy === from) await ctx.db.patch("reapGroupPeople", invited._id, { invitedBy: into });
+    }
     const kept = await placeOf(ctx, place.groupId, into);
     if (!kept) {
       await ctx.db.patch("reapGroupPeople", place._id, { memberId: into });

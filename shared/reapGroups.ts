@@ -1,7 +1,7 @@
 export const REAP_LIMITS = {
   name: 60,
   people: 200,
-  groups: 100,
+  groups: 200,
   studies: 50,
   results: 20,
   searchMin: 2,
