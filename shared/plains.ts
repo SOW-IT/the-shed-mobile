@@ -3689,7 +3689,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Caverns 1",
     layout: CAVERNS_1.layout,
     recommended: [48, 50],
-    monsters: ["glow-worm", "glow-worm", "antlion"],
+    monsters: ["glow-worm", "glow-worm", "glow-worm", "antlion"],
+    guests: ["antlion"],
     start: CAVERNS_1.at(27, 6.6),
     portals: [
       { to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" },

@@ -66,7 +66,7 @@ const NEW: readonly Row[] = [
   { set: 8, kind: "canopic-jar", level: 28, map: "ruins2", below: "cairn", above: "scarab", coins: 1, move: "star", off: 2.6, period: 1700, tips: false },
   { set: 8, kind: "jackal", level: 32, map: "ruins3", below: "gargoyle", above: "asp", coins: 2, move: "charge", off: 3.5, period: 1300, tips: true },
   { set: 9, kind: "snow-fox", level: 44, map: "mountains3", below: "snow-penguin", above: "snowman", coins: 2, move: "lunge", off: 2.6, period: 1500, tips: true },
-  { set: 9, kind: "antlion", level: 48, map: "desert1", also: ["caverns1"], below: "scorpion", above: "tumbleweed", coins: 2, move: "breath", off: 2, period: 1200, tips: false },
+  { set: 9, kind: "antlion", level: 48, map: "desert1", below: "scorpion", above: "tumbleweed", coins: 2, move: "breath", off: 2, period: 1200, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
   { set: 2, before: "2.17.331", hunts: [["forest1", 8, 0], ["forest3", 2, 1]] },

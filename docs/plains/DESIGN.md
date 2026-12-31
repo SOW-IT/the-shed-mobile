@@ -4570,7 +4570,7 @@ Two more of the levels no ordinary monster had anywhere, both packed (one sheet 
 | Monster | Lv. | Maps | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Snow fox | 44 | The Mountains 3 | 3,080, 14,589 | 93-104 | 353 | Frost tuft, 2 coins | `pounce` | `lunge`, 104-116 |
-| Antlion | 48 | The Desert 1, The Caverns 1 | 4,250, 20,926 | 101-114 | 468 | Antlion jaw, 2 coins | `dig` | `breath`, 96-108 |
+| Antlion | 48 | The Desert 1 (The Caverns 1 as a guest) | 4,250, 20,926 | 101-114 | 468 | Antlion jaw, 2 coins | `dig` | `breath`, 96-108 |
 
 EXP is before `killExpShare`, as in `monsterExp`.
 
@@ -4585,9 +4585,12 @@ EXP is before `killExpShare`, as in `monsterExp`.
   of it after 0.9 s. Walking aside as the mark shows dodges each (tested).
 - **Walks**, each new: the fox pounces in two springs, leaning into each (`tiltsForward`), then stands; the antlion digs
   along in three short shuffles, rocking from side to side, with no lift. Each averages its own speed.
-- **The antlion lives on two maps** as its own kind (not a guest), so `plainsNewMonsters.test.ts` takes an `also` list
-  for it: listed there, at a level both maps recommend, with a move no other monster on either has. The Caverns 1 lists
-  two glow-worms to the antlion.
+- **The antlion is a guest in The Caverns 1** (its own kind only in The Desert 1). As one of the map's own kinds it took
+  the spare places at Lv. 48 and made the glow-worm quests up to 50% slower alone; as a guest it keeps one place, and
+  the map lists three glow-worms to it so its share is one at every level. Those quests are now 20% slower than before
+  at every level, the antlion's one place of six. The rule from here on: a new monster is one of a map's own kinds only
+  where its quests stay within about 30%, otherwise a guest there. `plainsNewMonsters.test.ts` keeps its `also` list
+  for a new monster that is a map's own kind on two maps.
 - **Older apps**: set 9 (`MONSTER_SET` 9).
 - **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet: the fox's outline was too thin and
   it washed out on unlit snow, so it got a heavier outline and blue-grey shading; the antlion was a tan lump on the sand,

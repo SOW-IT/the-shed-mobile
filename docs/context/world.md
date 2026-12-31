@@ -379,7 +379,7 @@ _Avoid_: dig, tunnel
 **The Caverns**:
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
-glow-worms and antlions), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
+glow-worms, with antlions as guests), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
 glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
 guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale

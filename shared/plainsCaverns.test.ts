@@ -77,7 +77,8 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
   });
 
   test("one kind of monster, the glow-worm: Lv. 49, it inches, it glows, spits glow from a few steps off, and its spoil is a glow sac", () => {
-    expect(PLAINS.caverns1.monsters).toEqual(["glow-worm", "glow-worm", "antlion"]);
+    expect(PLAINS.caverns1.monsters).toEqual(["glow-worm", "glow-worm", "glow-worm", "antlion"]);
+    expect(PLAINS.caverns1.guests).toEqual(["antlion"]);
     const worm = MONSTERS["glow-worm"];
     expect(worm).toMatchObject({ level: 49, gait: "inch", glows: true, spoil: { id: "glow-sac", chance: 0.025 } });
     expect(worm.move).toMatchObject({ kind: "throw", minRange: 2.5, triggerRange: 5 });
