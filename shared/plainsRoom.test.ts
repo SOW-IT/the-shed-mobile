@@ -585,6 +585,21 @@ describe("the map room", () => {
     }
   });
 
+  test("a save says which of the map's kinds the phone can't see, so a quest asking for one counts its other kills (31 Dec 2026)", async () => {
+    const { room, join, step, field, saves } = setup();
+    await join("a");
+    const f = field();
+    const me = f.fighters.a;
+    f.monsters = [{ ...f.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+    f.respawns = Array.from({ length: 20 }, () => Infinity);
+    me.heading = 0;
+    await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+    step(10);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves[0].claim).toMatchObject({ kills: 1, killsBy: { "green-snail": 1 }, unseen: ["sprout"] });
+  });
+
   test("one player's stuck save holds up only their own leave, not anyone else's (agy on #764)", async () => {
     const { room, join, step, field, saves, closed } = setup({ stuckFor: "a", joined: (id) => ({ name: id, look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, hp: 10 }) });
     await join("a");
