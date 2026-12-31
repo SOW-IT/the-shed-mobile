@@ -92,14 +92,15 @@ type MeForNav =
   | null
   | undefined;
 
-export const navViewer = (signedIn: boolean, me: MeForNav, inReapGroup = false): NavViewer => {
+export const navViewer = (signedIn: boolean, me: MeForNav): NavViewer => {
   const isStaff = signedIn && !!me?.profile;
-  const isLeader = isStaff && (!!me?.isAdmin || !!me?.profile?.assignments?.length);
+  const isCampusLeader = isStaff && !!me?.isCampusLeader;
+  const hasRole = !!me?.isAdmin || !!me?.profile?.assignments?.length;
   return {
     signedIn,
     isStaff,
-    hasReap: isLeader || (signedIn && inReapGroup),
-    isCampusLeader: isStaff && !!me?.isCampusLeader,
+    hasReap: isStaff && hasRole && !isCampusLeader,
+    isCampusLeader,
     canAdmin: signedIn && !!me?.isAdmin,
     canAnnounce: isStaff && !!me?.isAdmin,
     canMentoring: isStaff && !!(me?.isAdmin || me?.isMentor),
