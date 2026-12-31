@@ -17,7 +17,7 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/reap-meetings-form"
 - tapOn: "Add meeting"
 - extendedWaitUntil:
-    visible: "1 person came"
+    visible: "Change .*, 1 person came"
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: "${OUT}/reap-meetings-group"
