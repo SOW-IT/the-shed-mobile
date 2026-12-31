@@ -1638,6 +1638,22 @@ export default defineSchema({
     .index("by_groupId_and_status", ["groupId", "status"])
     .index("by_memberId", ["memberId"]),
 
+  studyNotes: defineTable({
+    groupId: v.id("reapGroups"),
+    memberId: v.id("attendanceMembers"),
+    userId: v.id("users"),
+    studyId: v.id("studies"),
+    partId: v.string(),
+    questionId: v.string(),
+    question: v.string(),
+    text: v.string(),
+    shared: v.boolean(),
+  })
+    .index("by_groupId_and_studyId_and_memberId_and_questionId", ["groupId", "studyId", "memberId", "questionId"])
+    .index("by_groupId_and_studyId_and_shared", ["groupId", "studyId", "shared"])
+    .index("by_memberId", ["memberId"])
+    .index("by_userId", ["userId"]),
+
   teamJobs: defineTable({
     year: v.number(),
     job: v.union(...TEAM_JOBS.map((job) => v.literal(job))),

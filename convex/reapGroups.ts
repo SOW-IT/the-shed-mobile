@@ -48,7 +48,7 @@ const cleanName = (raw: string): string => {
 
 const newToken = (): string => `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, "").slice(0, 40);
 
-const nameOf = async (ctx: Ctx, member: Member): Promise<string> => {
+export const nameOf = async (ctx: Ctx, member: Member): Promise<string> => {
   const profile = await latestProfileOfMember(ctx, member._id);
   return profile ? staffDisplayName(profile, member.name) : member.name;
 };
@@ -83,7 +83,7 @@ const requireGroup = async (ctx: Ctx, groupId: Id<"reapGroups">): Promise<Group>
   return group;
 };
 
-const requireOpen = (group: Group) => {
+export const requireOpen = (group: Group) => {
   if (group.endedAt !== undefined) throw new ConvexError("This group has ended, so it can only be read.");
 };
 
@@ -97,7 +97,7 @@ const requireGroupLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">) =
   return { group, me };
 };
 
-const groupForMe = async (ctx: Ctx, rawId: string) => {
+export const groupForMe = async (ctx: Ctx, rawId: string) => {
   const groupId = ctx.db.normalizeId("reapGroups", rawId);
   const me = groupId && (await myMember(ctx));
   if (!me) return null;
@@ -105,7 +105,7 @@ const groupForMe = async (ctx: Ctx, rawId: string) => {
   return group && place ? { group, place, me } : null;
 };
 
-const studyIdsOf = (group: Group) => (group.studyId ? [group.studyId, ...group.pastStudyIds] : group.pastStudyIds);
+export const studyIdsOf = (group: Group) => (group.studyId ? [group.studyId, ...group.pastStudyIds] : group.pastStudyIds);
 
 const pickedStudy = async (ctx: Ctx, studyId: Id<"studies">) => {
   const study = await ctx.db.get("studies", studyId);

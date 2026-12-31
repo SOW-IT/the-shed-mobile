@@ -5,6 +5,7 @@ export const REAP_LIMITS = {
   studies: 50,
   results: 20,
   searchMin: 2,
+  note: 4000,
 } as const;
 
 export class ReapError extends Error {}
