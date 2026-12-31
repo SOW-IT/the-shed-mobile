@@ -6,7 +6,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { sydneyDayKey } from "@shared/calendar";
 import { DateInput } from "@/components/DateInputs";
-import { Btn, Checkbox, ConfirmDialog, ErrorBanner, LoadingState, Muted, SectionTitle, Select, Sheet, useUnsavedInSheet } from "@/components/ui";
+import { Btn, Checkbox, ConfirmDialog, EmptyState, ErrorBanner, LoadingState, Muted, SectionTitle, Select, Sheet, useUnsavedInSheet } from "@/components/ui";
 import { spacing } from "@/theme";
 import { useAttempt } from "./useAttempt";
 
@@ -28,6 +28,11 @@ const Form = ({ saved, groupId, meetingId, onClose }: Props & { saved: Saved }) 
   const [came, setCame] = useState<ReadonlySet<Id<"attendanceMembers">>>(startCame);
   const [deleting, setDeleting] = useState(false);
   useUnsavedInSheet(date !== (saved.date ?? today) || part !== startPart || came.size !== startCame.size || [...came].some((memberId) => !startCame.has(memberId)));
+  const unlessSaving =
+    <T,>(change: (value: T) => void) =>
+    (value: T) => {
+      if (!busy) change(value);
+    };
   const toggle = (memberId: Id<"attendanceMembers">) => {
     const next = new Set(came);
     if (!next.delete(memberId)) next.add(memberId);
@@ -40,12 +45,12 @@ const Form = ({ saved, groupId, meetingId, onClose }: Props & { saved: Saved }) 
   return (
     <View style={styles.form}>
       <ErrorBanner message={error} />
-      <DateInput label="Day" value={date} max={today} onChange={setDate} />
-      {parts.length > 0 ? <Select label="What you covered" value={part} options={[{ value: NO_PART, label: "None of the study" }, ...parts]} onSelect={setPart} /> : null}
+      <DateInput label="Day" value={date} max={today} onChange={unlessSaving(setDate)} />
+      {parts.length > 0 ? <Select label="What you covered" value={part} options={[{ value: NO_PART, label: "None of the study" }, ...parts]} onSelect={unlessSaving(setPart)} /> : null}
       <SectionTitle>Who came</SectionTitle>
       <View>
         {saved.people.map(({ memberId, name }) => (
-          <Checkbox key={memberId} label={name} checked={came.has(memberId)} onToggle={() => toggle(memberId)} />
+          <Checkbox key={memberId} label={name} checked={came.has(memberId)} onToggle={() => unlessSaving(toggle)(memberId)} />
         ))}
       </View>
       <Muted>Meetings show on the profiles of those who came, and not on the calendar or in Insights.</Muted>
@@ -69,6 +74,7 @@ const Body = (props: Props) => {
   const live = useQuery(api.reapMeetings.form, { groupId: props.groupId, meetingId: props.meetingId });
   const [opened, setOpened] = useState<Saved | null>(null);
   if (live && !opened) setOpened(live);
+  if (live === null && !opened) return <EmptyState icon="calendar-outline" title="This meeting isn't here any more" message="Someone may have just deleted it." />;
   return opened ? <Form {...props} saved={opened} /> : <LoadingState />;
 };
 

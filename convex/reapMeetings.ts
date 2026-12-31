@@ -112,10 +112,10 @@ const requireDay = (raw: string) => {
 const coveredPart = async (ctx: MutationCtx, group: Doc<"reapGroups">, before: Meeting["covered"], picked: { studyId: Id<"studies">; partId: string } | null) => {
   if (!picked) return undefined;
   const { studyId, partId } = picked;
-  const part = studyIdsOf(group).includes(studyId) ? (await partsOf(ctx, studyId)).find((one) => one.partId === partId) : undefined;
-  if (part) return { studyId, ...part };
   if (before?.studyId === studyId && before.partId === partId) return before;
-  throw new ConvexError("That part isn't in the study any more. Pick another.");
+  const part = studyIdsOf(group).includes(studyId) ? (await partsOf(ctx, studyId)).find((one) => one.partId === partId) : undefined;
+  if (!part) throw new ConvexError("That part isn't in the study any more. Pick another.");
+  return { studyId, ...part };
 };
 
 export const save = mutation({
@@ -135,7 +135,10 @@ export const save = mutation({
     const covered = await coveredPart(ctx, group, before?.covered, args.covered);
     const already = before ? await peopleAt(ctx, before._id) : [];
     const allowed = new Set([...(await placesIn(ctx, group._id, "in")), ...already].map(({ memberId }) => memberId));
-    const came = new Set(args.came.filter((memberId) => allowed.has(memberId)));
+    if (args.came.some((memberId) => !allowed.has(memberId))) {
+      throw new ConvexError("Someone you ticked has left the group or been merged. Close this and open it again.");
+    }
+    const came = new Set(args.came);
     const fields = { date, covered, came: came.size };
     if (before) await ctx.db.patch("reapMeetings", before._id, fields);
     const meetingId = before?._id ?? (await ctx.db.insert("reapMeetings", { groupId: group._id, ...fields }));

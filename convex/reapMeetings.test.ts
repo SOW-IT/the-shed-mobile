@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sydneyDayKey } from "../shared/calendar";
+import { REAP_LIMITS } from "../shared/reapGroups";
 import type { StudyPart } from "../shared/studies";
 import { ADMIN, asUser, campusSetup, DAY, LEADER, memberOf, pinClock, STAFF, type T, USYD } from "../test/convexFixture";
 import { api } from "./_generated/api";
@@ -92,14 +93,32 @@ describe("a group's meetings", () => {
   test("changing one changes who came and keeps someone who has since left", async () => {
     const base = await setup();
     const { t, annAs, ann, bo, groupId } = base;
-    const outsider = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Cy Ng" });
-    const meetingId = await met(base, [ann, bo, outsider]);
+    const meetingId = await met(base, [ann, bo]);
     expect(await tickedOn(base, meetingId)).toEqual(["Ann Lee", "Bo Tan"]);
     await annAs.mutation(api.reapGroups.leave, { groupId });
     await met(base, [ann], { meetingId });
     expect(await tickedOn(base, meetingId)).toEqual(["Ann Lee"]);
     expect(await listed(base, base.leader)).toMatchObject([{ came: 1 }]);
     expect(await listed(base, annAs)).toEqual([]);
+  });
+
+  test("a form left open while someone it ticks is merged can't wipe their attendance", async () => {
+    const base = await setup();
+    const { t, ann, bo } = base;
+    const meetingId = await met(base, [bo]);
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.merge, { removeId: bo, keep: { memberId: ann }, resolutions: { name: "keep" } });
+    const gone = (await t.run((ctx) => ctx.db.get("attendanceMembers", bo))) === null ? bo : ann;
+    await expect(met(base, [gone], { meetingId })).rejects.toThrow(/left the group or been merged/);
+    expect(await tickedOn(base, meetingId)).toHaveLength(1);
+  });
+
+  test("renaming a part doesn't rewrite the meetings that covered it", async () => {
+    const base = await setup();
+    const covered = { studyId: base.studyId, partId: "p1" };
+    const meetingId = await met(base, [], { covered });
+    await setParts(base.t, [{ ...parts[0], title: "Fruit" }]);
+    await met(base, [base.bo], { covered, meetingId });
+    expect(await listed(base, base.leader)).toMatchObject([{ part: "Part 1: The vine", came: 1 }]);
   });
 
   test("a part since taken out of the study stays on its meeting, and can't be picked for another", async () => {
@@ -223,6 +242,19 @@ describe("what admins see", () => {
     await expect(takeOver(admin)).rejects.toThrow(/only be read/);
     await t.run((ctx) => ctx.db.delete("reapGroups", groupId));
     await expect(takeOver(admin)).rejects.toThrow(/couldn't find that group/);
+  });
+
+  test("an admin can lead a full group, and counts as its leader", async () => {
+    const { t, admin, groupId } = await setup();
+    await t.run(async (ctx) => {
+      for (const place of await ctx.db.query("reapGroupPeople").collect()) if (place.isLeader) await ctx.db.patch("reapGroupPeople", place._id, { isLeader: false });
+      for (let n = 0; n < REAP_LIMITS.people; n++) {
+        const memberId = await ctx.db.insert("attendanceMembers", { name: `Person ${n}` });
+        await ctx.db.insert("reapGroupPeople", { groupId, memberId, status: "in", isLeader: false });
+      }
+    });
+    await admin.mutation(api.reapAdmin.takeOver, { groupId });
+    expect(await admin.query(api.reapAdmin.get, { groupId })).toMatchObject({ canTakeOver: false });
   });
 
   test("an admin already invited becomes its leader", async () => {
