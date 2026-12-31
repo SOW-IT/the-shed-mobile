@@ -10406,6 +10406,10 @@ export const questMark = (quests: Quests, map: PlainsMap, unsaved: Kills = {}): 
 };
 
 const goalTargets = (goal: Kills) => Object.entries(goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]) && (entry[1] ?? 0) > 0);
+export const questTargetsBefore = (id: QuestId) => {
+  const before = QUEST_GOALS_BEFORE[id];
+  return before ? goalTargets(before) : null;
+};
 const killsToward = (targets: readonly (readonly [MonsterKind, number])[], quest: Pick<QuestState, "kills" | "killsBy">): Kills => {
   if (quest.killsBy) return quest.killsBy;
   return targets.length === 0 ? {} : { [targets[0][0]]: Math.min(quest.kills, targets[0][1]) };

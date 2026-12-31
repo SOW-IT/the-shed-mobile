@@ -27,16 +27,16 @@ describe("the phone's count of kills not saved yet", () => {
 describe("the quests a kill shows progress for", () => {
   const snail = (exp: Record<string, number>): FieldEvent => ({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 0, z: 0, exp });
   const accepted = {
-    "snail-trouble": { kills: 3, acceptedAt: 1 },
-    "feeling-blue": { kills: 5, acceptedAt: 1 },
-    "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 }, acceptedAt: 1 },
+    "snail-trouble": { kills: 3, acceptedAt: 1, progress: { "green-snail": 3, sprout: 0, "blue-snail": 0 } },
+    "feeling-blue": { kills: 5, acceptedAt: 1, progress: { "blue-snail": 5, ladybug: 0, "red-snail": 0 } },
+    "into-the-woods": { kills: 4, acceptedAt: 1, progress: { mushroom: 3, pinecone: 0, slime: 1 } },
   };
 
   test("a green snail in The Plains 1 shows Snail trouble only, one kill on, and none of the quests for other monsters or maps", () => {
     const kills = killsAfterEvents(NO_KILLS, [snail({ me: 4 })], "me", 10);
     const ids = questsThisKillCounts("plains1", accepted, kills);
     expect(ids).toEqual(["snail-trouble"]);
-    expect(trackedQuests(ids, accepted, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 4 }, ready: false }]);
+    expect(trackedQuests(ids, accepted, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 4, sprout: 0, "blue-snail": 0 }, ready: false }]);
   });
 
   test("a kill shows nothing for a quest not accepted, a quest claimed, or a quest already ready", () => {
@@ -49,22 +49,22 @@ describe("the quests a kill shows progress for", () => {
   });
 
   test("the kill that reaches the goal shows its quest as ready", () => {
-    const quests = { "snail-trouble": { kills: 11, acceptedAt: 1 } };
+    const quests = { "snail-trouble": { kills: 11, acceptedAt: 1, progress: { "green-snail": 6, sprout: 3, "blue-snail": 2 } } };
     const kills = killsAfterEvents(NO_KILLS, [snail({ me: 4 })], "me", 10);
     const ids = questsThisKillCounts("plains1", quests, kills);
-    expect(trackedQuests(ids, quests, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 12 }, ready: true }]);
+    expect(trackedQuests(ids, quests, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 7, sprout: 3, "blue-snail": 2 }, ready: true }]);
   });
 
-  test("a red snail in The Plains 3 counts for Still stumped, not for The Plains 2's Still feeling blue, and not toward a monster whose goal is already met", () => {
-    const red: FieldEvent = { kind: "kill", monster: 2, monsterKind: "red-snail", x: 0, z: 0, exp: { me: 6 } };
+  test("a hedgehog in The Plains 3 counts for Hedge your bets, not for The Plains 2's Red alert, and not toward a monster whose goal is already met", () => {
+    const hedgehog: FieldEvent = { kind: "kill", monster: 2, monsterKind: "hedgehog", x: 0, z: 0, exp: { me: 6 } };
     const quests = {
-      "still-feeling-blue": { kills: 3, killsBy: { "blue-snail": 3, "red-snail": 0 }, acceptedAt: 1 },
-      "still-stumped": { kills: 4, killsBy: { stump: 4, "red-snail": 0 }, acceptedAt: 1 },
+      "still-feeling-blue": { kills: 3, acceptedAt: 1, progress: { ladybug: 3, "red-snail": 0, hedgehog: 0 } },
+      stumped: { kills: 2, acceptedAt: 1, progress: { hedgehog: 0, stump: 2, "leaf-pile": 0 } },
     };
-    const kills = killsAfterEvents(NO_KILLS, [red], "me", 10);
-    expect(questsThisKillCounts("plains3", quests, kills)).toEqual(["still-stumped"]);
-    const redFull = { "still-stumped": { kills: 14, killsBy: { stump: 4, "red-snail": 10 }, acceptedAt: 1 } };
-    expect(questsThisKillCounts("plains3", redFull, kills)).toEqual([]);
+    const kills = killsAfterEvents(NO_KILLS, [hedgehog], "me", 10);
+    expect(questsThisKillCounts("plains3", quests, kills)).toEqual(["stumped"]);
+    const full = { stumped: { kills: 8, acceptedAt: 1, progress: { hedgehog: 6, stump: 2, "leaf-pile": 0 } } };
+    expect(questsThisKillCounts("plains3", full, kills)).toEqual([]);
   });
 
   test("a later kill replaces the kinds the tracker goes by; kills in one batch add up", () => {
@@ -75,11 +75,11 @@ describe("the quests a kill shows progress for", () => {
   });
 
   test("a save that lands before the quest itself updates keeps the quest the kill counted for on show", () => {
-    const quests = { "snail-trouble": { kills: 11, acceptedAt: 1 } };
+    const quests = { "snail-trouble": { kills: 11, acceptedAt: 1, progress: { "green-snail": 6, sprout: 3, "blue-snail": 2 } } };
     const kills = killsAfterEvents(NO_KILLS, [snail({ me: 4 })], "me", 10);
     const ids = questsThisKillCounts("plains1", quests, kills);
     const saved = killsAfterSave(kills, 1, { "green-snail": 1 });
-    expect(trackedQuests(ids, { "snail-trouble": { kills: 12, acceptedAt: 1 } }, saved.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 12 }, ready: true }]);
+    expect(trackedQuests(ids, { "snail-trouble": { kills: 12, acceptedAt: 1 } }, saved.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 7, sprout: 3, "blue-snail": 2 }, ready: true }]);
     expect(trackedQuests(ids, { "snail-trouble": { kills: 12, acceptedAt: 1, doneAt: 20 } }, saved.unsavedBy)).toEqual([]);
   });
 });

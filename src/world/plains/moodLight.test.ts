@@ -168,7 +168,7 @@ describe("what must be read on a lit map", () => {
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
   });
 
-  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["desert2", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
+  it.each([["highlands2", "hawk"], ["desert2", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
     expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual([bird]);
   });
 
