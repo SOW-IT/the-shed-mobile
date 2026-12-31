@@ -247,10 +247,10 @@ const mesa = (b, px, py, look, random) => {
   return `${cliff(b, px, py, look, random, MESA_PAINT)}<g clip-path="url(#c${Math.round(x0)}x${Math.round(y0)})"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="10" fill="#e9b27c"/></g>`;
 };
 
-const coverOf = (b, kind) => {
+export const coverOf = (b, kind) => {
   if (b.shape === "box" || b.shape === "oval") return b;
   const { minX, maxX, minZ, maxZ } = b;
-  if (kind === "greattree") return { shape: "oval", x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, rx: (maxX - minX) / 2, rz: (maxZ - minZ) / 2 };
+  if (kind === "greattree") return { shape: "oval", x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, rx: ((maxX - minX) / 2) * Math.SQRT2, rz: ((maxZ - minZ) / 2) * Math.SQRT2 };
   return { shape: "box", minX, maxX, minZ, maxZ };
 };
 
