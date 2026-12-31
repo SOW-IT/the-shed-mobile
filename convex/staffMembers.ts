@@ -11,18 +11,20 @@ import type { MutationCtx } from "./_generated/server";
 import { logAttendanceAction } from "./attendanceAudit";
 import { recountEventAttendance } from "./attendanceCounts";
 import { insertMember } from "./memberCount";
-import { type CallerContext, Ctx, getProfile, isAdminProfile, optionalProfile } from "./model";
+import { type CallerContext, Ctx, getProfile, isAdminProfile, optionalProfile, profileForCurrentYear } from "./model";
 
 type Profile = Doc<"staffProfiles">;
 type MemberId = Id<"attendanceMembers">;
 
 export const isAssigned = (profile: Profile): boolean => assignmentsOf(profile).length > 0;
 
-export async function optionalLeader(ctx: Ctx): Promise<CallerContext | null> {
-  const caller = await optionalProfile(ctx);
-  if (!caller) return null;
-  return isAssigned(caller.profile) || (await isAdminProfile(ctx, caller.profile)) ? caller : null;
-}
+const ifLeader = async (ctx: Ctx, person: CallerContext | null): Promise<CallerContext | null> =>
+  person && (isAssigned(person.profile) || (await isAdminProfile(ctx, person.profile))) ? person : null;
+
+export const optionalLeader = async (ctx: Ctx): Promise<CallerContext | null> => await ifLeader(ctx, await optionalProfile(ctx));
+
+export const leaderWithEmail = async (ctx: Ctx, email: string): Promise<CallerContext | null> =>
+  await ifLeader(ctx, await profileForCurrentYear(ctx, email));
 
 export async function staffProfileOfMember(
   ctx: Ctx,

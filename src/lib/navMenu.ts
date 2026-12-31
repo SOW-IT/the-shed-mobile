@@ -74,7 +74,7 @@ export const NAV_LABELS: Record<NavKey, string> = {
 type NavViewer = {
   signedIn: boolean;
   isStaff: boolean;
-  isLeader: boolean;
+  hasReap: boolean;
   isCampusLeader: boolean;
   canAdmin: boolean;
   canAnnounce: boolean;
@@ -92,12 +92,13 @@ type MeForNav =
   | null
   | undefined;
 
-export const navViewer = (signedIn: boolean, me: MeForNav): NavViewer => {
+export const navViewer = (signedIn: boolean, me: MeForNav, inReapGroup = false): NavViewer => {
   const isStaff = signedIn && !!me?.profile;
+  const isLeader = isStaff && (!!me?.isAdmin || !!me?.profile?.assignments?.length);
   return {
     signedIn,
     isStaff,
-    isLeader: isStaff && (!!me?.isAdmin || !!me?.profile?.assignments?.length),
+    hasReap: isLeader || (signedIn && inReapGroup),
     isCampusLeader: isStaff && !!me?.isCampusLeader,
     canAdmin: signedIn && !!me?.isAdmin,
     canAnnounce: isStaff && !!me?.isAdmin,
@@ -141,7 +142,7 @@ export const showsReimbursements = (viewer: NavViewer) =>
 export const drawerItems = (viewer: NavViewer): NavKey[] => {
   if (!viewer.signedIn) return [];
   const items: NavKey[] = [];
-  if (viewer.isLeader) items.push("reap");
+  if (viewer.hasReap) items.push("reap");
   if (viewer.isStaff) items.push("churches", "music");
   items.push("org");
   if (showsReimbursements(viewer)) items.push(...REQUEST_KEYS);
@@ -159,7 +160,7 @@ export const sidebarItems = (viewer: NavViewer, homeShown = HOME_TAB_SHOWN): Nav
   if (showsReimbursements(viewer)) items.push(...REQUEST_KEYS);
   if (viewer.isStaff) items.push("attendance", "calendar");
   items.push(viewer.signedIn ? "devotionals" : "org");
-  if (viewer.isLeader) items.push("reap");
+  if (viewer.hasReap) items.push("reap");
   items.push("churches");
   if (viewer.isStaff) items.push("music");
   if (viewer.signedIn) items.push("org");

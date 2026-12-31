@@ -43,6 +43,11 @@ _Avoid_: small group, cell, REAP (alone), class
 A Leader who runs a REAP group. A group can have more than one.
 _Avoid_: host, owner, facilitator
 
+**Invitation**:
+Asks a Member who uses the app to join a REAP group. A Member with no account
+can't answer one, so a group leader puts them straight in.
+_Avoid_: request, add
+
 **REAP meeting**:
 One gathering of a REAP group, with who came, ticked off by a group leader. It
 isn't on the [Calendar](./calendar.md). It counts on a Member's profile

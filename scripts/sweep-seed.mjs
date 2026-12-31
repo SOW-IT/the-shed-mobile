@@ -220,6 +220,11 @@ if (hasTable("studies")) {
   await run("studies:setStatus", { studyId, status: "published" }, admin);
 }
 
+let reapGroupId;
+if (hasTable("reapGroups")) {
+  reapGroupId = await run("reapGroups:start", { name: "Sweep REAP", campus: UNSW, studyId }, admin);
+}
+
 // A week of the World's chat, for the log's older pages. Its lines need a
 // real room and member, so someone comes into the World and goes; the lines
 // then replace the ones their visit wrote.
@@ -249,6 +254,7 @@ const seeded = {
   devotionalMultiDate: sydneyDay(now, DEVOTIONAL_DAYS.multi),
   ...(devotionalGroupId ? { devotionalGroupId } : {}),
   ...(studyId ? { studyId } : {}),
+  ...(reapGroupId ? { reapGroupId } : {}),
   people: SWEEP_PEOPLE,
 };
 writeFileSync(process.env.SWEEP_SEED_OUT ?? "sweep-seed.json", JSON.stringify(seeded, null, 2));

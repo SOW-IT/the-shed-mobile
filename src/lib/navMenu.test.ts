@@ -39,7 +39,7 @@ describe("navViewer", () => {
     expect(signedOut).toEqual({
       signedIn: false,
       isStaff: false,
-      isLeader: false,
+      hasReap: false,
       isCampusLeader: false,
       canAdmin: false,
       canAnnounce: false,
@@ -58,7 +58,7 @@ describe("navViewer", () => {
     expect(guest).toEqual({
       signedIn: true,
       isStaff: false,
-      isLeader: false,
+      hasReap: false,
       isCampusLeader: false,
       canAdmin: false,
       canAnnounce: false,
@@ -183,13 +183,20 @@ describe("Devotionals and People", () => {
       expect(drawerItems(viewer)).not.toContain("devotionals");
       const sidebar = sidebarItems(viewer);
       expect(sidebar.indexOf("devotionals")).toBeLessThan(sidebar.indexOf("org"));
-      const next = viewer.isLeader ? ["reap", "churches"] : ["churches"];
+      const next = viewer.hasReap ? ["reap", "churches"] : ["churches"];
       expect(sidebar.slice(sidebar.indexOf("devotionals") + 1).slice(0, next.length)).toEqual(next);
-      expect(drawerItems(viewer).includes("reap")).toBe(viewer.isLeader);
+      expect(drawerItems(viewer).includes("reap")).toBe(viewer.hasReap);
     }
     const noRole = { profile: { assignments: [] } };
     expect(drawerItems(navViewer(true, noRole))).not.toContain("reap");
     expect(drawerItems(navViewer(true, { ...noRole, isAdmin: true }))).toContain("reap");
+  });
+
+  test("someone in a REAP group sees REAP without being a leader, once they're signed in", () => {
+    const inGroup = navViewer(true, { profile: null }, true);
+    expect(drawerItems(inGroup)).toContain("reap");
+    expect(sidebarItems(inGroup)).toContain("reap");
+    expect(navViewer(false, undefined, true)).toEqual(signedOut);
   });
 
   test("signed out, People stays where it was, since there's no drawer and no Devotionals", () => {
