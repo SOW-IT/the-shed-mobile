@@ -48,4 +48,10 @@ describe("meeting a monster until it attacks", () => {
     expect(nextOnMeet(seen(10_000), "stray-kite", { id: 7, at: 0 })?.act).toBe("strike");
     expect(nextOnMeet(seen(0), "blossom-hare", null)).toBeNull();
   });
+
+  test("once a strike wears off with no attack, another of the kind is tried first: a kite over a wall never swoops", () => {
+    const seen = { me: { x: 0, z: 0 }, monsters: [{ id: 7, kind: "stray-kite", x: 0.8, z: 0 }, { id: 8, kind: "stray-kite", x: 4, z: 0 }], now: 10_000 };
+    expect(nextOnMeet(seen, "stray-kite", { id: 7, at: 0 })?.near.id).toBe(8);
+    expect(nextOnMeet(seen, "stray-kite", { id: 8, at: 0 })?.near.id).toBe(7);
+  });
 });

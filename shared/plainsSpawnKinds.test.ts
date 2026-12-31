@@ -440,3 +440,18 @@ describe("a kill brings back its own kind", () => {
     expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 2, "red-snail": 5 });
   });
 });
+
+test("a monster that stands in for a kite when someone walks in again isn't tied to the kite's old post", () => {
+  const field = newField("terraces1", 0, 7);
+  const enter = (level: number) => addFighter(field, newFighter("me", { level, exp: 0 }, PLAINS.terraces1.start, 0));
+  let swapped = 0;
+  for (let visit = 0; visit < 8; visit++) {
+    enter(visit % 2 === 0 ? 34 : 36);
+    for (const m of field.monsters) if (MONSTERS[m.kind].tether === undefined && m.post === undefined) swapped++;
+    expect(field.monsters.filter((m) => MONSTERS[m.kind].tether === undefined && m.post !== undefined)).toEqual([]);
+    for (const m of field.monsters) if (MONSTERS[m.kind].tether !== undefined && m.post) expect(Math.hypot(m.post.x - m.x, m.post.z - m.z)).toBeLessThanOrEqual((MONSTERS[m.kind].tether ?? 0) + 0.01);
+    for (let step = 1; step <= 40; step++) advance(field, field.now + STEP_MS);
+    removeFighter(field, "me");
+  }
+  expect(swapped).toBeGreaterThan(0);
+});
