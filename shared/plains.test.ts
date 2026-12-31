@@ -1288,7 +1288,14 @@ describe("quests", () => {
     expect(next.ready).toEqual(["leap-of-faith"]);
     expect(next.quests["leap-of-faith"]).toEqual({ kills: 15, killsBy: { "track-cricket": 10, "rust-centipede": 5 }, acceptedAt: 0, progress: { raccoon: 9, "track-cricket": 3, "rust-centipede": 3 }, goal: QUESTS["leap-of-faith"].goal });
     const beach = questsAfterKills({ "snip-snap": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0 } }, { crab: 1 }, undefined, "beach1", []).quests["snip-snap"];
-    expect(beach).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 9, pig: 7 }, goal: QUESTS["snip-snap"].goal });
+    expect(beach).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 9, pig: 7 }, goal: QUESTS["snip-snap"].goal, oldGoal: true });
+    const fromApp1294 = { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0, progress: { crab: 10, pig: 5 }, goal: { crab: 20, pig: 10 } };
+    expect(questProgress("snip-snap", fromApp1294, {})).toEqual({ crab: 10, pig: 5 });
+    const carried = questsAfterKills({ "snip-snap": fromApp1294 }, { crab: 1 }, undefined, "beach1", []).quests["snip-snap"];
+    expect(carried).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 9, pig: 7 }, goal: QUESTS["snip-snap"].goal });
+    const finished = questsAfterKills({ "snip-snap": carried ?? fromApp1294 }, { crab: 6, pig: 8 }, undefined, "beach1", []);
+    expect(finished.ready).toEqual(["snip-snap"]);
+    expect(questReady("snip-snap", finished.quests["snip-snap"])).toBe(true);
   });
 
   test("a quest saves the goal its progress is measured against, so the app shows and counts a taken quest by that goal even after a later release changes it", () => {
