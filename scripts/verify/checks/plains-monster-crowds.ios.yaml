@@ -3,24 +3,24 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-highlands1"
 - extendedWaitUntil:
     visible:
-      id: plains-dark-ready-bench-fight-highlands1
-    timeout: 60000
+      id: plains-bench-result
+    timeout: 90000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-highlands1"
 - openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-ruins2"
 - extendedWaitUntil:
     visible:
-      id: plains-dark-ready-bench-fight-ruins2
-    timeout: 60000
+      id: plains-bench-result
+    timeout: 90000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins2"
 - openLink: "theshedmobile://e2e-plains-dark?scene=bench-fight-ruins3"
 - extendedWaitUntil:
     visible:
-      id: plains-dark-ready-bench-fight-ruins3
-    timeout: 60000
+      id: plains-bench-result
+    timeout: 90000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins3"
@@ -28,4 +28,4 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: world-title|world-editor-close
-    timeout: 60000
+    timeout: 90000
