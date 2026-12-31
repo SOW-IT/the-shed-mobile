@@ -4898,3 +4898,38 @@ EXP is before `killExpShare`, as in `monsterExp`.
   the sky koi is drawn 1.9 wide (was 1.6) with blue-grey shading on its whites; the frost shell got the beetle's
   icicles, the rusty bolt more rust, and the koi scale became a fan-shaped scale instead of a gem.
 - **Light**: lit bodies `alpine-ice-beetle` and `cloudtop-sky-koi`; The Metro isn't painted.
+
+## Lv. 13, 35, 37 and 47 as built (1 Jan 2027, `feat/plains-last-gap-monsters`)
+
+The last of the gaps a map has room for, packed.
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Squirrel | 13 | The Forest 2 | 280, 670 | 35-40 | 33 | Acorn, 1 coin (1 in 50) | `flick` | `throw`, 34-39 |
+| Ushabti | 35 | The Ruins 3 | 1,580, 6,998 | 75-85 | 187 | Faience bead, 2 coins | `shuffle` | `cross`, 78-88 |
+| Ptarmigan | 37 | The Mountains 1 | 1,870, 8,439 | 79-89 | 215 | White feather, 2 coins | `peck` | `fan`, 84-95 |
+| Snow yak | 47 | The Mountains 3 | 3,950, 19,381 | 99-111 | 436 | Yak wool, 2 coins | `trudge` | `breath`, 104-117 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: between the horned mushroom and the blue slime, the stone golem and the mountain goat, the mountain goat
+  and the wolf, the yeti and the antlion. The ptarmigan and the snow yak are slower than the wolf.
+- **Moves**, each one no other ordinary monster on its map has: the squirrel throws an acorn where you stand; the ushabti
+  strikes in a cross round where you stood after 1 s; the ptarmigan flaps three snow puffs out in a fan after 1.1 s; the snow yak
+  snorts a cone of frost after 1.1 s. Walking aside as the mark shows dodges each (tested).
+- **Walks**, each new: the squirrel scampers three times and flicks its tail (`flick`); the ushabti rocks from side to
+  side (`shuffle`); the ptarmigan walks, then dips to peck (`peck`, tilting forward); the snow yak plods in heavy steps
+  (`trudge`).
+- **Quest steps**: by the same rule. Abominable is now Yak attack (it ends on the snow yaks). `QUEST_KILL_EXP_BEFORE` keeps
+  The Forest 2's, The Ruins 3's and The Mountains 3's quest EXP.
+- **Crowds**: The Ruins 3, The Mountains 1 and The Mountains 3 hold 14 alone now, the cap, and The Forest 2 11.
+- **What's left**: six levels, each on a map already at its crowd cap: The Desert 1 (49), The Desert 2 (54), The Desert 3
+  (61), The Caverns 2 (55), The Caverns 3 (57), The Caverns 4 (62). `plainsNewMonsters.test.ts` checks both.
+- **Older apps**: set 14 (`MONSTER_SET` 14).
+- **Art**: Gemini (Neon, through agy) drew each and Fable critiqued the contact sheet. The ptarmigan's white was lost on
+  the snow, so its whites are shaded a cool blue-grey (the beaten one too); the snow yak was redrawn with blue-grey wool
+  underneath, no frost puff in its standing picture (the move draws the frost), and its beaten pose rolled on its side;
+  the beaten squirrel lay so low it read as a dropped item, so the squirrel is drawn 1.25 wide (was 1.15); the faience
+  bead read as a tyre and became a glazed bead.
+- **Light**: lit bodies `forest-squirrel`, `ruins-ushabti`, `alpine-ptarmigan` and `snow-yak` (The Mountains 3's look
+  has no prefix). Files: 8 (4 sheets, 4 lit bodies); the update estimate is 922 for iOS.

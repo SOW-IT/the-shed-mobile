@@ -55,6 +55,7 @@ const MOUNTAIN_MONSTERS: MapMood["monsters"] = {
   "snow-penguin": { body: require("../../../assets/images/plains/mood/snow-penguin-body.webp") as ImageSourcePropType },
   "snow-fox": { body: require("../../../assets/images/plains/mood/snow-fox-body.webp") as ImageSourcePropType },
   snowman: { body: require("../../../assets/images/plains/mood/snowman-body.webp") as ImageSourcePropType },
+  "snow-yak": { body: require("../../../assets/images/plains/mood/snow-yak-body.webp") as ImageSourcePropType },
 };
 
 const GOLDEN_AFTERNOON: Look = {

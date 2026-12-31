@@ -274,7 +274,7 @@ each map has one for every level it recommends and none of a level it doesn't.
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
 hop at you, pinecones that tip themselves along, slimes that bounce and horned
-mushrooms), The Forest 2 (Lv. 12-15, horned mushrooms, blue slimes and ribboned
+mushrooms), The Forest 2 (Lv. 12-15, horned mushrooms, squirrels that throw acorns, blue slimes and ribboned
 pigs) and The Forest 3 (Lv. 15-18, ribboned pigs, monkeys that throw coconuts,
 tree frogs that leap onto you and snakes that lunge), each reached through the far portal of the one
 before.
@@ -304,16 +304,17 @@ The fourth field on the main road, for levels 23 to 35, through The Highlands
 dive, bats that dart in and out, haggises, skeletons that throw bones and cairns), The Ruins 2 (Lv. 27-31, cairns, canopic jars that
 spray sand along four lines, scarabs that run at you, mummies that breathe grave
 dust and gargoyles that leap onto where you stand) and The Ruins 3 (Lv. 31-35,
-gargoyles, jackals that run at you, asps that lunge and stone golems that slam),
+gargoyles, jackals that run at you, asps that lunge, stone golems that slam and ushabtis that
+strike in a cross),
 each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, blossom hares, mountain goats that butt, wolves that lunge and marmots that burrow up under you),
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, blossom hares, mountain goats that butt, ptarmigans that flap snow at you, wolves that lunge and marmots that burrow up under you),
 The Mountains 2 (Lv. 39-43, marmots, ice beetles that shoot icicles, dangos, eagles that dive and penguins, with a Big
 Wolf for its mini boss though its wolves moved to The Mountains 1) and The Mountains 3
 (Lv. 43-47, penguins that slide at you on their bellies, snow foxes that
-lunge, snowmen that throw snowballs and yetis that slam), each reached through the far portal of
+lunge, snowmen that throw snowballs, yetis that slam and snow yaks that snort frost), each reached through the far portal of
 the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
 far gate leads on to The Desert 1.
 _Avoid_: peaks, the mountain, snowfield

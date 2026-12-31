@@ -1492,7 +1492,7 @@ describe("quests", () => {
   test.each<{ quest: QuestId; map: PlainsMap; level: number; counted: Claim["killsBy"]; other: Claim["killsBy"]; pays: number }>([
     { quest: "oh-deer", map: "highlands1", level: 18, counted: { snake: 9, deer: 3, bagpipe: 3 }, other: { hawk: 1 }, pays: 2880 },
     { quest: "bats-in-the-belfry", map: "ruins1", level: 23, counted: { hawk: 7, bat: 3, haggis: 2 }, other: { mummy: 1 }, pays: 4695 },
-    { quest: "old-goats", map: "mountains1", level: 35, counted: { "blossom-hare": 9, "mountain-goat": 3, wolf: 3 }, other: { eagle: 1 }, pays: 10970 },
+    { quest: "old-goats", map: "mountains1", level: 35, counted: { "blossom-hare": 8, "mountain-goat": 3, ptarmigan: 3 }, other: { eagle: 1 }, pays: 10970 },
     { quest: "pinch-and-oink", map: "beach1", level: 13, counted: { crab: 10, pig: 5 }, other: { lobster: 1 }, pays: 1595 },
   ])("$quest in $map counts its own monsters, not another, and pays $pays EXP and no coins at the signpost", async ({ quest, map, level, counted, other, pays }) => {
     const { t, anna, userId, save } = await inThePlains();
