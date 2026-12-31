@@ -26,6 +26,7 @@ const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true 
 const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "golem-king": { source: BOULDER, size: 0.62, leaf: false },
   "sand-wyrm": { source: SAND_CLUMP, size: 0.6, leaf: false },
+  "canopic-jar": { source: SAND_CLUMP, size: 0.4, leaf: false },
   "giant-snail": { source: SPOIL_ART["slime-gel"], size: 0.5, leaf: false },
   "giant-bull": { source: BOULDER, size: 0.5, leaf: false },
   skeleton: { source: SPOIL_ART["old-bone"], size: 0.45, leaf: false },
