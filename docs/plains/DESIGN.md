@@ -4416,5 +4416,14 @@ EXP is before `killExpShare`, as in `monsterExp`.
   kinds it knows.
 - **Art**: Gemini (Neon, through agy, the tools in `~/.local/share/plains-art-tools/`) drew each monster, its beaten
   pose and its spoil in the style of the haggis, scarab and gargoyle, on a flat background keyed out. The lit bodies are
-  baked by `scripts/plains-mood.mjs` (`highlandMorning`, `dustyEvening`): 12 new files in all.
+  baked by `scripts/plains-mood.mjs` (`highlandMorning`, `dustyEvening`): 12 new files in all, and the existing lit
+  pictures came out the same. Fable critiqued a contact sheet of each on its map at game size: the jackal, tan on tan sand
+  and puppy-like, became a lean black Anubis jackal; the canopic jar got cooler shading, wider bands and a few bold glyphs
+  so it stands off the sandstone; the bagpipe got a bigger face, and its tartan went red (green was lost on the moor);
+  the beaten bagpipe went flat and the beaten jar's lid got bigger; the reed, the collar (now a broad pectoral collar)
+  and the shard were drawn again so each reads as itself. The first beaten jackal had floppy brown ears and was drawn
+  again on model.
+- **Pace** (`plainsPace.test.ts`): with the canopic jar on The Ruins 2, Lv. 30 there takes a little longer, so Lv. 31,
+  the first on The Ruins 3, is 3.7% quicker than Lv. 30; `NEW_MAP_QUICKER` allows 4% at Lv. 31, as it does for the first
+  level of The Mountains 2, The Desert 1 and 2 and The Metro 4.
 - **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8).

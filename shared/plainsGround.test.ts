@@ -37,6 +37,7 @@ beforeEach(() => {
   PLAINS[MAP] = {
     ...real,
     layout: ROOMS,
+    alone: undefined,
     trees: [],
     start: at(4, 4),
     portals: [{ to: "ruins2", ...at(8, 0.6), title: "The Ruins 2", side: "N" }],
