@@ -6,7 +6,7 @@ import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { plains } from "../palette";
-import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, type Picture } from "./litSheets";
+import { BODY_CELLS, CELL_GAP, cellsFor, GLOW_CELLS, GLOW_SIZE, isCell, PACKED, type Picture } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 import { poolsOf } from "./moodLight";
 
@@ -22,7 +22,7 @@ vi.mock("@shared/plains", () => import("../../../shared/plains"));
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { birdsStandOut } = await import("./plainRed");
 const { mapLights, snowShare } = await import("./lighting");
-const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
+const { FIELD_ART, MONSTER_ART, SPOIL_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing?: string[]; dying?: string[]; trees?: string[]; air: string | null }>;
 
@@ -140,6 +140,15 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
 const artPath = (picture: Picture) => (isCell(picture) ? `${picture.of}${picture.part === "dying" ? "-dying" : ""}` : shown(picture).split("/images/plains/")[1].replace(/\.png$/, ""));
+
+it("draws each packed monster's standing, beaten and spoil cells from one sheet of PACKED's size", () => {
+  const cells = [...Object.values(MONSTER_ART).flatMap(({ source, dying }) => [source, dying]), ...Object.values(SPOIL_ART)].filter(isCell);
+  expect(new Set(cells.map(({ part }) => part))).toEqual(new Set(["standing", "dying", "spoil"]));
+  for (const { sheet, of } of cells) {
+    const head = readFileSync(String(sheet)).subarray(16, 24);
+    expect({ width: head.readUInt32BE(0), height: head.readUInt32BE(4) }, of).toEqual({ width: PACKED.width, height: PACKED.height });
+  }
+});
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));

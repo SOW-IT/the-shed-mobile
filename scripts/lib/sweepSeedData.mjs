@@ -574,7 +574,7 @@ export const FLYERS_ROW = { level: 45, job: "warrior", gear: { "obsidian-helmet"
 // The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
 // It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
 // backend (--repeat asks for more), and five stacks keep five runs' sales real.
-export const OUTPOST_SPOILS = ["bull-horn", "hawk-feather", "boar-tusk", "antler", "bat-wing"];
+export const OUTPOST_SPOILS = ["gold-collar", "bull-horn", "hawk-feather", "boar-tusk", "antler", "bat-wing"];
 export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "steel-helmet", "iron-mail"];
 export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };

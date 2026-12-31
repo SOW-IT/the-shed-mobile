@@ -1,4 +1,4 @@
-import { HIT_AT_MS, miniOn, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { HIT_AT_MS, miniOn, MONSTER_SET, monsterSetOf, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { DUNGEON_SPECS, dungeonKinds, isLastBoss } from "../../../shared/plainsDungeon";
@@ -262,11 +262,12 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
   const attack = warning === "breath" || warning === "avalanche" || warning === "leap" ? { move: { kind: warning, at, from, to } } : warning === "stomp" ? { stompAt: at } : {};
   const cast = underIt(now, under, { x: me.x, z: me.z });
   const drop = { x: 3.4, z: 2.6 };
+  const newest = ownMonsters(map).kinds.find((kind) => monsterSetOf(kind) === MONSTER_SET);
   const effects: Effect[] =
     warning === "pickups"
       ? [
           ...cast.effects,
-          { id: 1, kind: "spoil", item: "yeti-fur", ...drop, at },
+          { id: 1, kind: "spoil", item: newest ? MONSTERS[newest].spoil.id : "yeti-fur", ...drop, at },
           { id: 2, kind: "exp", amount: 1840, x: 0.2, z: 2.8, at },
           { id: 3, kind: "damage", x: 5, z: 0.4, text: "2104", at, mine: true, crit: true },
           { id: 4, kind: "damage", x: me.x, z: me.z, text: "118", at, mine: false },
