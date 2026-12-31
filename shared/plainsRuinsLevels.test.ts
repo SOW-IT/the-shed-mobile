@@ -29,8 +29,8 @@ const MAPS: readonly PlainsMap[] = ["ruins2", "ruins3"];
 
 describe("a monster for Lv. 29, 31 and 33", () => {
   test("The Ruins 2 and 3 keep their monsters and gain the new ones", () => {
-    expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle", "cairn", "canopic-jar"]);
-    expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp", "gargoyle", "jackal"]);
+    expect(PLAINS.ruins2.monsters).toEqual(["cairn", "cairn", "cairn", "cairn", "canopic-jar", "canopic-jar", "canopic-jar", "scarab", "scarab", "mummy", "mummy", "gargoyle"]);
+    expect(PLAINS.ruins3.monsters).toEqual(["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem"]);
   });
 
   const at = (period: number, share: number) => Math.round(period * 1000 + share * period);

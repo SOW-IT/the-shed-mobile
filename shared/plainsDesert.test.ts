@@ -73,9 +73,9 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
   });
 
   test("two of the easier monster for each harder one in The Desert 1 and 2; The Desert 3 is the vultures', with a sand worm for each two", () => {
-    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole", "antlion"]);
-    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "sand-worm", "vulture", "vulture", "prickly-pear"]);
-    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil", "boulder-bug", "quartz-tortoise"]);
+    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "antlion", "antlion", "tumbleweed", "tumbleweed", "mole", "sand-worm"]);
+    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "sand-worm", "prickly-pear", "prickly-pear", "vulture", "vulture"]);
+    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "dust-devil"]);
     for (const map of DESERT) {
       for (const kind of PLAINS[map].monsters) expect(MONSTERS[kind].level, `${map} ${kind}`).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
       expect(MONSTERS[PLAINS[map].monsters[0]].level, map).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);

@@ -70,8 +70,8 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
 
   test("two of the easier monster spawn for each harder one: bats and skeletons, skeletons and mummies, mummies and stone golems (Q5)", () => {
     expect(PLAINS.ruins1.monsters).toEqual(["bat", "bat", "bat", "bat", "skeleton", "skeleton", "cairn"]);
-    expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle", "cairn", "canopic-jar"]);
-    expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp", "gargoyle", "jackal"]);
+    expect(PLAINS.ruins2.monsters).toEqual(["cairn", "cairn", "cairn", "cairn", "canopic-jar", "canopic-jar", "canopic-jar", "scarab", "scarab", "mummy", "mummy", "gargoyle"]);
+    expect(PLAINS.ruins3.monsters).toEqual(["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem"]);
   });
 
   test("pines and round trees along the edges", () => {

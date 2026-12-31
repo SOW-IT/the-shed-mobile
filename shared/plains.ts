@@ -10181,10 +10181,10 @@ export const QUESTS = {
   // shared/plainsCoins.test.ts).
   "things-that-go-bump": { title: "Things that go bump", map: "ruins1", goal: { bat: 12, skeleton: 12, cairn: 30 }, coins: 0, after: "skeleton-crew" },
   "its-a-wrap": { title: "Stony stare", map: "ruins2", goal: { scarab: 10, mummy: 10, gargoyle: 34 }, coins: 0, after: "curse-of-the-tomb" },
-  "stone-cold": { title: "Stone cold", map: "ruins3", goal: { jackal: 11, asp: 11, "stone-golem": 32 }, coins: 0, after: "heart-of-stone" },
+  "stone-cold": { title: "Stone cold", map: "ruins3", goal: { jackal: 10, asp: 11, "stone-golem": 33 }, coins: 0, after: "heart-of-stone" },
   "lone-wolf": { title: "Marmot mayhem", map: "mountains1", goal: { "mountain-goat": 12, wolf: 12, marmot: 30 }, coins: 0, after: "leader-of-the-pack" },
   "talons-out": { title: "Cold feet", map: "mountains2", goal: { marmot: 12, eagle: 12, "snow-penguin": 30 }, coins: 0, after: "birds-of-prey" },
-  abominable: { title: "Abominable", map: "mountains3", goal: { "snow-fox": 11, snowman: 11, yeti: 32 }, coins: 0, after: "peak-season" },
+  abominable: { title: "Abominable", map: "mountains3", goal: { "snow-fox": 10, snowman: 11, yeti: 33 }, coins: 0, after: "peak-season" },
   "sand-in-your-boots": { title: "Sand in your boots", map: "desert1", goal: { tumbleweed: 10, mole: 34, "sand-worm": 10 }, coins: 1, after: "a-sting-in-the-tail" },
   "desert-storm": { title: "Desert storm", map: "desert1", goal: { tumbleweed: 12, mole: 12, "sand-worm": 42 }, coins: 1, after: "sand-in-your-boots" },
   "the-worm-turns": { title: "The worm turns", map: "desert2", goal: { "sand-worm": 12, "prickly-pear": 24, vulture: 18 }, coins: 1, after: "dust-to-dust" },

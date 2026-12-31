@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, firstKinds, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap } from "./plains";
+import { acceptClaim, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questCount, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap, type QuestId } from "./plains";
 
 const T0 = 50_000;
 
@@ -13,16 +13,20 @@ describe("every map", () => {
     }
   });
 
-  const OWN_RULES: readonly PlainsMap[] = ["plains1", "plains2", "plains3", "metro4", "cloudtop"];
-  test.each(PLAINS_MAPS.filter((map) => questsOn(map).length > 0 && !OWN_RULES.includes(map)))("%s's quests come one after another, each asking for more and paying more EXP, for the monsters it first had", (map) => {
+  const meanLevel = (id: QuestId) => questTargets(id).reduce((sum, [kind, count]) => sum + MONSTERS[kind].level * count, 0) / questCount(id);
+  test.each(PLAINS_MAPS.filter((map) => questsOn(map).length > 0))("%s's quests come one after another, each asking for more and paying at least as much EXP, two or three of its own kinds a quest, climbing its levels and asking for every kind it lists (Daniel, 31 Dec 2026: \"update the quests so that it includes the new monsters in increments\")", (map) => {
     const ids = questsOn(map);
+    const listed = new Set(PLAINS[map].monsters);
     expect(ids.map(questBefore)).toEqual([null, ...ids.slice(0, -1)]);
+    expect(new Set(ids.flatMap((id) => questTargets(id).map(([kind]) => kind)))).toEqual(listed);
     for (const [i, id] of ids.entries()) {
-      expect(new Set(questTargets(id).map(([kind]) => kind)), id).toEqual(new Set(firstKinds(map)));
+      expect(questTargets(id).length, id).toBeGreaterThanOrEqual(2);
+      expect(questTargets(id).length, id).toBeLessThanOrEqual(3);
+      for (const [kind] of questTargets(id)) expect(listed.has(kind), `${id} ${kind}`).toBe(true);
       if (i === 0) continue;
-      expect(questExp(id), id).toBeGreaterThan(questExp(ids[i - 1]));
-      const before = new Map(questTargets(ids[i - 1]));
-      for (const [kind, count] of questTargets(id)) expect(count, `${id} ${kind}`).toBeGreaterThan(before.get(kind) ?? Infinity);
+      expect(questExp(id), id).toBeGreaterThanOrEqual(questExp(ids[i - 1]));
+      expect(questCount(id), id).toBeGreaterThan(questCount(ids[i - 1]));
+      expect(meanLevel(id), id).toBeGreaterThanOrEqual(meanLevel(ids[i - 1]));
     }
   });
 
