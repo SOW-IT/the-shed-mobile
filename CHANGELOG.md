@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.415] - 2026-12-31
+
+### Changed
+- **New monsters take less room in an update.** A new monster's picture, its beaten picture and its spoil now come in one file, so more monsters fit before an update grows too big. Nothing looks different.
+
 ## [2.17.414] - 2026-12-31
 
 ### Added
