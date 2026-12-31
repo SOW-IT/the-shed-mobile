@@ -8,6 +8,7 @@ import { namesLine } from "@shared/reapGroups";
 import { partName } from "@shared/studies";
 import { GroupDetailsSheet } from "@/components/reap/GroupDetailsSheet";
 import { GroupLink } from "@/components/reap/GroupLink";
+import { GroupMeetings } from "@/components/reap/GroupMeetings";
 import { type Group, GroupPeople } from "@/components/reap/GroupPeople";
 import { LinkCard } from "@/components/reap/LinkCard";
 import { PickStudySheet } from "@/components/reap/PickStudySheet";
@@ -129,6 +130,7 @@ export default function ReapGroupScreen() {
       <View style={styles.page}>
         {group.ended ? <Muted>This group has ended, so it can only be read.</Muted> : null}
         <GroupStudy group={group} />
+        <GroupMeetings group={group} />
         <GroupPeople group={group} />
         {group.canLead ? <GroupLink group={group} /> : null}
         {group.ended ? null : <GroupActions group={group} onLeft={() => router.replace("/reap")} />}

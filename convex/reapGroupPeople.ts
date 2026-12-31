@@ -17,7 +17,7 @@ export const placesIn = (ctx: Ctx, groupId: GroupId, status: Place["status"]): P
   ctx.db
     .query("reapGroupPeople")
     .withIndex("by_groupId_and_status", (q) => q.eq("groupId", groupId).eq("status", status))
-    .take(REAP_LIMITS.people);
+    .take(2 * REAP_LIMITS.people);
 
 export const placesOf = (ctx: Ctx, memberId: MemberId, most: number = REAP_LIMITS.groups): Promise<Place[]> =>
   ctx.db

@@ -53,7 +53,7 @@ export const nameOf = async (ctx: Ctx, member: Member): Promise<string> => {
   return profile ? staffDisplayName(profile, member.name) : member.name;
 };
 
-const campusLabel = (campus: string | undefined) => (campus === undefined ? null : subgroupLabel(campus));
+export const campusLabel = (campus: string | undefined) => (campus === undefined ? null : subgroupLabel(campus));
 
 const campusChoices = async (ctx: Ctx) =>
   (
@@ -95,17 +95,17 @@ const isLeaderNow = async (ctx: Ctx, memberId: MemberId) => {
   return false;
 };
 
-const hasLeader = async (ctx: Ctx, groupId: Id<"reapGroups">, except?: MemberId) => {
+export const hasLeader = async (ctx: Ctx, groupId: Id<"reapGroups">, except?: MemberId) => {
   for (const { memberId, isLeader } of await placesIn(ctx, groupId, "in")) {
     if (isLeader && memberId !== except && (await isLeaderNow(ctx, memberId))) return true;
   }
   return false;
 };
 
-const runs = async (ctx: Ctx, place: Doc<"reapGroupPeople">) =>
+export const runs = async (ctx: Ctx, place: Doc<"reapGroupPeople">) =>
   place.status === "in" && (await optionalLeader(ctx)) !== null && (place.isLeader || !(await hasLeader(ctx, place.groupId)));
 
-const requireGroupLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">) => {
+export const requireGroupLeader = async (ctx: MutationCtx, groupId: Id<"reapGroups">) => {
   await requireLeader(ctx);
   const group = await requireGroup(ctx, groupId);
   const me = await myMember(ctx);
@@ -125,7 +125,7 @@ export const groupForMe = async (ctx: Ctx, rawId: string) => {
 
 export const studyIdsOf = (group: Group) => (group.studyId ? [group.studyId, ...group.pastStudyIds] : group.pastStudyIds);
 
-const pickedStudy = async (ctx: Ctx, studyId: Id<"studies">) => {
+export const pickedStudy = async (ctx: Ctx, studyId: Id<"studies">) => {
   const study = await ctx.db.get("studies", studyId);
   return study && { _id: study._id, title: study.title };
 };
@@ -454,14 +454,11 @@ export const start = mutation({
   args: { name: v.string(), campus: v.union(v.string(), v.null()), studyId: v.union(v.id("studies"), v.null()) },
   returns: v.id("reapGroups"),
   handler: async (ctx, args) => {
-    const { email, year } = await requireLeader(ctx);
+    const caller = await requireLeader(ctx);
     const name = cleanName(args.name);
     const campus = await requireCampus(ctx, args.campus);
     if (args.studyId) await requirePublished(ctx, args.studyId);
-    const user = await optionalUser(ctx);
-    const memberId =
-      (await memberOfUser(ctx, user))?._id ?? (await staffMemberForEmail(ctx, email, year, email))?.memberId ?? (user && (await newMember(ctx, user, user.name, campus)));
-    if (!memberId) throw new ConvexError("We couldn't tell who you are. Sign out, sign in again and try once more.");
+    const memberId = await memberOfLeader(ctx, caller, campus);
     await requireRoomFor(ctx, memberId);
     const groupId = await ctx.db.insert("reapGroups", { name, campus, studyId: args.studyId ?? undefined, pastStudyIds: [], linkToken: newToken() });
     await ctx.db.insert("reapGroupPeople", { groupId, memberId, status: "in", isLeader: true });
@@ -644,6 +641,14 @@ const newMember = async (ctx: MutationCtx, user: Doc<"users">, rawName: string |
     memberId,
     subjectEmail: email,
   });
+  return memberId;
+};
+
+export const memberOfLeader = async (ctx: MutationCtx, { email, year }: CallerContext, campus: string | undefined): Promise<MemberId> => {
+  const user = await optionalUser(ctx);
+  const memberId =
+    (await memberOfUser(ctx, user))?._id ?? (await staffMemberForEmail(ctx, email, year, email))?.memberId ?? (user && (await newMember(ctx, user, user.name, campus)));
+  if (!memberId) throw new ConvexError("We couldn't tell who you are. Sign out, sign in again and try once more.");
   return memberId;
 };
 

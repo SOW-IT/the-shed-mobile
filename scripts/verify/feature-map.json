@@ -1022,7 +1022,7 @@
     },
     "studies": {
       "files": [
-        "convex/{studies,studyData,reapGroups,reapGroupPeople,studyNotes,studyNoteData}.ts",
+        "convex/{studies,studyData,reapAdmin,reapGroups,reapGroupPeople,reapMeetingPeople,reapMeetings,studyNotes,studyNoteData}.ts",
         "shared/{studies,reapGroups}.ts",
         "src/app/(tabs)/reap.tsx",
         "src/app/reap/**",
@@ -1031,6 +1031,8 @@
       ],
       "routes": [
         "/reap",
+        "/reap/all",
+        "/reap/all/{reapGroupId}",
         "/reap/edit/{studyId}",
         "/reap/group/{reapGroupId}",
         "/reap/join/not-a-real-link",
@@ -1039,6 +1041,7 @@
       ],
       "checks": [
         "reap-groups",
+        "reap-meetings",
         "studies"
       ]
     },

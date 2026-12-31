@@ -53,8 +53,7 @@ Built as two pull requests: the groups, then the notes. Decided while building:
   campus if the group has none, so Possible duplicates can match them.
 - The last group leader can't leave or step down. If they stop being a Leader in
   SOW, or their Member is deleted, any Leader already in the group can run it and
-  become its group leader. Part 4 has to let admins do the same for a group with
-  no Leader in it.
+  become its group leader. For a group with no Leader in it, an admin can.
 - An ended group can't be started again, and its link stops.
 - The REAP screen is in the menu for Leaders and for anyone in a group.
 - Shared answers show only while their writer is in the group. Someone who comes
@@ -70,6 +69,14 @@ Built as two pull requests: the groups, then the notes. Decided while building:
   on the shared calendar.
 - Admins see every group, by campus: its leaders, people, Study and attendance,
   and never private notes.
+
+Decided while building:
+
+- A meeting is added once it has happened, never for a day to come.
+- Who came is ticked from the people in the group. Someone who leaves later stays
+  ticked, and a part since taken out of the study stays on its meeting.
+- The group sees when it met, the part and how many came. Its group leaders and
+  admins see who.
 
 ## Not in this plan
 

@@ -169,6 +169,8 @@ const RootStack = () => {
             <Stack.Screen name="reap/group/[id]" />
             <Stack.Screen name="reap/join/[token]" />
             <Stack.Screen name="reap/read/[group]" />
+            <Stack.Screen name="reap/all/index" />
+            <Stack.Screen name="reap/all/[id]" />
             <Stack.Screen name="review" />
             <Stack.Screen name="calendar-history" />
             <Stack.Screen name="edit-home" />

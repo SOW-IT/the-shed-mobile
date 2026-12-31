@@ -37,6 +37,7 @@ import { recountEventAttendance } from "./attendanceCounts";
 import { Doc, Id } from "./_generated/dataModel";
 import { accountsOfMember, keepAccountsOn, letGoOfAccounts, moveKeptAccounts } from "./memberAccounts";
 import { moveReapGroups, takeOutOfReapGroups } from "./reapGroupPeople";
+import { settleMeetings } from "./reapMeetingPeople";
 import { requireNotesSettled, settleStudyNotes } from "./studyNoteData";
 import { deleteMember, insertMember, memberCount } from "./memberCount";
 import { memberRoleResolver, memberRolesFor } from "./memberRoles";
@@ -805,6 +806,7 @@ export const remove = mutation({
     }
     await letGoOfAccounts(ctx, memberId);
     await takeOutOfReapGroups(ctx, memberId);
+    await settleMeetings(ctx, memberId, null);
     await settleStudyNotes(ctx, memberId, null);
     await deleteMember(ctx, memberId);
     await logAttendanceAction(ctx, {
@@ -1179,6 +1181,7 @@ export const merge = mutation({
     await keepAccountsOn(ctx, accounts, survivor.row._id);
     await moveKeptAccounts(ctx, victim.row._id, survivor.row._id);
     await moveReapGroups(ctx, victim.row._id, survivor.row._id);
+    await settleMeetings(ctx, victim.row._id, survivor.row._id);
     await settleStudyNotes(ctx, victim.row._id, survivor.row._id);
     await deleteMember(ctx, victim.row._id);
 
