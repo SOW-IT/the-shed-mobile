@@ -10,3 +10,7 @@
 
 - **One more monster on The Highlands 1, The Ruins 2 and The Ruins 3**, and alone at a new monster's level you meet more of it.
 - **No quest changes.** Every quest asks for the same monsters and gives the same EXP.
+
+### Fixed
+
+- **Spiders throw silk and the Runaway Engine throws hot coal.** Both had been throwing coconuts, which only the monkeys should.

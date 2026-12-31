@@ -14,6 +14,8 @@ const shown = (format: Intl.DateTimeFormat, ms: number) => {
 
 export const sydneyDay = (ms: number) => shown(dateFormat(DAY), ms);
 
+export const dayOfKey = (key: string) => sydneyDay(Date.parse(`${key}T02:00:00Z`));
+
 export const sydneyDateTime = (ms: number) =>
   shown(dateFormat(DATE_TIME), ms)
     .replace(/[  ]/g, " ");

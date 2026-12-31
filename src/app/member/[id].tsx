@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { attendanceLine, journeyYears } from "@shared/memberJourney";
+import { meetingsLine } from "@shared/reapGroups";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { Btn, Card, EmptyState, LoadingState, Muted, Screen, SectionTitle, Txt } from "@/components/ui";
 import { backOr } from "@/lib/goBack";
@@ -32,6 +33,7 @@ export default function MemberProfileScreen() {
   const me = useQuery(api.directory.me);
   const own = !id || id === "me";
   const profile = useQuery(api.memberProfile.get, own ? {} : { memberId: String(id) });
+  const groups = useQuery(api.reapMeetings.ofMember, own ? {} : { memberId: String(id) }) ?? [];
   const back = () => backOr(router, "/profile");
 
   if (profile === undefined || me === undefined) return <LoadingState />;
@@ -66,6 +68,24 @@ export default function MemberProfileScreen() {
             ))}
           </Card>
 </View>
+        </>
+      ) : null}
+      {groups.length > 0 ? (
+        <>
+          <SectionTitle>REAP groups</SectionTitle>
+          <View testID="member-reap">
+            <Card style={styles.list}>
+              {groups.map((group, index) => (
+                <Row
+                  key={group.groupId}
+                  first={index === 0}
+                  left={group.ended ? "Ended" : !group.inGroup ? "Left" : group.leads ? "Leads" : "In"}
+                  title={group.name}
+                  note={group.meetings > 0 ? meetingsLine(group.meetings) : undefined}
+                />
+              ))}
+            </Card>
+          </View>
         </>
       ) : null}
       <SectionTitle>Attendance</SectionTitle>

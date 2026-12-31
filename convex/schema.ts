@@ -1498,6 +1498,7 @@ export default defineSchema({
     metadata: v.optional(v.record(v.string(), v.string())),
     churchId: v.optional(v.id("churches")),
     alumniYear: v.optional(v.number()),
+    notesArriving: v.optional(v.boolean()),
   })
     .index("by_email", ["email"])
     .index("by_name", ["name"])
@@ -1627,7 +1628,9 @@ export default defineSchema({
     pastStudyIds: v.array(v.id("studies")),
     linkToken: v.optional(v.string()),
     endedAt: v.optional(v.number()),
-  }).index("by_linkToken", ["linkToken"]),
+  })
+    .index("by_linkToken", ["linkToken"])
+    .index("by_campus", ["campus"]),
 
   reapGroupPeople: defineTable({
     groupId: v.id("reapGroups"),
@@ -1639,6 +1642,38 @@ export default defineSchema({
     .index("by_groupId_and_memberId", ["groupId", "memberId"])
     .index("by_groupId_and_status", ["groupId", "status"])
     .index("by_memberId", ["memberId"]),
+
+  studyNotes: defineTable({
+    groupId: v.id("reapGroups"),
+    memberId: v.id("attendanceMembers"),
+    userId: v.id("users"),
+    studyId: v.id("studies"),
+    partId: v.string(),
+    questionId: v.string(),
+    question: v.string(),
+    text: v.string(),
+    shared: v.boolean(),
+    fromMerge: v.boolean(),
+  })
+    .index("by_groupId_and_studyId_and_memberId_and_fromMerge_and_questionId", ["groupId", "studyId", "memberId", "fromMerge", "questionId"])
+    .index("by_groupId_and_studyId_and_shared_and_questionId", ["groupId", "studyId", "shared", "questionId"])
+    .index("by_memberId", ["memberId"])
+    .index("by_userId", ["userId"]),
+
+  reapMeetings: defineTable({
+    groupId: v.id("reapGroups"),
+    date: v.string(),
+    covered: v.optional(v.object({ studyId: v.id("studies"), partId: v.string(), part: v.string() })),
+    came: v.number(),
+  }).index("by_groupId_and_date", ["groupId", "date"]),
+
+  reapMeetingPeople: defineTable({
+    meetingId: v.id("reapMeetings"),
+    groupId: v.id("reapGroups"),
+    memberId: v.id("attendanceMembers"),
+  })
+    .index("by_meetingId_and_memberId", ["meetingId", "memberId"])
+    .index("by_memberId_and_groupId", ["memberId", "groupId"]),
 
   teamJobs: defineTable({
     year: v.number(),
