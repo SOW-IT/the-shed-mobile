@@ -4957,7 +4957,10 @@ const TURNS: readonly ("quest" | "nearest")[] = ["quest", "nearest"];
 const turnsFor = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, asked: ReadonlySet<MonsterKind>) => {
   const nearest = nearestKinds(map, shares, f);
   if (nearest.some((kind) => asked.has(kind))) return [nearest];
-  const quest = nearestKinds(map, shares, f, (kind) => asked.has(kind)).filter((kind) => asked.has(kind) && levelsAway(kind, f) <= QUEST_KIND_WITHIN);
+  const listed = (kind: MonsterKind) => PLAINS[map].monsters.filter((one) => one === kind).length;
+  const near = nearestKinds(map, shares, f, (kind) => asked.has(kind)).filter((kind) => asked.has(kind) && levelsAway(kind, f) <= QUEST_KIND_WITHIN);
+  const most = Math.max(...near.map(listed));
+  const quest = near.filter((kind) => listed(kind) === most);
   return quest.length > 0 ? TURNS.map((turn) => (turn === "quest" ? quest : nearest)) : [nearest];
 };
 

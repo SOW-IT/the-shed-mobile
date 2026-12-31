@@ -190,7 +190,7 @@ describe("monster shares", () => {
     };
     const mix = (level: number) => Object.fromEntries([...counts(hunt(level))].sort(([a], [b]) => a.localeCompare(b)));
     for (const level of [1, 3]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 5, hedgehog: 1, ladybug: 1, "red-snail": 2 });
-    expect(mix(4)).toEqual({ "blue-snail": 3, hedgehog: 1, ladybug: 2, "red-snail": 3 });
+    expect(mix(4)).toEqual({ "blue-snail": 4, hedgehog: 1, ladybug: 2, "red-snail": 2 });
     expect(mix(5)).toEqual({ "blue-snail": 2, hedgehog: 1, ladybug: 1, "red-snail": 5 });
     expect(mix(6)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 1, "red-snail": 4 });
     for (const level of [9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 4, ladybug: 1, "red-snail": 2 });

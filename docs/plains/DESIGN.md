@@ -4464,9 +4464,10 @@ existing monster of the same level suits, from a nearby map, with no new picture
   Metro 2's 52% longer.
 - **Shared with a quest's kind** (the coordinator, 31 Dec 2026): when the kind nearest a person is one no quest on the
   map asks for, and a quest's kind is within a level of them, the spare places go to the two by turns, the quest's kind
-  first (`turnsFor`); otherwise all go to the nearest, as #1283 made it. Alone on The Highlands 3 at Lv. 25 that is 4
+  first (`turnsFor`); of two quest kinds equally near, the one the map lists most (a quest asks for twice as many of
+  it). Otherwise all go to the nearest, as #1283 made it. Alone on The Highlands 3 at Lv. 25 that is 4
   bulls and 2 haggises (it was 2 and 4), on The Ruins 2 at Lv. 29 4 mummies and 2 scarabs (2 and 4), on The Plains 2 at
-  Lv. 4 3 blue snails, 3 red snails and 2 ladybugs (2, 2 and 4). Without it, a new monster between two quest monsters'
+  Lv. 4 4 blue snails, 2 red snails and 2 ladybugs (2, 2 and 4). Without it, a new monster between two quest monsters'
   levels took all three places: one person's Highlands 1 quests at Lv. 20, beside #1287's bagpipe, ran 2.6 times as long.
 - **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
   way), against main at every level of each map's band: at most 12% longer on The Forest 3, The Highlands 1 and 3, The
