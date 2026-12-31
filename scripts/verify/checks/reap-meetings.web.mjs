@@ -71,6 +71,16 @@ try {
   await shown(admin.getByTestId("reap-all-group")).waitFor();
   await shot(admin, "admin-all");
 
+  for (const [who, page] of [["staff", admin], ["campus-leader", leader]]) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${BASE}/churches`);
+    await shown(page.getByTestId("nav-item-insights")).waitFor();
+    const inMenu = (await page.getByTestId("nav-item-reap").count()) > 0;
+    expect(`REAP is ${inMenu ? "" : "not "}in the menu of a ${who}`, inMenu === (who === "staff"));
+    await shot(page, `menu-${who}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+
   await leader.goto(`${BASE}/reap`);
   await shown(leader.getByRole("link", { name: new RegExp(NAME) })).click();
   await shown(leader.getByTestId("reap-meeting")).click();
@@ -88,4 +98,4 @@ try {
   await browser.close();
 }
 
-finish(failures, "REAP meetings: a leader adds one with its part and who came; it shows on the group and the profile; an admin sees who came and other leaders can't; it can be changed and deleted.");
+finish(failures, "REAP meetings: a leader adds one with its part and who came; it shows on the group and the profile; an admin sees who came and other leaders can't; it can be changed and deleted; only staff have REAP in the menu.");
