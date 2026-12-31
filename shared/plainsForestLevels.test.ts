@@ -71,6 +71,7 @@ describe("the tree frog and a phone from before it", () => {
       old.input.attack = true;
       field.monsters = [frog];
       events.push(...advance(field, field.now + STEP_MS));
+      field.monsters = field.monsters.filter((m) => m === frog);
     }
     expect(events.filter((e) => e.kind === "landed" && e.monster === frog.id).length).toBeGreaterThan(0);
     expect(events.some((e) => e.kind === "hurt" && e.fighter === "fresh")).toBe(true);

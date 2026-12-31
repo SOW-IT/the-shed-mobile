@@ -14,7 +14,7 @@
   - The Caverns 2 (Lv. 50-55): sand worms, Lv. 52.
   - The Metro 1 (Lv. 65-67): stalagmites, Lv. 65.
   - The Metro 2 (Lv. 67-70): pigeons, Lv. 67.
-- **One more monster for each guest when you're alone on these maps**, and the spare places go to the monsters nearest your level, so a Lv. 9 player on The Plains 3 meets mushrooms and a Lv. 6 one hedgehogs. With two players or more there are as many monsters as before, the guests taking a share of them.
-- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take 10% to 39% longer (up to 64% on The Plains 3 at Lv. 9, where the mushrooms take the longest to beat).
+- **Each guest adds one monster to its map.** The extra monsters for your level still go to the map's own monsters nearest your level, so the monsters the quests ask for keep their numbers.
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take 10% to 21% longer on most of these maps, and up to 32% on The Plains 1 and 3 and The Desert 3.
 - **The gargoyle's stone horn sells for 2 coins** (was 1), now that gargoyles live in The Ruins 3 too, like the mummy's linen wrap.
 - **Gear drops follow the guests' levels.** A guest can drop the gear its own level drops, so The Plains 1 can now drop Lv. 6 gear from its blue snails, as The Plains 2 does.

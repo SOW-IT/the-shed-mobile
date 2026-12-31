@@ -35,6 +35,9 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   duplicates, an audit log and CSV export. **Insights** builds per-campus
   weekly metrics from it (`docs/weekly-insights.md`,
   `docs/attendance-metrics.md`, `docs/sow-insights.md`).
+- **REAP** (`convex/reapGroups.ts`, `convex/studies.ts`, `/reap`): Studies the
+  Study team writes, and the groups that read them, joined by invitation or a
+  link (`docs/reap-and-member-profiles.md`).
 - **Calendar** (`convex/calendar.ts`), mirrored to a shared Google Calendar.
 - **Org**: per-year roles, departments and divisions (`staffProfiles`); the
   staff year rolls over on October 1 (ADR 0003). Admins are the Director, the

@@ -652,8 +652,9 @@ _Avoid_: round (that is a layout's), version
 A monster listed on a map other than its own, for a level the map recommends
 that no monster of its own has (since 31 Dec 2026: a blue snail on The Plains 1,
 a mole in The Desert 1). It spawns there as the map's own do and is lit by that
-map's light; for one person the map holds one more monster for each guest, and
-those places go to the spare kinds nearest your level. No quest there asks for
+map's light. It keeps its one place, which adds one to the map's count, and the
+places that go to the monster nearest your level go to the map's own kinds, so
+the quests' monsters keep theirs. No quest there asks for
 it, so the quests and the EXP they pay stay as they were. An older phone knows
 it already and sees it.
 _Avoid_: visitor, stray
@@ -701,7 +702,7 @@ still pay what they did on the old bar). Hunting on the right map, each level ta
 the last, except levels 20, 30, 40, 50, 60 and 70, quicker than the one before because of their new class
 weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 24 Dec 2026).
 Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
-Lv. 39 by about 5%, 47 by 7%, 52 by 10% and 73 by 3%. Its higher monsters had slowed it by taking 5% less a level
+Lv. 31 by about 4%, 39 by 1%, 47 by 5%, 52 by 2%, 65 by 6% and 73 by 1% (with the weapons of 31 Dec 2026). Its higher monsters had slowed it by taking 5% less a level
 above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
@@ -716,9 +717,9 @@ the green and blue snails), which hit as before so a new player's first
 minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
-level above; from level 20 a monster gives less again, by 35% of what the
-stronger weapons of 24 Dec 2026 took off its fight (`killExpShare`: 0.5% less at
-level 20, 7% at 70; rounded, a regular monster gives less from level 30). Your own level never changes it. Your hits knock a monster
+level above; from level 20 it moves by 35% of what the weapons changed its fight
+since before 24 Dec 2026 (`killExpShare`). The weapons of 31 Dec 2026 hit a little
+softer than those, so from level 20 a monster gives 0.3% to 1.8% more. Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
 
@@ -726,10 +727,10 @@ above it, and less when it is above you (`knockScale`).
 How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
 Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
 Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
-**Tree's power** there. The weapons from Lv. 20 have hit harder since 24 Dec
-2026, each 16% more than the one before it in the same hands, and monster HP
-stayed, so a monster of your level falls sooner the higher you are and gives
-a little less EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
+**Tree's power** there. Since 31 Dec 2026 each weapon from Lv. 20 hits 10% more
+than the one before it in the same hands (16% from 24 Dec), a little softer than
+the weapons before 24 Dec, and monster HP stayed, so a monster of your level takes
+a few more hits than it did before 24 Dec and gives a little more EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
 "1.2M" (`damageNumber`).
 
 **Tree's power**:

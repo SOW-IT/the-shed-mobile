@@ -117,16 +117,16 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["metro1", 8, { "tunnel-rat": 6, stalagmite: 2 }, { "tunnel-rat": 6, pigeon: 2 }],
-    ["metro2", 9, { "tunnel-rat": 4, "lamp-moth": 3, pigeon: 2 }, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 2 }],
-    ["cloudtop", 8, { "cloud-lamb": 5, "sky-jelly": 3 }, { "cloud-lamb": 5, "sky-jelly": 3 }],
-  ] as const)("alone, %s holds %i, those at its first and last level", (map, count, first, last) => {
+    ["metro1", 8, { "tunnel-rat": 6, pigeon: 1, stalagmite: 1 }, { "tunnel-rat": 3, pigeon: 4, stalagmite: 1 }],
+    ["metro2", 9, { "tunnel-rat": 4, "lamp-moth": 3, "mop-bucket": 1, pigeon: 1 }, { "tunnel-rat": 2, "lamp-moth": 2, "mop-bucket": 4, pigeon: 1 }],
+    ["cloudtop", 8, { "cloud-lamb": 2, "sky-jelly": 6 }, { "cloud-lamb": 6, "sky-jelly": 2 }],
+  ] as const)("alone, %s holds %i, more of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
-    expect(sharesFor(map, [firstLevel(map)])).toEqual(first);
-    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(last);
+    expect(sharesFor(map, [firstLevel(map)])).toEqual(low);
+    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(high);
   });
 
-  test("two people or more get as many as before, the new kinds taking a share of them", () => {
+  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(MAPS.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
       [9, 12, 15, 18, 20, 22, 22],
       [12, 17, 21, 24, 24, 24, 24],
@@ -134,13 +134,13 @@ describe("how many there are", () => {
     ]);
     expect([2, 4, 8].map((people) => sharesFor("metro1", Array.from({ length: people }, () => 65)))).toEqual([
       { "tunnel-rat": 7, pigeon: 1, stalagmite: 1 },
-      { "tunnel-rat": 11, pigeon: 2, stalagmite: 2 },
-      { "tunnel-rat": 16, pigeon: 3, stalagmite: 3 },
+      { "tunnel-rat": 13, pigeon: 1, stalagmite: 1 },
+      { "tunnel-rat": 20, pigeon: 1, stalagmite: 1 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("cloudtop", Array.from({ length: people }, () => 70)))).toEqual([
-      { "cloud-lamb": 9, "sky-jelly": 4 },
-      { "cloud-lamb": 15, "sky-jelly": 7 },
-      { "cloud-lamb": 16, "sky-jelly": 8 },
+      { "cloud-lamb": 4, "sky-jelly": 9 },
+      { "cloud-lamb": 7, "sky-jelly": 15 },
+      { "cloud-lamb": 8, "sky-jelly": 16 },
     ]);
   });
 

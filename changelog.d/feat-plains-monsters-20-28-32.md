@@ -8,5 +8,5 @@
 
 ### Changed
 
-- **One more monster when you're alone on The Highlands 1, The Ruins 2 and The Ruins 3**, the place going to whichever spare monster is nearest your level. With two players or more there are as many monsters as before.
+- **One more monster on The Highlands 1, The Ruins 2 and The Ruins 3**, and alone at a new monster's level you meet more of it.
 - **No quest changes.** Every quest asks for the same monsters and gives the same EXP.
