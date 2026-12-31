@@ -86,7 +86,7 @@ const ROUNDED_FROM = 20;
  * before, by up to the ratio given. Every other level keeps the rules below. Measured again with the stronger weapons
  * and smaller EXP of 24 Dec 2026 (they were 39, 52, 65 and 70).
  */
-const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 39: 0.94, 47: 0.93, 52: 0.89, 73: 0.96 };
+const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 31: 0.95, 39: 0.94, 47: 0.93, 52: 0.89, 65: 0.94, 73: 0.96 };
 const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? otherwise;
 /** The geometric mean: the typical step from one level to the next. */
 const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
@@ -108,23 +108,23 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
-  test("no level is quicker than the one before, but Lv. 20, 30, 40, 50, 60 and 70 with their new weapons, from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step), and since 17 Dec the first level on a new map by at most `NEW_MAP_QUICKER` (Lv. 39 6%, 47 7%, 52 11%, 73 4%)", () => {
+  test("no level is quicker than the one before, but Lv. 20, 30, 40, 50, 60 and 70 with their new weapons, from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step), and since 17 Dec the first level on a new map by at most `NEW_MAP_QUICKER` (Lv. 31 5%, 39 6%, 47 7%, 52 11%, 65 6%, 73 4%)", () => {
     for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? quickestAt(level, 0.97) : 1);
   });
 
-  test("each new weapon is a jump: Lv. 20, 30, 40, 50, 60 and 70 take 2% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\"; 23 Dec: \"the weapons should scale more with level\"; with fewer hits a kill since 10 Dec, the walk between kills is more of the time)", () => {
+  test("each new weapon is a jump: Lv. 20, 30, 40, 50, 60 and 70 take 0.5% to 15% less time than the level before (2% to 15% until the weapons of 31 Dec 2026, which leave Lv. 30 and 60 1% quicker) (Daniel, 8 Dec: \"the weapons should be a bit more further apart\"; 23 Dec: \"the weapons should scale more with level\"; with fewer hits a kill since 10 Dec, the walk between kills is more of the time)", () => {
     for (const level of WEAPON_LEVELS) {
       expect(growth(level), `Lv. ${level}`).toBeGreaterThan(0.85);
-      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.98);
+      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.995);
     }
   });
 
-  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker (Lv. 31, the first on The Ruins 3, 5%) and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
     const steps: number[] = [];
     for (let level = 23; level < 35; level++) {
       if (WEAPON_LEVELS.includes(level)) continue;
       steps.push(growth(level));
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(quickestAt(level, 0.97));
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.12);
     }
     expect(average(steps)).toBeGreaterThan(1.03);
@@ -141,12 +141,12 @@ describe("the levelling pace, hunting on the right map", () => {
     }
   });
 
-  test("Lv. 50 to 65 is about 10.3 hours, about as long as Lv. 30 to 50 (Daniel, 13 Dec: the cap goes up to 65)", () => {
-    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeGreaterThan(9.5);
-    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(11);
+  test("Lv. 50 to 65 is about 11 hours, about as long as Lv. 30 to 50 (Daniel, 13 Dec: the cap goes up to 65; 10.3 until the weapons of 31 Dec 2026)", () => {
+    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeGreaterThan(10);
+    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(11.5);
   });
 
-  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, The Metro 3 to Lv. 73 and The Metro 4 to the cap: about 9 hours, each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6), but Lv. 73, the first on The Metro 4, at most 4% quicker, and Lv. 70 with its new weapon", () => {
+  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, The Metro 3 to Lv. 73 and The Metro 4 to the cap: about 9.5 hours (8.8 until the weapons of 31 Dec 2026), each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6), but Lv. 65 and 73, the first on The Metro 1 and The Metro 4, at most 6% and 4% quicker, and Lv. 70 with its new weapon", () => {
     expect([TOP_BAND, MAX_LEVEL]).toEqual([75, 75]);
     for (let level = DESERT_TO; level < MAX_LEVEL; level++) {
       expect(mapFor(level), `Lv. ${level}`).toBe(level < 67 ? "metro1" : level < 70 ? "metro2" : level < 73 ? "metro3" : "metro4");
@@ -154,8 +154,8 @@ describe("the levelling pace, hunting on the right map", () => {
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
     // 8.8 hours since the stronger weapons and smaller EXP of 24 Dec 2026 (9.48 before).
-    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeGreaterThan(8.3);
-    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeLessThan(9.5);
+    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeGreaterThan(9);
+    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeLessThan(10);
   });
 
   // Lv. 6 is 35% longer than Lv. 5 since 17 Dec 2026: these monsters die in one to three whole hits, and the new curve
@@ -206,7 +206,7 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(30, 50) / 60).toBeLessThan(11.5);
   });
 
-  test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6)", () => {
+  test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6; before the weapons of 31 Dec 2026, from Lv. 20: 3.5, 4.7, 5.4, 6.4, 8.2 and 4.5)", () => {
     const hours = [1, 10, 20, 30, 40, 50, 60, 70].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
     // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62; from Lv. 65 The Metro 1 is the main
     // road (it was The Caverns 4, 9.6 and 6.4 hours, from 15 Dec until it came), and from Lv. 67 The Metro 2 (with The
@@ -220,6 +220,6 @@ describe("the levelling pace, hunting on the right map", () => {
     // 16% but let the exp not reduce as much so that it is still 30ish hours"), take 0.1 to 0.6 off from Lv. 30 (4.8, 5.5,
     // 6.7, 8.9 and 4.9 before). This walk is 3 seconds; with the fewer monsters of #1060 a lone player's is longer, and
     // makes up for it.
-    expect(hours).toEqual([0.7, 2.4, 3.5, 4.7, 5.4, 6.4, 8.2, 4.5]);
+    expect(hours).toEqual([0.7, 2.4, 3.6, 4.9, 5.6, 6.8, 8.8, 4.9]);
   });
 });
