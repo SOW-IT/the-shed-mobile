@@ -1027,7 +1027,7 @@
         "src/app/(tabs)/reap.tsx",
         "src/app/reap/**",
         "src/components/{studies,reap}/**",
-        "src/lib/{newId,shareUrl}.ts"
+        "src/lib/{newId,saveInTurn,shareUrl}.ts"
       ],
       "routes": [
         "/reap",

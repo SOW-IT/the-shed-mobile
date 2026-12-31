@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { errorMessage } from "@/components/ui";
 import { useRestartHold } from "@/hooks/useRestartHold";
+import { withRestartHeld } from "@/lib/restartHold";
+import { saveInTurn } from "@/lib/saveInTurn";
 
 const SAVE_AFTER_MS = 1000;
 
@@ -13,38 +15,30 @@ export const useSavedNote = (stored: Note, save: (note: Note) => Promise<unknown
   const [unsent, setUnsent] = useState(false);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [saver] = useState(() =>
+    saveInTurn(save, (now, problem) => {
+      setState(now);
+      if (now !== "saving") setError(now === "failed" ? errorMessage(problem) : null);
+      if (now === "saved") setUnsent(false);
+    })
+  );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const waiting = useRef<Note | null>(null);
-  const note = unsent || same(draft, stored) ? draft : stored;
   useRestartHold(unsent);
 
-  const send = async () => {
+  const send = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    const next = waiting.current;
-    if (!next) return;
-    waiting.current = null;
-    setState("saving");
-    try {
-      await save(next);
-      setState("saved");
-      setError(null);
-      if (waiting.current === null) setUnsent(false);
-    } catch (e) {
-      waiting.current ??= next;
-      setState("failed");
-      setError(errorMessage(e));
-    }
+    void withRestartHeld(saver.send);
   };
-  const sendLast = useEffectEvent(() => void send());
+  const sendLast = useEffectEvent(send);
   useEffect(() => () => sendLast(), []);
 
   const change = (next: Note, atOnce = false) => {
     setDraft(next);
     setUnsent(true);
-    waiting.current = next;
+    saver.queue(next);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void send(), atOnce ? 0 : SAVE_AFTER_MS);
+    timer.current = setTimeout(send, atOnce ? 0 : SAVE_AFTER_MS);
   };
-  return { note, state, error, change, saveNow: () => void send() };
+  return { note: unsent || same(draft, stored) ? draft : stored, state, error, change, saveNow: send };
 };
