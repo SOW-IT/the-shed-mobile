@@ -1,7 +1,7 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { type Ctx, isOrgEmail } from "./model";
-import { knownMemberId } from "./staffMembers";
+import { type Ctx, isOrgEmail, userByEmail } from "./model";
+import { knownMemberId, profilesOfMember } from "./staffMembers";
 
 type User = Doc<"users">;
 type Member = Doc<"attendanceMembers">;
@@ -56,6 +56,15 @@ export async function accountsOfMember(ctx: Ctx, member: Member): Promise<User[]
     if ((await memberOfUser(ctx, user))?._id === member._id) accounts.push(user);
   }
   return accounts;
+}
+
+export async function signInEmailsOf(ctx: Ctx, member: Member): Promise<string[]> {
+  const accounts = await accountsOfMember(ctx, member);
+  for (const { email } of await profilesOfMember(ctx, member._id)) {
+    const user = await userByEmail(ctx, email.toLowerCase());
+    if (user && (await memberOfUser(ctx, user))?._id === member._id) accounts.push(user);
+  }
+  return [...new Set(accounts.map((user) => user.email?.toLowerCase() ?? ""))];
 }
 
 export async function keepAccountsOn(ctx: MutationCtx, accounts: readonly User[], memberId: Id<"attendanceMembers">) {

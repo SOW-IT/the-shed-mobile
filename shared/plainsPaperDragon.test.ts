@@ -39,6 +39,7 @@ const played = ({ field, dragon }: { field: Field; dragon: Monster }, stand: (no
   while (dragon.move?.at === at && at !== undefined) {
     Object.assign(field.fighters.me, stand(field.now), { hp: 1000, dead: false, push: null, input: { ...field.fighters.me.input, stick: null } });
     events.push(...advance(field, field.now + STEP_MS));
+    field.monsters = field.monsters.filter((m) => !PLAINS[MAP].monsters.includes(m.kind));
     way.push({ x: dragon.x, z: dragon.z });
   }
   return { hurt: events.filter((e) => e.kind === "hurt").length, bangs: events.filter((e) => e.kind === "landed").length, way };

@@ -151,6 +151,8 @@ const ON_ACCOUNT_DELETION = {
   studyContents: none(),
   studyTags: none(),
   studyFiles: none(),
+  reapGroups: none(),
+  reapGroupPeople: none(byMember),
   requests: stays("the requester's email"),
   requestComments: stays("the author's email"),
   commentReactions: stays("the email"),

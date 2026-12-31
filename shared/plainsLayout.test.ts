@@ -138,7 +138,8 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     let sum = 0;
     for (let seed = 1; seed <= seeds; seed++) {
       const field = newField(map, T0, seed);
-      for (let i = 0; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: 10, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
+      const [low, high] = PLAINS[map].recommended;
+      for (let i = 0; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: i % 2 === 0 ? low : (high ?? low), exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
       const monsters = field.monsters.filter((m) => !isBossKind(m.kind));
       for (const p of probes) sum += Math.min(...monsters.map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
     }
@@ -153,12 +154,13 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(ratio).toBeLessThan(1.15);
   });
   const firstMapAloneBeforeItsGuest = () => {
-    const { alone } = PLAINS.plains1;
-    PLAINS.plains1.alone = undefined;
+    const { monsters, guests } = PLAINS.plains1;
+    PLAINS.plains1.monsters = monsters.filter((kind) => !guests?.includes(kind));
+    PLAINS.plains1.guests = undefined;
     try {
       return meanNearest("plains1", 1);
     } finally {
-      PLAINS.plains1.alone = alone;
+      Object.assign(PLAINS.plains1, { monsters, guests });
     }
   };
   // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.

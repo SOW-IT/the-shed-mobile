@@ -1160,6 +1160,7 @@ export default defineSchema({
     announcementId: v.optional(v.id("announcements")),
     grievanceId: v.optional(v.id("grievances")),
     devotionalGroupId: v.optional(v.id("devotionalGroups")),
+    reapGroupId: v.optional(v.id("reapGroups")),
     read: v.boolean(),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- the feed paginates newest first, which no longer index can give
@@ -1191,6 +1192,7 @@ export default defineSchema({
       "devotionalGroupId",
       "read",
     ])
+    .index("by_user_and_reapGroup_and_read", ["userEmail", "reapGroupId", "read"])
     .index("by_announcement_and_read", ["announcementId", "read"])
     .index("by_request", ["requestId"])
     .index("by_grievance", ["grievanceId"])
@@ -1617,6 +1619,26 @@ export default defineSchema({
     name: v.string(),
     nameKey: v.string(),
   }).index("by_nameKey", ["nameKey"]),
+
+  reapGroups: defineTable({
+    name: v.string(),
+    campus: v.optional(v.string()),
+    studyId: v.optional(v.id("studies")),
+    pastStudyIds: v.array(v.id("studies")),
+    linkToken: v.optional(v.string()),
+    endedAt: v.optional(v.number()),
+  }).index("by_linkToken", ["linkToken"]),
+
+  reapGroupPeople: defineTable({
+    groupId: v.id("reapGroups"),
+    memberId: v.id("attendanceMembers"),
+    status: v.union(v.literal("invited"), v.literal("in")),
+    isLeader: v.boolean(),
+    invitedBy: v.optional(v.id("attendanceMembers")),
+  })
+    .index("by_groupId_and_memberId", ["groupId", "memberId"])
+    .index("by_groupId_and_status", ["groupId", "status"])
+    .index("by_memberId", ["memberId"]),
 
   teamJobs: defineTable({
     year: v.number(),

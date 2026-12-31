@@ -214,10 +214,10 @@ const run = (field: Field, ms: number, each: () => void = () => undefined) => {
 };
 
 describe("a field on a map with blocks", () => {
-  test("monsters never spawn on a block, and there are as many as the ground is big", () => {
+  test("monsters never spawn on a block, and there are as many as the ground is big, or the kinds' least and 3 more", () => {
     const field = newField(MAP, T0, 3);
     addFighter(field, newFighter("me", { level: 50, exp: 0 }, at(2, 18), T0));
-    expect(field.monsters).toHaveLength(Math.round(5 * groundShare(ROOMS)));
+    expect(field.monsters).toHaveLength(Math.max(Math.round(5 * groundShare(ROOMS)), 9));
     for (let seed = 0; seed < 60; seed++) {
       const another = newField(MAP, T0, seed);
       addFighter(another, newFighter("me", { level: 50, exp: 0 }, at(2, 18), T0));

@@ -113,6 +113,8 @@ import type * as plainsServer from "../plainsServer.js";
 import type * as presence from "../presence.js";
 import type * as profile from "../profile.js";
 import type * as push from "../push.js";
+import type * as reapGroupPeople from "../reapGroupPeople.js";
+import type * as reapGroups from "../reapGroups.js";
 import type * as reminders from "../reminders.js";
 import type * as requests from "../requests.js";
 import type * as rollCallOrder from "../rollCallOrder.js";
@@ -258,6 +260,8 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   profile: typeof profile;
   push: typeof push;
+  reapGroupPeople: typeof reapGroupPeople;
+  reapGroups: typeof reapGroups;
   reminders: typeof reminders;
   requests: typeof requests;
   rollCallOrder: typeof rollCallOrder;

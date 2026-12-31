@@ -420,11 +420,11 @@ describe("levels and EXP", () => {
 });
 
 describe("snails", () => {
-  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026); alone, The Plains 1 holds one more for its blue snail", () => {
+  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026); The Plains 1 holds 7 alone, its kinds' least and 3 more", () => {
     expect([1, 2, 3, 4, 6, 20].map((people) => monsterCount(people))).toEqual([5, 8, 11, 14, 18, 20]);
     // An empty room counts as one person's.
     expect(monsterCount(0)).toBe(5);
-    expect(fieldWith().monsters).toHaveLength(6);
+    expect(fieldWith().monsters).toHaveLength(7);
   });
 
   test("they spawn away from everyone", () => {

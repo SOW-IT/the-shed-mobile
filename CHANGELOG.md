@@ -8,6 +8,37 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.409] - 2026-12-31
+
+### Changed
+- **More monsters near your level in The Plains.** On every map, more of the
+  monsters come from the kinds closest to your level, alone or with others:
+  each kind keeps at least half its usual number, and the rest go to the kinds
+  nearest the levels of the people there, shared fairly between them. Alone,
+  the kind nearest your level is now the one you see most of, on every map, and
+  most maps hold one to four more monsters for one person so there is room for
+  it. Walking onto an empty map fills it for your level at once; with people
+  already there, nothing disappears, and the mix shifts as monsters are beaten.
+  Every kind a quest needs keeps at least two.
+
+## [2.17.408] - 2026-12-31
+
+### Added
+- **REAP groups are here.** Any leader can start a group, pick a study for it, and add people or share the group's link. Someone who opens the link and signs in joins straight away, and everyone in the group can read each part of the study in the app.
+- **REAP shows in the menu for everyone in a group**, and an invitation or a new study sends a notification. A group can have more than one leader, move on to another study, and still be read after it ends.
+
+## [2.17.407] - 2026-12-31
+
+### Changed
+- **Weapons in The Plains step up 10% at a time.** From the Lv. 20 weapons on,
+  each new weapon hits 10% harder than the one before it, down from 16%. A
+  Lv. 70 weapon now does 106-118 damage before your level's bonus, down from
+  170-190. Monsters keep their HP, so from Lv. 20 a fight takes a few more
+  hits: about 6% more at Lv. 20, up to about a quarter more at Lv. 75, and
+  bosses take as much longer. Monsters from Lv. 20 give up to 2% more EXP
+  than before 24 Dec, as their fights are longer. Prices and quests are the
+  same.
+
 ## [2.17.406] - 2026-12-31
 
 ### Changed
