@@ -1,0 +1,31 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-highlands1"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-highlands1"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-ruins2"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins2"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-ruins3"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-ruins3"
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title|world-editor-close
+    timeout: 90000

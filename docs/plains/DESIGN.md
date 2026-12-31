@@ -4490,3 +4490,54 @@ existing monster of the same level suits, from a nearby map, with no new picture
   nothing changes for them but the monsters they meet. They draw a guest unlit on its new map.
 - **Checks**: `plainsNewMonsters.test.ts` (each guest's rules, and the gaps left); the `plains-metro`, `plains-metro-2`
   and `plains-caverns-deep` web checks allow the guests.
+
+## Lv. 20, 28 and 32 as built (31 Dec 2026, `feat/plains-monsters-20-28-32`)
+
+The first of the new monsters for the levels no ordinary monster had anywhere (after the guests of
+`feat/plains-every-level`). Lv. 44, 48, 60 and 64 follow.
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bagpipe | 20 | The Highlands 1 | 510, 1,969 | 46-53 | 65 | Pipe reed, 1 coin | `wheeze` | `breath`, 54-61 |
+| Canopic jar | 28 | The Ruins 2 | 1,055, 4,400 | 61-70 | 114 | Painted shard, 1 coin | `rattle` | `star`, 28-32 |
+| Jackal | 32 | The Ruins 3 | 1,240, 5,273 | 68-78 | 151 | Gold collar, 2 coins | `lope` | `charge`, 78-88 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the ordinary monsters a level below and above it on HP (listed and in play), touch and EXP:
+  the bagpipe between the deer and the boar, the canopic jar between the cairn and the scarab, the jackal between the
+  gargoyle and the asp. Spoils at their neighbours' chance, priced by their map. None chases faster than its faster
+  neighbour. Each move hits within the moves of the monsters either side: the bagpipe's drone between the snake's lunge
+  and the boar's charge, the jar's sand between the cairn's pebbles and the scarab's charge, the jackal's charge between
+  the gargoyle's leap and the asp's lunge.
+- **Moves**: existing kinds, none that another ordinary monster on its map has (The Highlands 1: the boar charges and the
+  snake lunges; The Ruins 2: throw, breath, charge, leap and barrage; The Ruins 3: breath, slam, lunge and leap). The
+  bagpipe puffs up for 0.85 s and blasts a cone 2.8 long in front of it, with a little knockback and no chill. The canopic
+  jar winds up for 1 s, then its sand lands in rings at 1.4 and 2.6 along four lines, the first toward you. The jackal
+  crouches for 0.9 s and runs at you along a lane, 1 past where you stood, from 2 to 4.5 off. Walking aside as the mark
+  shows dodges each (tested).
+- **Walks**, each new: the bagpipe waddles without stopping, swaying side to side with its bag puffing a little; the jar
+  hops twice, tipping one way then the other, then rattles in place; the jackal lopes in three low bounds, leaning
+  forward (`tiltsForward`), then stands. Each averages its own speed.
+- **Where**: each listed once beside its map's kinds. For one person #1283's rule counts each one's place: The Highlands 1
+  holds 9 (main 7), The Ruins 2 11 (9) and The Ruins 3 10 (8). Each is one of the map's own kinds, so a lone fighter at
+  its level gets spare places, shared with a quest's kind a level away (Lv. 20: 4 deer, 2 boars and 2 bagpipes). Quests,
+  one person beating whatever is near, against main at every level of the band: The Highlands 1 24% to 27% longer, The
+  Ruins 2 20% to 28%, The Ruins 3 23% to 26%.
+- **Older apps**: set 8 (`MONSTER_SET` 8). A phone on set 7 or less sees none of the three and keeps a full room of the
+  kinds it knows.
+- **Art**: Gemini (Neon, through agy, the tools in `~/.local/share/plains-art-tools/`) drew each monster, its beaten
+  pose and its spoil in the style of the haggis, scarab and gargoyle, on a flat background keyed out. The lit bodies are
+  baked by `scripts/plains-mood.mjs` (`highlandMorning`, `dustyEvening`): 12 new files in all, and the existing lit
+  pictures came out the same. Fable critiqued a contact sheet of each on its map at game size: the jackal, tan on tan sand
+  and puppy-like, became a lean black Anubis jackal; the canopic jar got cooler shading, wider bands and a few bold glyphs
+  so it stands off the sandstone; the bagpipe got a bigger face, and its tartan went red (green was lost on the moor);
+  the beaten bagpipe went flat and the beaten jar's lid got bigger; the reed, the collar (now a broad pectoral collar)
+  and the shard were drawn again so each reads as itself. The first beaten jackal had floppy brown ears and was drawn
+  again on model.
+- **Pace** (`plainsPace.test.ts`): with the canopic jar on The Ruins 2, Lv. 30 there takes a little longer, so Lv. 31,
+  the first on The Ruins 3, is 3.7% quicker than Lv. 30; `NEW_MAP_QUICKER` allows 4% at Lv. 31, as it does for the first
+  level of The Mountains 2, The Desert 1 and 2 and The Metro 4.
+- **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8); the `plains-monster-crowds` iPhone check opens
+  the crowd bench with each map's own kinds (`e2e-plains-dark?scene=bench-spells-<map>`) on The Highlands 1, The Ruins 2
+  and The Ruins 3 and takes a screenshot of each, so every new walk runs on an iPhone.

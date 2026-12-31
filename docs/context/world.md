@@ -290,8 +290,8 @@ _Avoid_: Beach (alone, for these maps), coast
 
 **The Highlands**:
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
-Highlands 1 (Lv. 18-21, deer that bound and boars that charge, with snakes as
-guests), The Highlands 2
+Highlands 1 (Lv. 18-21, deer that bound, boars that charge and bagpipes that
+blast a cone of drone, with snakes as guests), The Highlands 2
 (Lv. 21-24, boars, hawks that dive and thistles that throw burrs) and The
 Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that bound onto you
 and cairns that throw three pebbles), each reached through the far portal of the
@@ -305,9 +305,10 @@ The fourth field on the main road, for levels 23 to 35, through The Highlands
 2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
 skeletons that throw bones, with cairns as guests), The Ruins 2 (Lv. 27-31,
 skeletons, mummies that breathe grave dust, scarabs that run at you and
-gargoyles that leap onto where you stand, with cairns as guests) and The Ruins 3
-(Lv. 31-35, mummies, stone golems that slam and asps that lunge, with gargoyles
-as guests), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
+gargoyles that leap onto where you stand and canopic jars that spray sand along
+four lines, with cairns as guests) and The Ruins 3 (Lv. 31-35, mummies, stone
+golems that slam, asps that lunge and jackals that run at you, with gargoyles as
+guests), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
@@ -644,7 +645,7 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Guest**:

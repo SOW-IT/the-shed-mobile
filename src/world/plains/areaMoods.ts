@@ -97,6 +97,7 @@ const HIGHLAND_MONSTERS: MapMood["monsters"] = {
   haggis: { body: require("../../../assets/images/plains/mood/highlands-haggis-body.webp") as ImageSourcePropType },
   cairn: { body: require("../../../assets/images/plains/mood/highlands-cairn-body.webp") as ImageSourcePropType },
   snake: { body: require("../../../assets/images/plains/mood/highlands-snake-body.webp") as ImageSourcePropType },
+  bagpipe: { body: require("../../../assets/images/plains/mood/highlands-bagpipe-body.webp") as ImageSourcePropType },
 };
 
 const RUINS: Look = {
@@ -124,6 +125,8 @@ const RUINS_MONSTERS: MapMood["monsters"] = {
   gargoyle: { body: require("../../../assets/images/plains/mood/ruins-gargoyle-body.webp") as ImageSourcePropType },
   asp: { body: require("../../../assets/images/plains/mood/ruins-asp-body.webp") as ImageSourcePropType },
   cairn: { body: require("../../../assets/images/plains/mood/ruins-cairn-body.webp") as ImageSourcePropType },
+  "canopic-jar": { body: require("../../../assets/images/plains/mood/ruins-canopic-jar-body.webp") as ImageSourcePropType },
+  jackal: { body: require("../../../assets/images/plains/mood/ruins-jackal-body.webp") as ImageSourcePropType },
 };
 
 const LATE_SNOW: Look = {
