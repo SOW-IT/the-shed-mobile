@@ -160,13 +160,15 @@ const unreadAbout = (ctx: MutationCtx, email: string, group: Group) =>
 
 const groupsWithNews = async (ctx: Ctx, user: Doc<"users"> | null) => {
   const email = user?.email?.toLowerCase();
-  const unread = email
-    ? await ctx.db
-        .query("notifications")
-        .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).gt("reapGroupId", undefined))
-        .take(UNREAD_MAX)
-    : [];
-  return new Set(unread.map(({ reapGroupId }) => reapGroupId));
+  const news = new Set<Id<"reapGroups">>();
+  if (!email) return news;
+  const nextAfter = (last: Id<"reapGroups"> | undefined) =>
+    ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_read_and_reapGroup", (q) => q.eq("userEmail", email).eq("read", false).gt("reapGroupId", last))
+      .first();
+  for (let unread = await nextAfter(undefined); unread?.reapGroupId; unread = await nextAfter(unread.reapGroupId)) news.add(unread.reapGroupId);
+  return news;
 };
 
 const withdraw = async (ctx: MutationCtx, group: Group, place: Doc<"reapGroupPeople">) => {

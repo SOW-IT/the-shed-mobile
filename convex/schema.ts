@@ -1165,7 +1165,6 @@ export default defineSchema({
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- the feed paginates newest first, which no longer index can give
     .index("by_user", ["userEmail"])
-    .index("by_user_and_read", ["userEmail", "read"])
     .index("by_user_and_request_and_read", ["userEmail", "requestId", "read"])
     .index("by_user_and_designRequest_and_read", [
       "userEmail",
