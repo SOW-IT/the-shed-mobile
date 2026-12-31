@@ -10436,7 +10436,7 @@ export const QUEST_GOALS_BEFORE: Partial<Record<QuestId, Kills>> = {
   "twin-falls": { "lantern-keeper": 16, "stray-kite": 16, "drum-panda": 16 },
 };
 type SavedKills = Record<string, number>;
-export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number; progress?: SavedKills; goal?: SavedKills };
+export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number; progress?: SavedKills; goal?: SavedKills; oldGoal?: boolean };
 type Quests = Partial<Record<QuestId, QuestState>>;
 
 const specOf = (id: QuestId): QuestSpec => QUESTS[id];
@@ -10603,7 +10603,13 @@ export const questProgressText = (id: QuestId, progress: Kills, saved?: QuestSta
   return [...questTargetsOf(id, saved).map(([kind, count]) => `${progress[kind] ?? 0} / ${count} ${MONSTERS[kind].plural}`), ...(others ? [`${others.got} / ${others.need} other monsters`] : [])].join(", ");
 };
 
-export const questAccepted = (id: QuestId, now: number): QuestState => ({ kills: 0, acceptedAt: now, progress: Object.fromEntries(questTargets(id).map(([kind]) => [kind, 0])), goal: QUESTS[id].goal });
+export const questAccepted = (id: QuestId, now: number, showsSavedGoal = false): QuestState => ({
+  kills: 0,
+  acceptedAt: now,
+  progress: Object.fromEntries(questTargets(id).map(([kind]) => [kind, 0])),
+  goal: QUESTS[id].goal,
+  ...(!showsSavedGoal && QUEST_GOALS_BEFORE[id] ? { oldGoal: true } : {}),
+});
 
 /**
  * Counts a save's kills towards each quest taken. With the kills' times
@@ -10637,9 +10643,10 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: Kill
     };
     const onMap = new Set<string>([...mapMonsterKinds(QUESTS[id].map).map(plainKind), ...livedHere(QUESTS[id].map)]);
     const spare = Object.keys(killsBy).filter((kind) => isMonsterKind(kind) && onMap.has(kind)).reduce((sum, kind) => sum + counts(kind as MonsterKind), 0) - targets.reduce((sum, [kind]) => sum + Math.max(0, (progress[kind] ?? 0) - (had[kind] ?? 0)), 0);
+    const showsOldGoal = QUEST_GOALS_BEFORE[id] !== undefined && (quest.goal === undefined || quest.oldGoal === true);
     if (unseen === undefined) fill(targets, spare);
     else {
-      const before = quest.goal && !sameGoal(quest.goal, QUESTS[id].goal) ? quest.goal : QUEST_GOALS_BEFORE[id];
+      const before = showsOldGoal ? QUEST_GOALS_BEFORE[id] : quest.goal && !sameGoal(quest.goal, QUESTS[id].goal) ? quest.goal : undefined;
       const movedKinds = before ? knownOf(before).filter(([kind]) => !targets.some(([target]) => target === kind)) : [];
       const moved = movedKinds.reduce((sum, [kind]) => sum + counts(kind), 0);
       const oldTotal = before ? entriesOf(before).reduce((sum, [, count]) => sum + count, 0) : 1;
@@ -10648,7 +10655,7 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: Kill
     }
     if (targets.every(([kind]) => (progress[kind] ?? 0) === (had[kind] ?? 0))) continue;
     const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);
-    next[id] = { ...quest, ...forOlderApps(id, progress), progress, goal: QUESTS[id].goal };
+    next[id] = { ...quest, ...forOlderApps(id, progress), progress, goal: QUESTS[id].goal, ...(showsOldGoal ? { oldGoal: true } : {}) };
     if (done) ready.push(id);
   }
   return { quests: next, ready };

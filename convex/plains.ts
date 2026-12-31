@@ -29,7 +29,7 @@ import { isDungeonPlace, type DungeonPlace } from "../shared/world";
 import { dungeonJoined, dungeonWon } from "./plainsDungeon";
 
 
-const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())), goal: v.optional(v.record(v.string(), v.number())) });
+const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()), progress: v.optional(v.record(v.string(), v.number())), goal: v.optional(v.record(v.string(), v.number())), oldGoal: v.optional(v.boolean()) });
 const skillsShown = v.array(v.object({ id: v.string(), level: v.number() }));
 const jobValidator = v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"));
 const classQuestShown = v.object({
@@ -419,9 +419,9 @@ export const joinFor = internalQuery({
 });
 
 export const acceptQuest = mutation({
-  args: { quest: v.string() },
+  args: { quest: v.string(), showsSavedGoal: v.optional(v.boolean()) },
   returns: v.union(questShown, v.null()),
-  handler: async (ctx, { quest }) => {
+  handler: async (ctx, { quest, showsSavedGoal }) => {
     const email = await requireEmail(ctx);
     if (!isQuestId(quest)) throw new ConvexError("There's no such quest.");
     const now = Date.now();
@@ -433,7 +433,7 @@ export const acceptQuest = mutation({
     if (!questOpen(quest, quests) && before) throw new ConvexError(`Finish "${QUESTS[before].title}" first.`);
     // Quests are taken from their own map's signpost (Daniel, 4 Dec), so only while you're in that map.
     if ((await memberByEmail(ctx, email))?.place !== QUESTS[quest].map) throw new ConvexError(`Take this quest from the signpost in ${PLAINS[QUESTS[quest].map].title}.`);
-    quests[quest] = questAccepted(quest, now);
+    quests[quest] = questAccepted(quest, now, showsSavedGoal);
     if (row) await ctx.db.patch("plainsProfiles", row._id, { quests });
     else await ctx.db.insert("plainsProfiles", { ...freshRow(email, now), quests });
     return quests[quest];

@@ -19,6 +19,7 @@ import {
   PLAINS,
   questCount,
   questExp,
+  QUESTS,
   saveDue,
   MONSTERS,
   settledProgress,
@@ -1450,6 +1451,15 @@ describe("quests", () => {
     expect(await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" })).toMatchObject({ level: 2, exp: 0, levelled: true });
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 2 });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ hp: maxHp(2) });
+  });
+
+  test("accepting from an app that shows the saved goal keeps the old goal out of it", async () => {
+    const { anna } = await inThePlains();
+    const newer = await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble", showsSavedGoal: true });
+    expect(newer).toMatchObject({ goal: QUESTS["snail-trouble"].goal });
+    expect(newer).not.toHaveProperty("oldGoal");
+    const other = await inThePlains();
+    expect(await other.anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).toMatchObject({ oldGoal: true });
   });
 
   test("in The Plains 2, a quest counts only its own monster's kills", async () => {
