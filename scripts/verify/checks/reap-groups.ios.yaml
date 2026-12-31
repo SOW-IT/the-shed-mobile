@@ -20,11 +20,12 @@ appId: au.org.sow.theshed
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: "${OUT}/reap-groups-note"
+- tapOn: "Read together"
+- waitForAnimationToEnd
 - tapOn: "Share with the group"
 - extendedWaitUntil:
     visible: "Your group can see this. Saved"
     timeout: 15000
-- hideKeyboard
 - scrollUntilVisible:
     element: "Next part"
     direction: DOWN
