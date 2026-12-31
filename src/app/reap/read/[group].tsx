@@ -16,7 +16,7 @@ export default function ReadStudyScreen() {
   const router = useRouter();
   const signedOut = useSignedOut();
   const study = useQuery(api.reapGroups.study, { groupId: String(params.group), studyId: String(params.study) });
-  const notes = useQuery(api.studyNotes.forStudy, { groupId: String(params.group), studyId: String(params.study) });
+  const notes = useQuery(api.studyNotes.mine, { groupId: String(params.group), studyId: String(params.study) });
   const back = () => backOr(router, { pathname: "/reap/group/[id]", params: { id: String(params.group) } });
 
   if (study === undefined && !signedOut) return <LoadingState />;
@@ -36,7 +36,6 @@ export default function ReadStudyScreen() {
   const part = study.parts.at(index);
   const urls = new Map<string, string | null>(study.fileUrls.map((file) => [file.storageId, file.url]));
   const partIds = study.parts.map(({ id }) => id);
-  const asked = new Set(study.parts.flatMap(({ blocks }) => blocks.filter(({ type }) => type === "question").map(({ id }) => id)));
   const here = (partId: string) => partId === part?.id || (index === 0 && !partIds.includes(partId));
   const go = (to: number) => router.setParams({ part: String(to + 1) });
   return (
@@ -50,7 +49,7 @@ export default function ReadStudyScreen() {
               urlOf={(storageId) => urls.get(storageId) ?? null}
               underQuestion={(questionId) => (notes ? <QuestionNotes reading={study} notes={notes} questionId={questionId} /> : null)}
             />
-            {notes ? <RemovedQuestions reading={study} notes={notes} asked={asked} here={here} /> : null}
+            {notes ? <RemovedQuestions reading={study} notes={notes} here={here} /> : null}
           </>
         ) : (
           <Muted>Nothing written yet.</Muted>

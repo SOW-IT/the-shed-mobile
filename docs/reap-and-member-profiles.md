@@ -60,8 +60,8 @@ Built as two pull requests: the groups, then the notes. Decided while building:
 - Shared answers show only while their writer is in the group. Someone who comes
   back finds their notes again.
 - A note kept on a removed question shows under Removed questions in its part.
-- Merging two Members with a note on the same question joins the two, shared
-  only if both were.
+- Merging two Members with a note on the same question keeps both, each private
+  or shared as it was, and the person can delete the second.
 
 ## 4. REAP meetings
 

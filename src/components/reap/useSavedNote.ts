@@ -9,13 +9,14 @@ type Note = { text: string; shared: boolean };
 const same = (a: Note, b: Note) => a.text.trim() === b.text.trim() && a.shared === b.shared;
 
 export const useSavedNote = (stored: Note, save: (note: Note) => Promise<unknown>) => {
-  const [draft, setDraft] = useState<Note | null>(null);
+  const [draft, setDraft] = useState(stored);
+  const [unsent, setUnsent] = useState(false);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waiting = useRef<Note | null>(null);
-  const note = draft ?? stored;
-  useRestartHold(draft !== null && !same(draft, stored));
+  const note = unsent || same(draft, stored) ? draft : stored;
+  useRestartHold(unsent);
 
   const send = async () => {
     if (timer.current) clearTimeout(timer.current);
@@ -28,6 +29,7 @@ export const useSavedNote = (stored: Note, save: (note: Note) => Promise<unknown
       await save(next);
       setState("saved");
       setError(null);
+      if (waiting.current === null) setUnsent(false);
     } catch (e) {
       waiting.current ??= next;
       setState("failed");
@@ -39,6 +41,7 @@ export const useSavedNote = (stored: Note, save: (note: Note) => Promise<unknown
 
   const change = (next: Note, atOnce = false) => {
     setDraft(next);
+    setUnsent(true);
     waiting.current = next;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void send(), atOnce ? 0 : SAVE_AFTER_MS);

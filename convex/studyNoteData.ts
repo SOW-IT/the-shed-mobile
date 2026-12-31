@@ -10,8 +10,8 @@ const BATCH = 100;
 export const noteOn = (ctx: Ctx, { groupId, studyId, memberId, questionId }: Pick<Note, "groupId" | "studyId" | "memberId" | "questionId">) =>
   ctx.db
     .query("studyNotes")
-    .withIndex("by_groupId_and_studyId_and_memberId_and_questionId", (q) =>
-      q.eq("groupId", groupId).eq("studyId", studyId).eq("memberId", memberId).eq("questionId", questionId)
+    .withIndex("by_groupId_and_studyId_and_memberId_and_fromMerge_and_questionId", (q) =>
+      q.eq("groupId", groupId).eq("studyId", studyId).eq("memberId", memberId).eq("fromMerge", false).eq("questionId", questionId)
     )
     .unique();
 
@@ -28,15 +28,8 @@ export const deleteStudyNotesOf = (ctx: MutationCtx, memberId: MemberId) => each
 
 export const moveStudyNotes = (ctx: MutationCtx, from: MemberId, into: MemberId) =>
   eachNoteOf(ctx, from, async (note) => {
-    const kept = await noteOn(ctx, { ...note, memberId: into });
-    if (!kept) {
-      await ctx.db.patch("studyNotes", note._id, { memberId: into });
-      return;
-    }
-    if (kept.text !== note.text) {
-      await ctx.db.patch("studyNotes", kept._id, { text: `${kept.text}\n\n${note.text}`, shared: kept.shared && note.shared });
-    }
-    await ctx.db.delete("studyNotes", note._id);
+    const taken = !note.fromMerge && (await noteOn(ctx, { ...note, memberId: into })) !== null;
+    await ctx.db.patch("studyNotes", note._id, { memberId: into, ...(taken ? { fromMerge: true } : {}) });
   });
 
 export const deleteStudyNotesBy = async (ctx: MutationCtx, userId: Id<"users">, most: number): Promise<boolean> => {

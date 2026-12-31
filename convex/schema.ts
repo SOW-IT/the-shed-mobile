@@ -1650,9 +1650,10 @@ export default defineSchema({
     question: v.string(),
     text: v.string(),
     shared: v.boolean(),
+    fromMerge: v.boolean(),
   })
-    .index("by_groupId_and_studyId_and_memberId_and_questionId", ["groupId", "studyId", "memberId", "questionId"])
-    .index("by_groupId_and_studyId_and_shared", ["groupId", "studyId", "shared"])
+    .index("by_groupId_and_studyId_and_memberId_and_fromMerge_and_questionId", ["groupId", "studyId", "memberId", "fromMerge", "questionId"])
+    .index("by_groupId_and_studyId_and_shared_and_questionId", ["groupId", "studyId", "shared", "questionId"])
     .index("by_memberId", ["memberId"])
     .index("by_userId", ["userId"]),
 
