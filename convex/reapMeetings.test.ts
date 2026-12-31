@@ -92,7 +92,7 @@ describe("a group's meetings", () => {
 
   test("changing one changes who came and keeps someone who has since left", async () => {
     const base = await setup();
-    const { t, annAs, ann, bo, groupId } = base;
+    const { annAs, ann, bo, groupId } = base;
     const meetingId = await met(base, [ann, bo]);
     expect(await tickedOn(base, meetingId)).toEqual(["Ann Lee", "Bo Tan"]);
     await annAs.mutation(api.reapGroups.leave, { groupId });
