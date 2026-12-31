@@ -310,7 +310,7 @@ _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
 The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, blossom hares, mountain goats that butt, wolves that lunge and marmots that burrow up under you),
-The Mountains 2 (Lv. 39-43, marmots, dangos, eagles that dive and penguins, with a Big
+The Mountains 2 (Lv. 39-43, marmots, ice beetles that shoot icicles, dangos, eagles that dive and penguins, with a Big
 Wolf for its mini boss though its wolves moved to The Mountains 1) and The Mountains 3
 (Lv. 43-47, penguins that slide at you on their bellies, snow foxes that
 lunge, snowmen that throw snowballs and yetis that slam), each reached through the far portal of
@@ -407,7 +407,7 @@ pigeons, lamp moths, mop buckets that splash water along four lines and
 raccoons that flick bottle caps.
 The Metro 3 (Lv. 70-73,
 "The Depot") has one line and a **siding** either side of it, with raccoons,
-track crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
+track crickets, rust centipedes and spanner crabs that fling bolts. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
@@ -416,8 +416,8 @@ Three maps of cloud in a line, for levels 70 to 75, reached up the stairs on
 The Metro 3's south platform. The Cloudtop 1 (Lv. 70-72) has **sky jellies**
 (which drop onto where you stand), **cloud lambs** and sky snails that rain on
 you, with a Big Cloud Lamb for its mini boss; The Cloudtop 2 (Lv. 71-73) cloud
-lambs, sky snails and **sky rays**, with a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays and
-**thunderheads**, with a Big Thunderhead. None has a final boss. Their holes
+lambs, sky snails and **sky rays**, with a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays, sky koi that
+dart at you and **thunderheads**, with a Big Thunderhead. None has a final boss. Their holes
 and corners are open sky, which nobody walks into, and their **soft cloud**
 slows you as **deep snow** does.
 _Avoid_: the sky, heaven, the clouds (as its name)

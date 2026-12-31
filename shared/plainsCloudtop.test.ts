@@ -36,8 +36,8 @@ import type { Block } from "./plainsLayout";
 
 const T0 = 50_000;
 const LINE = ["cloudtop", "cloudtop2", "cloudtop3"] as const;
-const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly", "sky-snail"] as const;
-const OWN: Record<(typeof LINE)[number], readonly MonsterKind[]> = { cloudtop: ["sky-jelly", "cloud-lamb", "sky-snail"], cloudtop2: ["cloud-lamb", "sky-ray", "sky-snail"], cloudtop3: ["sky-ray", "thunderhead"] };
+const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly", "sky-snail", "sky-koi"] as const;
+const OWN: Record<(typeof LINE)[number], readonly MonsterKind[]> = { cloudtop: ["sky-jelly", "cloud-lamb", "sky-snail"], cloudtop2: ["cloud-lamb", "sky-ray", "sky-snail"], cloudtop3: ["sky-ray", "sky-koi", "thunderhead"] };
 const OLD_GOALS: Record<string, Partial<Record<MonsterKind, number>>> = {
   "counting-sheep": { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 },
   "head-in-the-clouds": { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 },
@@ -95,7 +95,7 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     }
     expect(new Set(LINE.flatMap((map) => PLAINS[map].monsters))).toEqual(new Set(KINDS));
     expect(new Set(KINDS.map((kind) => MONSTERS[kind].spoil.id)).size).toBe(KINDS.length);
-    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap", "barrage"]);
+    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap", "barrage", "lunge"]);
     for (const kind of KINDS) expect(isBossKind(kind)).toBe(false);
   });
 
