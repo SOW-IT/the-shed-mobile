@@ -44,6 +44,7 @@ const run = async (downJitter: (n: number) => number) => {
           await room.message("phone", next.data);
         }
         if (clock % STEP_MS === 0) for (const tick of ticks) tick();
+        if (room.current) room.current.monsters = [];
         for (let next = down[0]; next && next.at <= clock; next = down[0]) {
           down.shift();
           const { message } = next;
