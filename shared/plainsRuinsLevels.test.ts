@@ -106,50 +106,50 @@ describe("how many there are", () => {
     return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
   };
 
-  test("alone, The Ruins 2 holds 10: four skeletons and two mummies as before, and four of the monster nearest your level among the cairn, the canopic jar, the scarab and the gargoyle", () => {
-    expect(monstersFor("ruins2", 1)).toBe(10);
+  test("alone, The Ruins 2 holds 11: two skeletons, two mummies, a scarab, a gargoyle, a cairn and a canopic jar, and three more of its own kind nearest your level", () => {
+    expect(monstersFor("ruins2", 1)).toBe(11);
     expect([27, 28, 29, 30, 31].map((level) => sharesFor("ruins2", [level]))).toEqual([
-      { skeleton: 4, mummy: 2, cairn: 4 },
-      { skeleton: 4, mummy: 2, "canopic-jar": 4 },
-      { skeleton: 4, mummy: 2, scarab: 4 },
-      { skeleton: 4, mummy: 2, scarab: 2, gargoyle: 2 },
-      { skeleton: 4, mummy: 2, gargoyle: 4 },
+      { skeleton: 4, mummy: 2, scarab: 1, gargoyle: 1, cairn: 1, "canopic-jar": 2 },
+      { skeleton: 2, mummy: 2, scarab: 1, gargoyle: 1, cairn: 1, "canopic-jar": 4 },
+      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
+      { skeleton: 2, mummy: 5, scarab: 1, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
+      { skeleton: 2, mummy: 2, scarab: 1, gargoyle: 4, cairn: 1, "canopic-jar": 1 },
     ]);
   });
 
-  test("alone, The Ruins 3 holds 8: three mummies and two stone golems as before, and three of the gargoyle, the jackal or the asp, whichever is nearest your level", () => {
-    expect(monstersFor("ruins3", 1)).toBe(8);
+  test("alone, The Ruins 3 holds 10: two mummies, two stone golems, an asp, a gargoyle and a jackal, and three more of its own kind nearest your level", () => {
+    expect(monstersFor("ruins3", 1)).toBe(10);
     expect([31, 32, 33, 35].map((level) => sharesFor("ruins3", [level]))).toEqual([
-      { mummy: 3, "stone-golem": 2, gargoyle: 3 },
-      { mummy: 3, "stone-golem": 2, jackal: 3 },
-      { mummy: 3, "stone-golem": 2, asp: 3 },
-      { mummy: 3, "stone-golem": 2, asp: 3 },
+      { mummy: 4, "stone-golem": 2, asp: 1, gargoyle: 1, jackal: 2 },
+      { mummy: 2, "stone-golem": 2, asp: 1, gargoyle: 1, jackal: 4 },
+      { mummy: 2, "stone-golem": 2, asp: 4, gargoyle: 1, jackal: 1 },
+      { mummy: 2, "stone-golem": 5, asp: 1, gargoyle: 1, jackal: 1 },
     ]);
   });
 
-  test("two people or more get as many as before, the new kinds taking a share of them", () => {
+  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(MAPS.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [10, 13, 17, 20, 22, 24, 24],
-      [9, 12, 15, 17, 20, 22, 22],
+      [11, 13, 17, 20, 22, 24, 24],
+      [10, 12, 15, 17, 20, 22, 22],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("ruins2", Array.from({ length: people }, () => 29)))).toEqual([
-      { skeleton: 4, mummy: 2, scarab: 1, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
-      { skeleton: 7, mummy: 3, scarab: 2, gargoyle: 2, cairn: 2, "canopic-jar": 1 },
-      { skeleton: 10, mummy: 5, scarab: 3, gargoyle: 2, cairn: 2, "canopic-jar": 2 },
+      { skeleton: 2, mummy: 2, scarab: 4, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
+      { skeleton: 3, mummy: 2, scarab: 9, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
+      { skeleton: 5, mummy: 2, scarab: 14, gargoyle: 1, cairn: 1, "canopic-jar": 1 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("ruins3", Array.from({ length: people }, () => 33)))).toEqual([
-      { mummy: 4, "stone-golem": 2, asp: 1, gargoyle: 1, jackal: 1 },
-      { mummy: 7, "stone-golem": 3, asp: 2, gargoyle: 2, jackal: 1 },
-      { mummy: 10, "stone-golem": 5, asp: 3, gargoyle: 2, jackal: 2 },
+      { mummy: 2, "stone-golem": 2, asp: 4, gargoyle: 1, jackal: 1 },
+      { mummy: 3, "stone-golem": 2, asp: 8, gargoyle: 1, jackal: 1 },
+      { mummy: 5, "stone-golem": 2, asp: 13, gargoyle: 1, jackal: 1 },
     ]);
   });
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
     expect(MAPS.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { skeleton: 6, mummy: 3, cairn: 1 },
-      { mummy: 5, "stone-golem": 3 },
+      { skeleton: 8, mummy: 2, cairn: 1 },
+      { mummy: 8, "stone-golem": 2 },
     ]);
-    expect(sharesFor("ruins2", [29, 29], 2)).toEqual({ skeleton: 6, mummy: 3, cairn: 1 });
-    expect(sharesFor("ruins2", [29, 29], 1)).toEqual({ skeleton: 4, mummy: 2, scarab: 1, gargoyle: 1, cairn: 1, "canopic-jar": 1 });
+    expect(sharesFor("ruins2", [29, 29], 2)).toEqual({ skeleton: 3, mummy: 7, cairn: 1 });
+    expect(sharesFor("ruins2", [29, 29], 1)).toEqual({ skeleton: 2, mummy: 4, scarab: 2, gargoyle: 1, cairn: 1, "canopic-jar": 1 });
   });
 });

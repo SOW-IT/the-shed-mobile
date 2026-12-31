@@ -46,6 +46,18 @@ this order, each useful by itself.
 - Two notifications: an invitation, and the group starting a new Study.
 - An ended group can only be read.
 
+Built as two pull requests: the groups, then the notes. Decided while building:
+
+- An invitation is for a Member who has an account. One without is put in at once.
+- Someone new is asked for their name if their account has none, and for their
+  campus if the group has none, so Possible duplicates can match them.
+- The last group leader can't leave or step down. If they stop being a Leader in
+  SOW, or their Member is deleted, any Leader already in the group can run it and
+  become its group leader. Part 4 has to let admins do the same for a group with
+  no Leader in it.
+- An ended group can't be started again, and its link stops.
+- The REAP screen is in the menu for Leaders and for anyone in a group.
+
 ## 4. REAP meetings
 
 - A group leader adds a meeting, picks the part it covers and ticks off who came.

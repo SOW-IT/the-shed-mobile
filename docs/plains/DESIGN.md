@@ -3997,6 +3997,53 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
   to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
   what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.
 
+## More of the monsters near your level, on every map (31 Dec 2026, `feat/plains-spawn-near-level`)
+
+Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to your level". Until then only maps with
+`alone` picked by level, and only for one person, among the kinds no quest asks for (#1211).
+
+- **The rule** (`levelledFor`, read by `sharesHere`), on every map with monsters, for one person or more. Each kind keeps
+  half its share (`KEPT_OF_A_SHARE`), and never less than its least: one place, or two for a kind a quest asks for
+  (`LEAST_OF_A_KIND`). The places that frees go to the people there in turn, each to the kind nearest their level among
+  the kinds their phone can see; two kinds as near take turns. Far below a map you get what its lowest kind's level
+  gets, far above its highest. No kind is named, so a kind added to a map's list takes part as it is.
+- **The count** (`monstersFor`): never less than the map's kinds' least added up, and three more (`SPARE_PLACES`), for
+  one person or any number. The three are what move, so alone the kind nearest you has its least and three: 4 to 6 of
+  the 5 to 11 there, and at least as many as any other kind at both ends of every band (`plainsSpawnKinds.test.ts`).
+  Two would leave a kind no quest asks for at 3 against a quest kind's 2, and split to 2 and 2 where two kinds are as
+  near; four would put 12 on The Metro 4 alone. A kind added to a list raises the count by its own least, so a map with
+  many kinds still has three to move. Most maps hold 1 to 4 more for one person: The Plains 1 6 (5 before), The Plains 2
+  9 (7), The Plains 3 8 (5), The Beach 1 and 2 7 (4), The Caverns 3 10 (6), The Metro 4 11 (8). Two people get 9 on The
+  Plains 2 (8); every other count for two or more is as it was. `alone` still counts where it is higher: The Desert 1's
+  9 and The Metro 1's 7, where the rule gives 8 and 6. The other eight maps' `alone` went, as the rule gives them more.
+- **Alone**, then: The Plains 2 has five blue snails at Lv. 3, four ladybugs at Lv. 4, five red snails at Lv. 5 and four
+  hedgehogs from Lv. 6, with two of each snail and one ladybug and hedgehog always there. At the ends of a few bands:
+
+  | Map | Lv. | Before | Now |
+  | --- | --- | --- | --- |
+  | The Beach 1 | 13 / 14 | 2 crabs, 2 pigs | 5 and 2 / 2 and 5 |
+  | The Mountains 1 | 35 / 39 | 5 goats, 3 wolves | 6 and 2 / 2 and 6 |
+  | The Desert 1 | 47 / 52 | 5 scorpions, 3 sand worms, a tumbleweed | 6, 2, 1 / 2, 6, 1 |
+  | The Caverns 3 | 55 / 60 | 2 newts, 2 crystal crabs, a boulder bug, a tortoise | crabs 5 / tortoises 4, the rest 2, 2, 1 |
+  | The Metro 1 | 65 / 67 | 6 tunnel rats, a pigeon | 6 and 1 / 3 and 4 |
+
+- **Two people or more** split the places that move, within one: a Lv. 47 and a Lv. 52 on The Desert 1 get 6 scorpions,
+  5 sand worms and a tumbleweed (7, 3 and 2 before). Eight at one level get most of a map: 20 of The Desert 1's 24 are
+  scorpions at Lv. 47, with 3 sand worms.
+- **When you walk in.** A map nobody is on is dealt for whoever walks in (`addFighter`): monsters over their kind's new
+  share go, unless hurt, and the missing ones come at once. Nobody is there to see it. On a map with people nothing goes:
+  someone joining gets their new places at once, and each kill brings back the kind furthest under its share
+  (`kindToSpawn`), so the rest comes round within a few kills. A level up moves the shares the same way.
+- **Quests.** A quest's kind keeps two places, even far from your level. One would save a place, but a kill comes back
+  4 s later (`RESPAWN_MS`) somewhere else on the map, so with one there you wait out every respawn and walk to it: two
+  was #1060's fix for the rarest kinds (Fable), with 12 to 22 s between kills of them. A quest for a kind far from your
+  level is still slower than before: at Lv. 39 The Mountains 1 has two goats where it had five.
+- **Unchanged**: dungeons, bosses, mini bosses, The Metro 2's eels and the camps, which have no listed monsters; wolf
+  packs (a new wolf still spawns beside one, and wolves keep two places); a phone from before a kind gets its places from
+  the kinds it can see, the count included.
+- **Released apps**: only the room picks kinds and counts them, and phones draw what it sends, so every released app
+  works with it.
+
 ## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
 
 Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,
@@ -4324,6 +4371,53 @@ Daniel, 30 Dec: "lighting/design to be more realistic".
 - **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
 - Everything is in the pictures that were there already: no new file, nothing more to draw.
 
+## Weapons 10% apart (31 Dec 2026, `feat/plains-weapon-ten-percent`)
+
+Daniel, 31 Dec: "make weapon damage not 15% increase but 10% increase". The 15% is the 16% of 24 Dec.
+
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 30-37 (34-41 from 24 Dec), Lv. 30 39-47 (48-57), Lv. 40 51-60
+  (68-79), Lv. 50 66-76 (94-108), Lv. 60 84-95 (128-144), Lv. 70 106-118 (170-190). In the same hands each hits 10%
+  harder than the tier before; each tier is one wider than the last, as before 24 Dec. Every one is a little under the
+  weapon of its level before 24 Dec (33-40 to 108-120), which stepped 14% down to 8%. Up to Lv. 10, and every price, as they were.
+- **Monsters' HP and hits** are as they were (`WEAPONS_BEFORE`). Dungeon monsters' HP follows the weapon of the run's level
+  (`dungeonHp`), so a dungeon takes as many hits as it did.
+- **EXP** (`killExpShare`) moves by 35% of what the weapons changed a fight against those before 24 Dec. These are softer,
+  so a monster from Lv. 20 gives 0.3% to 1.8% more than its `monsterExp`, where it gave 0.5% to 7% less. Quests and the
+  claim ceiling are as they were; the ceiling reads the higher EXP.
+- **Longer fights**, the average class on basic attacks (a hit times the tree's power, as `plainsDamageCurve.test.ts`
+  counts), with the best weapon of the level, against the toughest regular monster at or below it:
+
+  | Lv. | Monster | Hits, from 24 Dec | Hits now | Longer |
+  | --- | --- | --- | --- | --- |
+  | 10 | Pinecone | 4.5 | 4.5 | 0% |
+  | 20 | Deer | 6.1 | 6.4 | 6% |
+  | 30 | Mummy | 7.0 | 7.7 | 9% |
+  | 40 | Tile gecko | 6.4 | 7.2 | 14% |
+  | 50 | Tumbleweed | 5.9 | 6.9 | 18% |
+  | 60 | Quartz tortoise | 6.7 | 8.2 | 23% |
+  | 75 | Fuse sprite | 7.0 | 8.8 | 26% |
+
+  Every level from 11 to 75 stays at 5 to 10 hits on average, but Lv. 26 and 27 at 10.5.
+- **Bosses**, alone at the boss's level on basic attacks that all land, seconds (a party of one of each class in brackets):
+
+  | Boss | Lv. | From 24 Dec | Now |
+  | --- | --- | --- | --- |
+  | Giant Snail | 10 | 26 (6) | 26 (6) |
+  | Giant Monkey | 19 | 89 (20) | 89 (20) |
+  | Giant Bull | 28 | 75 (17) | 79 (18) |
+  | Golem King | 36 | 57 (13) | 61 (14) |
+  | Paper Dragon | 43 | 46 (10.5) | 52 (12) |
+  | Great Yeti | 48 | 43 (10) | 48 (11) |
+  | Sand Wyrm | 63 | 44 (10) | 53 (12) |
+  | Crystal Spider | 66 | 44 (10) | 54 (12) |
+  | Runaway Engine | 76 | 37 (8) | 46 (10.5) |
+
+  Mini bosses are 5% to 27% longer; The Terraces' take 29 s alone, past the 20 to 30 s they were made for.
+- **The pace model** (`plainsPace.test.ts`): Lv. 20 to 75 alone takes 34.6 hours, 32.7 with the weapons of 24 Dec (6% longer).
+  A new weapon's level is now 1% to 7% quicker than the one before (Lv. 30 and 60 1%).
+- **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
+  HP bar and EXP, so those are right on every phone.
+
 ## Guests: a monster for every level a map recommends, as built (31 Dec 2026, `feat/plains-every-level`)
 
 Daniel, 31 Dec 2026: "add more monsters that are every level for the different maps". Each regular map's range (its
@@ -4358,15 +4452,21 @@ existing monster of the same level suits, from a nearby map, with no new picture
   with the monster sets, so `questKillExp`, and so every quest's EXP, is what it was, and no quest asks for a guest. Each
   guest is listed once, beside the map's own kinds at their old weights doubled where the list was short (The Highlands 1
   is 4 deer, 2 boars and a snake).
-- **For one person** (`alone`): one more place for each guest, and `levelledFor` gives the spare places to the spare kinds
-  nearest your level (#1211). The Plains 1 6 (was 5), The Plains 3 7 (5), The Forest 1 to 3 7 (6), The Highlands 1 7
-  (6), The Ruins 1 6 (5), The Ruins 2 9 (8), The Ruins 3 7 (6), The Mountains 2 6 (5), The Desert 1 10 (9), The Desert 3
-  9 (7), The Caverns 2 9 (8), The Metro 1 8 (7), The Metro 2 9 (8). The map's own kinds keep their numbers. Two people
-  and more get as many as before, the guests taking a share.
+- **For one person**: #1283's rule (the kinds' least added up and three more) counts each guest's one place, so each guest
+  adds one: The Plains 1 7 (main 6), The Plains 3 10 (8), The Forest 1 9 (8), The Forest 2 8 (7), The Forest 3 9 (8), The
+  Highlands 1 8 (7), The Ruins 1 8 (7), The Ruins 2 10 (9), The Ruins 3 9 (8), The Mountains 2 8 (7), The Desert 1 9 (9),
+  The Desert 3 10 (8), The Caverns 2 11 (10), The Metro 2 9 (8). The Metro 1 keeps an `alone` of 8 (main's 7 and one for
+  the stalagmite); every other `alone` this branch had is gone.
+- **The places for the kind nearest your level go to the map's own kinds** (`nearestKinds` leaves guests out unless they
+  are all a phone can see). A guest keeps its one place. Dealt to guests as well, a guest at your level took three places
+  from a quest's monster: one person's quests came out 2 to 3 times as long on The Highlands 1, The Ruins 2 and 3, The
+  Desert 3 and The Metro 1 and 2. Dealing the first spare place to a guest and the rest to the map's own still made The
+  Metro 2's 52% longer.
 - **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
-  way), across each map's levels: 10% to 18% longer on The Forest 3, The Highlands 1, The Ruins 2 and 3, The Desert 1,
-  The Caverns 2 and The Metro 1 and 2; 17% to 29% on The Plains 1, The Forest 1 and 2, The Ruins 1 and The Mountains 2;
-  27% to 39% on The Desert 3; 27% to 64% on The Plains 3, the most at Lv. 9, where three mushrooms take the spare places.
+  way), against main across each map's levels: The Desert 1 the same; 10% to 14% longer on The Forest 3, The Highlands
+  1, The Ruins 2 and 3, The Caverns 2 and The Metro 1 and 2; 15% to 21% on The Forest 1 and 2, The Ruins 1 and The
+  Mountains 2; 19% to 26% on The Plains 1; 25% to 29% on The Desert 3 and 28% to 32% on The Plains 3, which each have two
+  guests.
 - **Prices and drops**: the gargoyle's stone horn is 2 coins (was 1), priced by The Ruins 3 as the mummy's linen wrap
   is. A guest drops the gear of its own level, so The Plains 1 can drop the Lv. 3 and 6 gear a blue snail drops on The
   Plains 2; Convex takes it (`mapGearDrops`).
@@ -4374,8 +4474,10 @@ existing monster of the same level suits, from a nearby map, with no new picture
   (`golden-mushroom`, `forest-ribboned-pig`, `highlands-snake`, `ruins-cairn`, `alpine-snow-penguin`, `desert-mole`,
   `desert3-boulder-bug`, `desert3-quartz-tortoise`); the existing ones came out the same. The Caverns and The Metro
   aren't painted, so their guests need none.
-- **Pace** (`plainsPace.test.ts`): Lv. 47, the first in The Desert 1, is 7.8% quicker than Lv. 46 (was within 7%), with
-  the mole's EXP on the list; `NEW_MAP_QUICKER` allows 8%. Lv. 20 to 30 rounds to 3.6 hours (3.5).
+- **Pace** (`plainsPace.test.ts`, on main's weapons from #1282): with the guests on the lists, Lv. 31, the first on The
+  Ruins 3, is 5.1% quicker than Lv. 30 (`NEW_MAP_QUICKER` 6%, was 5%); Lv. 23, the first on The Ruins 1, takes 12.1%
+  longer than Lv. 22 (the Ruins test allows 12.5%, was 12%); Lv. 60's weapon is 0.3% quicker than Lv. 59 on The Desert 3
+  (the test allows 0.3%, was 0.5%). Hours a band: Lv. 20 to 30 3.7 (3.6), Lv. 40 to 50 5.5 (5.6).
 - **Older apps**: every guest is a kind they already draw, of a set they know or one the room already hides from them, so
   nothing changes for them but the monsters they meet. They draw a guest unlit on its new map.
 - **Checks**: `plainsNewMonsters.test.ts` (each guest's rules, and the gaps left); the `plains-metro`, `plains-metro-2`
@@ -4409,9 +4511,11 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Walks**, each new: the bagpipe waddles without stopping, swaying side to side with its bag puffing a little; the jar
   hops twice, tipping one way then the other, then rattles in place; the jackal lopes in three low bounds, leaning
   forward (`tiltsForward`), then stands. Each averages its own speed.
-- **Where**: each listed once beside its map's kinds. For one person (`alone`) The Highlands 1 holds 8, The Ruins 2 10
-  and The Ruins 3 8, one more each, the place going to the spare kind nearest your level. These numbers wait on the
-  general rule of #1283.
+- **Where**: each listed once beside its map's kinds. For one person #1283's rule counts each one's place: The Highlands 1
+  holds 9 (main 7), The Ruins 2 11 (9) and The Ruins 3 10 (8). Each is one of the map's own kinds, so a lone fighter at
+  its level gets the three spare places too. Quests, one person beating whatever is near, against main: The Ruins 2 22%
+  to 28% longer, The Ruins 3 23% to 28%, The Highlands 1 24% to 37% at Lv. 18, 19 and 21 and 2.6 times at Lv. 20, where
+  the bagpipes take the places main splits between the deer and the boars.
 - **Older apps**: set 8 (`MONSTER_SET` 8). A phone on set 7 or less sees none of the three and keeps a full room of the
   kinds it knows.
 - **Art**: Gemini (Neon, through agy, the tools in `~/.local/share/plains-art-tools/`) drew each monster, its beaten

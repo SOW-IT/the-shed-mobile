@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
-import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { shareUrl, webOrigin } from "@/lib/shareUrl";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
-import { appLinkForScheme } from "../../../shared/appLinks";
 import { type MemberChoice, searchMembers, suggestMembers, yearLevelLabel } from "../../../shared/checkInMatch";
 import { subgroupLabel } from "../../../shared/rollcall";
 import { sydneyDateTime, sydneyTime } from "@/lib/sydneyTime";
@@ -15,12 +15,6 @@ import { phaseBetween } from "../../../shared/checkInWindow";
 import { useMinuteTick } from "@/hooks/useMinuteTick";
 import { useHeldValue } from "@/hooks/useHeldValue";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { appScheme } from "@/hooks/useReportAppVersion";
-
-const webOrigin = (): string =>
-  Platform.OS === "web" && typeof window !== "undefined"
-    ? window.location.origin
-    : appLinkForScheme(appScheme()).web;
 
 const checkInUrl = (token: string) => `${webOrigin()}/checkin/${token}`;
 
@@ -301,15 +295,7 @@ export function CheckInSheet({
   const url = status?.token ? checkInUrl(status.token) : null;
   const phase = status ? phaseBetween(status) : null;
   const share = () => {
-    if (!url) return;
-    if (Platform.OS === "web") {
-      void navigator.clipboard?.writeText(url).then(
-        () => setCopied(true),
-        () => setCopied(false)
-      );
-      return;
-    }
-    void Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch(() => {});
+    if (url) void shareUrl(url).then((how) => setCopied(how === "copied"));
   };
 
   const matched = (pending ?? []).filter((row) => row.match);
