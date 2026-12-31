@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.413] - 2026-12-31
+
+### Changed
+- test(plains): the Cloudtop check retries its gates and drinks while it provokes a thunderhead (#1290)
+
 ## [2.17.412] - 2026-12-31
 
 ### Changed
