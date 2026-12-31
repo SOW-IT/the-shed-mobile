@@ -90,9 +90,6 @@ export const plotStand = (index: number) => {
   return { x: plot.x + PLOT_SIDE, z: plot.z + PLOT_SIZE.d / 2 + PLOT_REACH };
 };
 
-export const plotAt = (at: { x: number; z: number }): number | null =>
-  PLOTS.find((plot) => Math.abs(at.x - plot.x) <= PLOT_SIZE.w / 2 && Math.abs(at.z - plot.z) <= PLOT_SIZE.d / 2)?.index ?? null;
-
 export type BuildingId = "coop" | "barn";
 export const BUILDING_IDS: readonly BuildingId[] = ["coop", "barn"];
 export const isBuilding = (value: unknown): value is BuildingId => value === "coop" || value === "barn";

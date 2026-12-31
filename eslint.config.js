@@ -137,6 +137,7 @@ module.exports = defineConfig([
     // and locale (scripts/lib/pinnedBrowser.mjs).
     files: ["scripts/**/*.mjs"],
     rules: {
+      "import/named": "error",
       "no-restricted-syntax": [
         "error",
         {

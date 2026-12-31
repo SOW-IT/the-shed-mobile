@@ -7,23 +7,17 @@
 // the game-over card and Go back, a practice run that steers itself
 // (?autoplay=, test builds only, never saved), the lawn filling the screen
 // beside the field, and each still preview (?preview=).
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, pause, stepExpect, until } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-snakes";
+const OUT = outFolder("check-snakes");
 const TIMEOUT_MS = 60_000;
 /** The board is drawn 390 wide; a square is 27 of that. */
 const SQUARE_OF_BOARD = 27 / 390;
 const PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "over", "beads"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -42,33 +36,15 @@ const run = async (label, viewport, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The start card once the garden has loaded and a key can start the run. */
 const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
 const score = async (page) => Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
 const head = async (page) => {
   const box = await id(page, "snakes-head").boundingBox();
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: NaN, y: NaN };
-};
-/**
- * Waits for something the snake's moving changes, rather than for a fixed
- * time: on a slow machine frames are long and the game's clock runs behind.
- */
-const until = async (ok, ms = 8000) => {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    if (await ok()) return true;
-    await pause(50);
-  }
-  return ok();
 };
 
 /** True once the head is where it was a moment ago, twice running: the slide under way has finished. */
@@ -205,10 +181,4 @@ await run("previews", { width: 375, height: 667 }, async (page) => {
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Snakes: the start card, a key starting the run, turning by key and by swipe (one turn a swipe), two quick turns, no turn back into the neck, the leave dialog, the hedge ending a run, Go back, a self-steering run, the lawn edge to edge, and every preview."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Snakes: the start card, a key starting the run, turning by key and by swipe (one turn a swipe), two quick turns, no turn back into the neck, the leave dialog, the hedge ending a run, Go back, a self-steering run, the lawn edge to edge, and every preview.");

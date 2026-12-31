@@ -18,24 +18,17 @@
 // Each screenshot waits for the screen to stop moving: the event's rows fade
 // in one after another, and a shot taken as the chip appeared caught them
 // half faded, which read as a dimmed screen.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-small-targets";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-small-targets");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: DESKTOP });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -72,8 +65,7 @@ const height = async (locator) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   await step("profile switches", async () => {
     await page.goto(`${BASE}/profile`);
@@ -131,8 +123,7 @@ try {
     const leader = await context.newPage();
     leader.setDefaultTimeout(TIMEOUT_MS);
     try {
-      await leader.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.leader)}&secret=${encodeURIComponent(SECRET)}`);
-      await leader.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+      await signInAs(leader, seed.people.leader);
       await leader.goto(`${BASE}/attendance`);
       await leader.getByRole("button", { name: "Create event", exact: true }).click();
       await typeTime(leader, "Start", "0600PM", "18:00");
@@ -238,10 +229,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? `Small targets: ${passed.join(", ")} pass.`
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `Small targets: ${passed.join(", ")} pass.`);

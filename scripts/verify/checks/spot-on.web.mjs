@@ -14,21 +14,15 @@
 // the call, the reveal, the next pass) and must stay within 1 px, centred,
 // with the bands above and below it, on a small phone, a large one and wide
 // and narrow windows.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, shows, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-spot-on";
+const OUT = outFolder("check-spot-on");
 const TIMEOUT_MS = 60_000;
 const QUESTION = "Leave this game?";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -50,15 +44,9 @@ const run = async (label, options, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", timeout }).then(() => true, () => false);
 const text = async (page, testId) => ((await id(page, testId).textContent()) ?? "").trim();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).last();
@@ -385,7 +373,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-step-pass").waitFor();
   const second = await text(page, "spot-on-pass-name");
   await id(page, "spot-on-close").click();
-  await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start carries on the lap from it.")));
+  await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start continues the lap from it.")));
   await button(page, "Leave").click();
   await expect(page, "the setup offers to carry on", shows(id(page, "spot-on-start").getByText("Carry on", { exact: true })));
   await id(page, "spot-on-start").click();
@@ -552,10 +540,4 @@ await run("stills", { viewport: { width: 390, height: 844 } }, async (page) => {
 await browser.close();
 
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone, the smallest, a narrow and a wide window and two turned sideways (bands scrolling in their own boxes, the close button and dial still taking taps); the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone, the smallest, a narrow and a wide window and two turned sideways (bands scrolling in their own boxes, the close button and dial still taking taps); the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call.");

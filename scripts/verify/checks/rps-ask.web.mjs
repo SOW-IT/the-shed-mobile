@@ -9,46 +9,20 @@
 // The World opens where you last were, and the checks before this one share
 // the backend and accounts (chapel-pews leaves the admin in the Chapel), so
 // both players walk to the Garden first.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { clickMiddle, inGarden, worldNameOf } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-rps-ask";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-rps-ask");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const PICKS = ["scissors", "paper", "rock"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-// How the World names a seeded account: "sweep.staff@…" is "Sweep Staff",
-// shown as "Sweep S." (accountName and shortName in shared/names.ts).
-const worldNameOf = (email) => {
-  const words = email.split("@")[0].split(/[._]/).map((word) => word[0].toUpperCase() + word.slice(1));
-  return words.length > 1 ? `${words[0]} ${words.at(-1)[0]}.` : words[0];
-};
-const clickMiddle = async (page, locator) => {
-  const box = await locator.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-};
-const inGarden = (page) =>
-  page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"), null, { timeout: 2000 }).then(
-    () => true,
-    () => false
-  );
+const expect = stepExpect(failures, OUT);
 const toGarden = async (page) => {
   await page.waitForTimeout(1500);
   if (await inGarden(page)) return;
@@ -69,8 +43,7 @@ const toGarden = async (page) => {
 const signedIn = async (email) => {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-title").waitFor();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
@@ -122,10 +95,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Scissors paper rock: asked from a person's card in the Garden, accepted from the ask card, and both players got the picks in order."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Scissors paper rock: asked from a person's card in the Garden, accepted from the ask card, and both players got the picks in order.");

@@ -76,7 +76,9 @@ export const SPOTS: Record<MapPlace, At> = {
   terraces2: { x: 60, y: 442 },
   terraces3: { x: 156, y: 388 },
   terraces4: { x: 98, y: 298 },
-  cloudtop: { x: 236 + ISLAND_RIGHT, y: 98 + ISLAND_DOWN },
+  cloudtop: { x: 360 + ISLAND_RIGHT, y: 75 + ISLAND_DOWN },
+  cloudtop2: { x: 265 + ISLAND_RIGHT, y: 64 + ISLAND_DOWN },
+  cloudtop3: { x: 170 + ISLAND_RIGHT, y: 75 + ISLAND_DOWN },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -111,7 +113,9 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["metro1", "metro2"],
   ["metro2", "metro3"],
   ["metro3", "metro4"],
-  ["mountains1", "cloudtop"],
+  ["metro3", "cloudtop"],
+  ["cloudtop", "cloudtop2"],
+  ["cloudtop2", "cloudtop3"],
   ["outpost", "terraces1"],
   ["terraces1", "terraces2"],
   ["terraces2", "terraces3"],
@@ -136,7 +140,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Lantern Camp", places: ["cavecamp"], titleAt: null, farTitleAt: null, ground: "caverns" },
   // Off the island too, in its own panel (METRO_PANEL): a stairway goes down from The Desert 3.
   { title: "The Metro", places: ["metro1", "metro2", "metro3", "metro4"], titleAt: { x: 626 + ISLAND_RIGHT, y: 124 }, farTitleAt: { x: 626 + ISLAND_RIGHT, y: 120 }, ground: "metro" },
-  { title: "The Cloudtop", places: ["cloudtop"], titleAt: null, farTitleAt: null, ground: "sky" },
+  { title: "The Cloudtop", places: ["cloudtop", "cloudtop2", "cloudtop3"], titleAt: { x: 265 + ISLAND_RIGHT, y: 132 + ISLAND_DOWN }, farTitleAt: { x: 265 + ISLAND_RIGHT, y: 132 + ISLAND_DOWN }, ground: "sky" },
 ];
 
 /**

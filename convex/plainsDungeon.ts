@@ -10,10 +10,10 @@ import { sydneyDayKey } from "../shared/calendar";
 import { shortName } from "../shared/names";
 import { PARTY_MAX, type PartyView } from "../shared/plainsParty";
 import { DUNGEON_DOOR, isDungeonPlace, type DungeonPlace } from "../shared/world";
-import { optionalEmail, requireEmail, type Ctx } from "./model";
+import { optionalEmail, requireEmail, type Ctx, nameFor } from "./model";
 import { partyOfCaller, partyOfUser } from "./plainsParty";
 import { profileOf } from "./plainsRest";
-import { memberByEmail, nameFor } from "./world";
+import { memberByEmail } from "./world";
 
 const RUN_MS = 60 * 60_000;
 const CALLED_OFF_SHOWN_MS = 12_000;

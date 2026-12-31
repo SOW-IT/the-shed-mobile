@@ -9,37 +9,23 @@
 //  - Smoke Bomb: the Rogue sidesteps out of a cloud of smoke.
 //  - Dagger Volley: the fan of daggers is drawn ahead, as long as its reach.
 // The Skills window shows each Rogue's three pairs: one taken, one not chosen.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
-import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { person, UPGRADE_BACKSTABBER, UPGRADE_STABBER } from "../../lib/sweepSeedData.mjs";
+import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden, drew, holdAndLetGo, ringKey, signIntoWorld, walkEast, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-rogue-upgrades";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
-const TIMEOUT_MS = 60_000;
-const WIDE = { width: 900, height: 430 };
+const OUT = outFolder("check-plains-rogue-upgrades");
 // Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Blade Storm's circle and Dagger Volley's reach.
 const STORM_UNITS = 3.27;
 const VOLLEY_UNITS = 4.83;
 // Smoke Bomb's cloud radius (SMOKE_RADIUS in shared/plains.ts).
 const SMOKE_UNITS = 1.6;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Rogue and the monsters stand, every zone and trail by its id, and which test
 // ids were ever in the page (a spin is gone again in under a second).
@@ -59,22 +45,7 @@ const traceFrames = () => {
   };
 };
 
-const signIn = async (who) => {
-  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
-  await context.addInitScript(traceFrames);
-  const page = await context.newPage();
-  page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/world`);
-  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) > 0) {
-    await page.getByTestId("plains-leave").click();
-    await page.getByTestId("plains-leave-garden").click();
-    await page.getByTestId("world-me").waitFor({ state: "attached" });
-  }
-  return page;
-};
+const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
 /** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
@@ -95,19 +66,6 @@ const intoPlains = async (page) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
-};
-/** Walks east, away from the map's west edge where the Garden's portal lets you in, far enough that a lunge or a sidestep stays well clear of its pad, and stops facing east. */
-const walkEast = async (page) => {
-  const from = await page.evaluate(() => window.seen.me.x);
-  await page.keyboard.down("ArrowRight");
-  await page.waitForFunction((from) => window.seen.me.x - from > 7, from, { timeout: 12_000 });
-  await page.keyboard.up("ArrowRight");
-  // Standing still: two frames in the same place.
-  await page.waitForFunction(() => {
-    const was = window.stoodAt;
-    window.stoodAt = { ...window.seen.me };
-    return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
-  }, undefined, { polling: 100 });
 };
 // Triple Stab stops PIERCE_STOP (0.55) short of the first monster in a lane PIERCE_WIDTH (0.6) wide (shared/plains.ts):
 // one that near ahead leaves no room for the 1-unit lunge the check waits for. A snail standing at the Rogue's sword
@@ -130,27 +88,7 @@ const clearLane = async (page) => {
   }
   return !(await laneBlocked(page));
 };
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-};
-/** The key of the ring that holds `name`, once it is ready. */
-const ringKey = (page, name) =>
-  page.waitForFunction((label) => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
-const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-/** Holds `key` for `ms` on the room's clock, takes a screenshot of the aim, and lets go. */
-const holdAndLetGo = async (page, key, ms, shot) => {
-  await page.keyboard.down(key);
-  await page.waitForFunction((ms) => window.seen.charging !== null && window.seen.now - window.seen.charging >= ms, ms);
-  await page.screenshot({ path: shot });
-  await page.keyboard.up(key);
-};
 /** Presses `key` and waits for the Rogue to have moved at least `far` from where they stood, within `ms`. */
 const movesOn = async (page, key, far, ms = 3000) => {
   const from = await page.evaluate(() => ({ ...window.seen.me }));
@@ -258,6 +196,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Rogue upgrades: a Triple Stab lunge, a Shadow Step's primed dagger, a Blade Storm spin, a Dagger Volley's fan, a Smoke Bomb's cloud and a Backstab behind a monster." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Rogue upgrades: a Triple Stab lunge, a Shadow Step's primed dagger, a Blade Storm spin, a Dagger Volley's fan, a Smoke Bomb's cloud and a Backstab behind a monster.");

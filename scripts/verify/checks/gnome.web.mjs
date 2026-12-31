@@ -1,24 +1,17 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-gnome";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-gnome");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const ROUND_MS = 90_000;
 const HOLE_KEYS = ["Digit1", "Digit2", "Digit3", "KeyQ", "KeyW", "KeyE", "KeyA", "KeyS", "KeyD", "KeyZ", "KeyX", "KeyC"];
 const WORDS = new Set(["Fast!", "Quick", "Good", "Slow", "Guess"]);
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -38,17 +31,16 @@ const run = async (label, options, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
 const number = (text) => Number((text ?? "").replace(/[,+]/g, ""));
 const score = async (page) => number(await id(page, "game-score").textContent());
+const scoreReaches = (page, points) =>
+  page
+    .waitForFunction((wanted) => Number(document.querySelector('[data-testid="game-score"]')?.textContent.replace(/,/g, "")) === wanted, points, { timeout: 1000 })
+    .then(() => true, () => false);
 const holding = (page, prefix) =>
   page.evaluate((start) => [...document.querySelectorAll(`[data-testid^="${start}"]`)].map((el) => Number(el.dataset.testid.slice(start.length))), prefix);
 const waitFor = async (page, prefix, count = 1, ms = 20_000) => {
@@ -141,8 +133,7 @@ const emptyHole = async (page) => {
   return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find((hole) => !taken.has(hole));
 };
 const signIn = async (page, email) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 };
 
 await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
@@ -168,7 +159,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   const hit = await markAt(page, first);
   await expect(page, `a tapped gnome shows its points and a word (${JSON.stringify(hit)})`, hit !== null && /^\+\d+$/.test(hit.points) && number(hit.points) >= 10 && number(hit.points) <= 100 && WORDS.has(hit.word));
   await expect(page, "the gnome shows it was bonked", id(page, `gnome-bonked-${first}`).waitFor({ timeout: 2000 }).then(() => true, () => false));
-  await expect(page, "the score is the gnome's points", (await score(page)) === number(hit?.points));
+  await expect(page, "the score is the gnome's points", scoreReaches(page, number(hit?.points)));
   await page.screenshot({ path: `${OUT}/gnome-hit.png` });
 
   await page.waitForFunction(() => !document.querySelector('[data-testid^="gnome-up-"]'), undefined, { timeout: 5000 }).catch(() => {});
@@ -177,7 +168,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.keyboard.press(HOLE_KEYS[keyed]);
   const keyHit = await markAt(page, keyed);
   await expect(page, `a key hits the gnome in its hole (${JSON.stringify(keyHit)})`, keyHit !== null && /^\+\d+$/.test(keyHit.points));
-  await expect(page, "the key's hit adds its points", (await score(page)) === beforeKey + number(keyHit?.points));
+  await expect(page, "the key's hit adds its points", scoreReaches(page, beforeKey + number(keyHit?.points)));
 
   const [sunflower] = await waitFor(page, "gnome-sunflower-");
   const beforeSunflower = await score(page);
@@ -185,7 +176,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   const lost = await markAt(page, sunflower);
   await expect(page, `a sunflower costs 50 (${JSON.stringify(lost)})`, lost?.points === "-50" && lost.word === "Sunflower!");
   await expect(page, "the sunflower droops", id(page, `gnome-drooped-${sunflower}`).waitFor({ timeout: 2000 }).then(() => true, () => false));
-  await expect(page, "the score drops by 50, never below nothing", (await score(page)) === Math.max(0, beforeSunflower - 50));
+  await expect(page, "the score drops by 50, never below nothing", scoreReaches(page, Math.max(0, beforeSunflower - 50)));
   await page.screenshot({ path: `${OUT}/gnome-sunflower.png` });
 
   const tapEmpty = async () => {
@@ -195,9 +186,10 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
     return { beforeEmpty, missed: await markAt(page, empty) };
   };
   const firstTry = await tapEmpty();
+  await scoreReaches(page, Math.max(0, firstTry.beforeEmpty + number(firstTry.missed?.points)));
   const { beforeEmpty, missed } = firstTry.missed?.points === "-15" ? firstTry : await tapEmpty();
   await expect(page, `an empty hole costs 15 (${JSON.stringify(missed)})`, missed?.points === "-15" && missed.word === "Missed");
-  await expect(page, "the score drops by 15, never below nothing", (await score(page)) === Math.max(0, beforeEmpty - 15));
+  await expect(page, "the score drops by 15, never below nothing", scoreReaches(page, Math.max(0, beforeEmpty - 15)));
 
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving the round asks first", page.getByText("Leave this game?").first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
@@ -218,7 +210,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   const both = await Promise.all(pair.slice(0, 2).map((hole) => markAt(page, hole)));
   await expect(page, `two fingers hit two gnomes at once (${JSON.stringify(both)})`, both.every((mark) => mark !== null && /^\+\d+$/.test(mark.points)));
-  await expect(page, "both hits count", (await score(page)) === beforePair + both.reduce((sum, mark) => sum + number(mark?.points), 0));
+  await expect(page, "both hits count", scoreReaches(page, beforePair + both.reduce((sum, mark) => sum + number(mark?.points), 0)));
   await page.screenshot({ path: `${OUT}/gnome-two-fingers.png` });
 
   const tapped = new Set();
@@ -337,10 +329,4 @@ await run("autoplay", { viewport: { width: 390, height: 844 } }, async (page) =>
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard, it plays offline from a first open, and plain gnomes stand in for a sheet that can't load."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard, it plays offline from a first open, and plain gnomes stand in for a sheet that can't load.");

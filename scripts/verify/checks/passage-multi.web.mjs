@@ -5,22 +5,15 @@
 // running on when another passage wouldn't fit, checks a change over the 120-character limit is
 // refused, and checks a saved one-chapter day still shows one row the way it
 // did before.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-passage-multi";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-passage-multi");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -42,11 +35,17 @@ const chooseBook = async (rowTestId, search, name) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   await page.goto(`${BASE}/devotionals/${seed.devotionalEmptyDate}`);
-  await page.getByTestId("devotional-passage-book").waitFor();
+  await page.getByTestId("devotional-passage-book").click({ trial: true });
+  const leftByAnEarlierRun = (await page.getByTestId("devotional-passage-book-2").count()) > 0;
+  if (leftByAnEarlierRun) {
+    await page.getByTestId("devotional-passage-type").click();
+    await page.getByTestId("devotional-passage-clear").click();
+    await page.getByTestId("devotional-passage-book-2").waitFor({ state: "detached" });
+    await page.getByTestId("devotional-passage-book").waitFor();
+  }
   await expectCount("devotional-passage-add", 0, "an empty day");
 
   // Genesis 1, then To → chapter 3.
@@ -188,6 +187,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "A day takes Genesis 1-3 and Psalm 1 from the lists, saves, reopens with both rows, refuses a change over 120 characters, and a one-chapter day still shows one row." : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "A day takes Genesis 1-3 and Psalm 1 from the lists, saves, reopens with both rows, refuses a change over 120 characters, and a one-chapter day still shows one row.");

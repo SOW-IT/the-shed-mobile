@@ -134,7 +134,7 @@ export const newDoubles = (seed: number): DoublesState => {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export const move = (state: DoublesState, dir: Dir, seconds: number, rng?: () => number): DoublesState => {
+export const move = (state: DoublesState, dir: Dir, seconds: number): DoublesState => {
   if (state.over || state.asking) return state;
   const byCell = new Map(state.tiles.map((tile) => [tile.cell, tile]));
   const tiles: Tile[] = [];
@@ -160,7 +160,7 @@ export const move = (state: DoublesState, dir: Dir, seconds: number, rng?: () =>
   }
   if (!moved) return state;
   const holder = { seed: state.seed };
-  const placed = pickSpawn(gridFromTiles(tiles), rng ?? (() => random(holder)));
+  const placed = pickSpawn(gridFromTiles(tiles), () => random(holder));
   if (placed) tiles.push({ id: nextId++, ...placed, born: "spawn" });
   const over = !canMove(gridFromTiles(tiles));
   const reached = !state.won && tiles.some((tile) => tile.value >= DOUBLES.goal);

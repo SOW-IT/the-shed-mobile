@@ -11,15 +11,10 @@ import {
   asUser,
   pinClock,
   campusSetup,
+  campusWithDefaults,
 } from "../test/convexFixture";
 
 pinClock();
-
-async function campusWithDefaults() {
-  const t = await campusSetup();
-  await asUser(t, LEADER).mutation(api.attendanceMetadata.ensureDefaults, {});
-  return t;
-}
 
 describe("Campus locked options across the staff-year rollover", () => {
   test("a university from the previous staff year stays locked", async () => {

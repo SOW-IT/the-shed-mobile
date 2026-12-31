@@ -7,19 +7,14 @@
 //  - Pyroblast, Shock Step and Hallowed Ground off their path (the other upgrades were chosen).
 // Then it taps Claw Barrage in the tree, learns it, and sees it at rank 1. On a phone-sized window and a wide one.
 // Learning is for good, so one Mage a run (LAYER3_READY_PEOPLE in scripts/lib/sweepSeedData.mjs).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { LAYER3_READY_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-layer3-tree";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-layer3-tree");
 const TIMEOUT_MS = 60_000;
 // Two phones on their side, where the tree has least height (it doesn't scroll there), then a laptop.
 const LANDSCAPE = { width: 844, height: 390 };
@@ -35,7 +30,6 @@ const BEFORE = {
   hallowedground: /^Hallowed Ground, layer 3, not on your path$/,
 };
 
-mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-layer3-tree-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -48,12 +42,7 @@ console.log(`run ${run + 1}: signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const labelOf = async (page, skill) => (await page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label")) ?? "";
 
@@ -117,8 +106,7 @@ try {
   const context = await browser.newContext({ ...PINNED, viewport: LANDSCAPE, deviceScaleFactor: 2 });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 
   // 1. On its side, two sizes: locked, ready and off-path nodes, with nothing tapped, and the spend button on screen.
   await openSkills(page);
@@ -160,6 +148,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains layer 3 tree: each upgrade's layer 3 is a node under it, locked, ready or off the path, and one is learned from its node." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains layer 3 tree: each upgrade's layer 3 is a node under it, locked, ready or off the path, and one is learned from its node.");

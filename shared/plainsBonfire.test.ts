@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, GATE_SPOTS, maxHp, newField, newFighter, PLAINS, PLAINS_MAPS, STEP_MS, type Field, type FieldEvent, type PlainsMap } from "./plains";
+import { addFighter, GATE_SPOTS, maxHp, newField, newFighter, PLAINS, PLAINS_MAPS, STEP_MS, type FieldEvent, type PlainsMap } from "./plains";
 import { BONFIRE, CAMPFIRE, FOUNTAIN, FOUNTAIN_EVERY_MS, FOUNTAIN_REACH, HEALING_SPOTS, healingSpotAt, healPerTick, byFountain } from "./plainsFountain";
 import { DANIEL_KIM, isDungeonPlace, PORTALS, WORLD_PLACE } from "./world";
+import { START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 35;
 
 const fieldAt = (map: PlainsMap, at: { x: number; z: number }, hp: number) => {
@@ -14,12 +14,6 @@ const fieldAt = (map: PlainsMap, at: { x: number; z: number }, hp: number) => {
   field.respawns = [];
   field.bossAt = null;
   return field;
-};
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
 };
 
 const heals = (events: readonly FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "heal" }> => e.kind === "heal");

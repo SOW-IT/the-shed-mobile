@@ -13,6 +13,7 @@ import {
 import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
+import { deleteStudyNotesBy } from "./studyNoteData";
 import { accountsWith, isOrgEmail } from "./model";
 import { dropPhoto } from "./photo";
 import { forgetReportsOf, leaveRunOf, removeFromWorld } from "./world";
@@ -43,17 +44,18 @@ async function describe(ctx: QueryCtx, userId: Id<"users">) {
   return {
     name: user.name?.trim() || user.email || "DELETE",
     kind: apple ? ("apple" as const) : ("sow" as const),
+    personal: !isOrgEmail(user.email),
     appleSubject: apple?.providerAccountId ?? null,
   };
 }
 
 export const get = query({
   args: {},
-  returns: v.union(v.null(), v.object({ name: v.string(), kind: accountKind })),
+  returns: v.union(v.null(), v.object({ name: v.string(), kind: accountKind, personal: v.boolean() })),
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     const account = userId === null ? null : await describe(ctx, userId);
-    return account && { name: account.name, kind: account.kind };
+    return account && { name: account.name, kind: account.kind, personal: account.personal };
   },
 });
 
@@ -61,7 +63,7 @@ export const forDeletion = internalQuery({
   args: { userId: v.id("users") },
   returns: v.union(
     v.null(),
-    v.object({ name: v.string(), kind: accountKind, appleSubject: v.union(v.string(), v.null()) })
+    v.object({ name: v.string(), kind: accountKind, personal: v.boolean(), appleSubject: v.union(v.string(), v.null()) })
   ),
   handler: async (ctx, { userId }) => await describe(ctx, userId),
 });
@@ -356,7 +358,8 @@ export const wipe = internalMutation({
     const email = user.email?.toLowerCase();
     const moreByEmail = email ? await deleteByEmail(ctx, userId, email, !isOrgEmail(email), tag) : false;
     const moreGrievances = await forgetGrievancesOf(ctx, userId, email, WIPE_BATCH);
-    if (sessions.length === WIPE_BATCH || moreByEmail || moreGrievances) {
+    const moreNotes = await deleteStudyNotesBy(ctx, userId, WIPE_BATCH);
+    if (sessions.length === WIPE_BATCH || moreByEmail || moreGrievances || moreNotes) {
       await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });
       return null;
     }
@@ -405,16 +408,22 @@ export const fillFromApple = internalMutation({
   handler: async (ctx, { userId, email, name }) => {
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
-    const patch: { email?: string; name?: string } = {};
+    const patch: { email?: string; emailVerificationTime?: number; name?: string } = {};
     if (email && !user.email) {
       const taken = await ctx.db
         .query("users")
         .withIndex("email", (q) => q.eq("email", email))
         .first();
-      if (!taken) patch.email = email;
+      if (!taken) {
+        patch.email = email;
+        patch.emailVerificationTime = Date.now();
+      }
+    }
+    if (email && user.email?.toLowerCase() === email.toLowerCase() && user.emailVerificationTime === undefined) {
+      patch.emailVerificationTime = Date.now();
     }
     if (name && (!user.name || user.name === APPLE_FALLBACK_NAME)) patch.name = name;
-    if (patch.email !== undefined || patch.name !== undefined) {
+    if (Object.keys(patch).length > 0) {
       await ctx.db.patch("users", userId, patch);
     }
     return null;

@@ -1,9 +1,11 @@
 import { bodyScale, FULL_OUTFITS, lookPart, nudge, OUTFIT, sleevesOf, type EmoteId, type Look, type MutualKind, type Pose } from "@shared/world";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
+import { BareView as View } from "./BareView";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
 import { favouriteColour, garden, hud, isLight, pantsColour, people, plains, shade, shirtColour } from "./palette";
+import { GroundShade } from "./GroundShade";
 import { popShadow } from "./popShadow";
 import { Ellipse, flatQuad, quadTransform } from "./Shapes";
 import {
@@ -762,7 +764,7 @@ const drawAvatar = ({
 
   if (shadow && !swim && !(sit !== undefined && sit > 0)) {
     parts.push(
-      <Ellipse key="shadow" cx={foot.x - 0.08 * s} cy={foot.y - 0.04 * s} rx={0.4 * s} ry={0.2 * s} fill={garden.shadow} />
+      <GroundShade key="shadow" x={foot.x} y={foot.y} s={s} />
     );
   }
   const seated = sit !== undefined;
@@ -2188,7 +2190,7 @@ export const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
 
 export const Avatar = memo(AvatarView, sameAvatar);
 
-type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour" | "layer"> & { doing: Extract<Doing, { kind: "hold" }> };
+type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour" | "layer" | "shadow"> & { doing: Extract<Doing, { kind: "hold" }> };
 
 /** Whether a step swings part of the body or head (a scarf's tail, a ponytail), so it isn't only moved up and down. */
 export const stepSwings = (look: Look) => look.accessory === 3 || look.hair === 7;
@@ -2199,11 +2201,11 @@ export const stepSwings = (look: Look) => look.accessory === 3 || look.hair === 
  * layers from one build: one build per layer cost a walking fighter four a
  * frame (Greptile on #767).
  */
-export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing, layer }: HeldAvatar) =>
+export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing, layer, shadow }: HeldAvatar) =>
   useMemo(
-    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing, layer }),
+    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing, layer, shadow }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the numbers sameAvatar compares: figure, pose, stride and doing are new objects every frame.
-    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean, layer],
+    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean, layer, shadow],
   );
 
 const TYPING_DOTS = [0, 1, 2];

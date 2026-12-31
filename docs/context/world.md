@@ -265,17 +265,21 @@ _Avoid_: aggro range (that is a monster's), radius
 
 **The Plains**:
 The first field, for levels 1 to 9, made of The Plains 1 (Lv. 1-3, green
-snails and sprouts), The Plains 2 (Lv. 3-6, blue snails, ladybugs, red snails
-and hedgehogs) and The Plains 3 (Lv. 6-9, red snails, stumps and leaf piles,
-with the Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster
-of its own there or in The Forest 1.
+snails and sprouts, with blue snails as guests), The Plains 2 (Lv. 3-6, blue
+snails, ladybugs, red snails and hedgehogs) and The Plains 3 (Lv. 6-9, red
+snails, stumps and leaf piles, with hedgehogs and mushrooms as guests, and the
+Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster of its own
+there or in The Forest 1, and since 31 Dec 2026 each map has one for every level
+it recommends.
 
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
-hop at you, pinecones that tip themselves along and slimes that bounce), The
-Forest 2 (Lv. 12-15, horned mushrooms and blue slimes) and The Forest 3 (Lv.
-15-18, monkeys that throw coconuts, tree frogs that leap onto you and snakes
-that lunge), each reached through the far portal of the one before.
+hop at you, pinecones that tip themselves along and slimes that bounce, with
+horned mushrooms as guests), The Forest 2 (Lv. 12-15, horned mushrooms and blue
+slimes, with ribboned pigs as guests) and The Forest 3 (Lv. 15-18, monkeys
+that throw coconuts, tree frogs that leap onto you and snakes that lunge, with
+ribboned pigs as guests), each reached through the far portal of the one
+before.
 
 **The Beach**:
 A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
@@ -286,7 +290,8 @@ _Avoid_: Beach (alone, for these maps), coast
 
 **The Highlands**:
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
-Highlands 1 (Lv. 18-21, deer that bound and boars that charge), The Highlands 2
+Highlands 1 (Lv. 18-21, deer that bound, boars that charge and bagpipes that
+blast a cone of drone, with snakes as guests), The Highlands 2
 (Lv. 21-24, boars, hawks that dive and thistles that throw burrs) and The
 Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that bound onto you
 and cairns that throw three pebbles), each reached through the far portal of the
@@ -298,15 +303,18 @@ _Avoid_: hills
 **The Ruins**:
 The fourth field on the main road, for levels 23 to 35, through The Highlands
 2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
-skeletons that throw bones), The Ruins 2 (Lv. 27-31, skeletons, mummies that
-breathe grave dust, scarabs that run at you and gargoyles that leap onto where
-you stand) and The Ruins 3 (Lv. 31-35, mummies, stone golems that slam and asps
-that lunge), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
+skeletons that throw bones, with cairns as guests), The Ruins 2 (Lv. 27-31,
+skeletons, mummies that breathe grave dust, scarabs that run at you and
+gargoyles that leap onto where you stand and canopic jars that spray sand along
+four lines, with cairns as guests) and The Ruins 3 (Lv. 31-35, mummies, stone
+golems that slam, asps that lunge and jackals that run at you, with gargoyles as
+guests), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
 The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
-The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
+The Mountains 2 (Lv. 39-43, wolves and eagles that dive, with penguins as
+guests) and The Mountains 3
 (Lv. 43-47, eagles, penguins that slide at you on their bellies, snowmen that
 throw snowballs and yetis that slam), each reached through the far portal of
 the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
@@ -347,9 +355,10 @@ _Avoid_: group, party (a party is people)
 The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons, sand worms that burrow and
-tumbleweeds that roll at you), The Desert 2 (Lv. 52-57, sand worms, vultures
-that circle and dive, and prickly pears that throw their fruit) and The Desert 3
-(Lv. 57-62, vultures, sand worms and dust devils that dart at you), each reached
+tumbleweeds that roll at you, with moles as guests), The Desert 2 (Lv. 52-57,
+sand worms, vultures that circle and dive, and prickly pears that throw their
+fruit) and The Desert 3 (Lv. 57-62, vultures, sand worms and dust devils that
+dart at you, with boulder bugs and quartz tortoises as guests), each reached
 through the far portal of the one before. The Sand Wyrm is The Desert 3's boss.
 Cacti stand where other fields have trees.
 _Avoid_: dunes, wasteland, sands
@@ -371,7 +380,8 @@ _Avoid_: dig, tunnel
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
-glow-worms, moles, pale newts and glowcaps that puff spores), or down The Desert
+glow-worms, moles, pale newts and glowcaps that puff spores, with sand worms as
+guests), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
 newts, crystal crabs, boulder bugs and quartz tortoises that fling shards) is
 beyond it, and The Caverns 4 (Lv. 60-65, boulder bugs, cave wisps, spiderlings,
@@ -393,10 +403,11 @@ _Avoid_: rest stop, base, town (as its name)
 **The Metro**:
 The underground railway under The Desert, for levels 65 to 75, reached down
 **stairs** at The Desert 3's north-west into The Metro 1 (Lv. 65-67, tunnel
-rats and pigeons that run at you). Its maps are station platforms with a **line**
+rats and pigeons that run at you, with stalagmites as guests). Its maps are station platforms with a **line**
 across them that **trains** run along. The Metro 2 (Lv. 67-70, "The Junction")
 has two lines crossing, whose trains take turns, and **drain grates**, with
-tunnel rats, lamp moths and mop buckets that splash water along four lines.
+tunnel rats, lamp moths and mop buckets that splash water along four lines,
+with pigeons as guests.
 The Metro 3 (Lv. 70-73,
 "The Depot") has one line and a **siding** either side of it, with track
 crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
@@ -404,12 +415,14 @@ later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
 **The Cloudtop**:
-The cloud island above The Mountains, for levels 70 to 75, reached up The
-Mountains 1's north gate. **Cloud lambs**, **sky rays**, **thunderheads** and
-**sky jellies** (which drop onto where you stand) live on it, with a Big Cloud
-Lamb for its mini boss and no final boss. Its two holes and its corners are
-open sky, which nobody walks into, and its **soft cloud** slows you as **deep
-snow** does.
+Three maps of cloud in a line, for levels 70 to 75, reached up the stairs on
+The Metro 3's south platform. The Cloudtop 1 (Lv. 70-72) has **sky jellies**
+(which drop onto where you stand) and **cloud lambs**, with a Big Cloud Lamb
+for its mini boss; The Cloudtop 2 (Lv. 71-73) cloud lambs and **sky rays**, with
+a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays and
+**thunderheads**, with a Big Thunderhead. None has a final boss. Their holes
+and corners are open sky, which nobody walks into, and their **soft cloud**
+slows you as **deep snow** does.
 _Avoid_: the sky, heaven, the clouds (as its name)
 
 **Train**:
@@ -608,10 +621,7 @@ map's teleport is locked below that level. Each map has its own trees, with trun
 round, scattered through the middle of the map and kept well clear of every
 edge (since 8 Dec; they used to line the side edges, where monsters got
 stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
-monster or person, gets past into the sky. The monsters added when someone
-comes into a map lean to the kinds nearest their level, or their party's lowest
-level: places move to those kinds from the commonest others until they have half as many again, and they stand nearest the newcomer; every kind keeps at least one. Monsters
-that come back after a kill keep the map's usual mix (since 28 Dec 2026).
+monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
 **Layout**:
@@ -635,8 +645,20 @@ parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
 mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
-Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 8 the bagpipe, canopic jar and jackal (31 Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
+
+**Guest**:
+A monster listed on a map other than its own, for a level the map recommends
+that no monster of its own has (since 31 Dec 2026: a blue snail on The Plains 1,
+a mole in The Desert 1). It spawns there as the map's own do and is lit by that
+map's light. It keeps its one place, which adds one to the map's count, and the
+places that go to the monster nearest your level go to the map's own kinds, so
+the quests' monsters keep theirs. When that nearest kind is one no quest asks
+for and a quest's kind is within a level, the two take the places by turns. No quest there asks for
+it, so the quests and the EXP they pay stay as they were. An older phone knows
+it already and sees it.
+_Avoid_: visitor, stray
 
 **Block**:
 Ground in a layout that nobody can stand on: thicket, cliff, wall, water or
@@ -681,7 +703,7 @@ still pay what they did on the old bar). Hunting on the right map, each level ta
 the last, except levels 20, 30, 40, 50, 60 and 70, quicker than the one before because of their new class
 weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 24 Dec 2026).
 Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
-Lv. 39 by about 5%, 47 by 7%, 52 by 10% and 73 by 3%. Its higher monsters had slowed it by taking 5% less a level
+Lv. 31 by about 4%, 39 by 1%, 47 by 5%, 52 by 2%, 65 by 6% and 73 by 1% (with the weapons of 31 Dec 2026). Its higher monsters had slowed it by taking 5% less a level
 above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
@@ -696,9 +718,9 @@ the green and blue snails), which hit as before so a new player's first
 minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
-level above; from level 20 a monster gives less again, by 35% of what the
-stronger weapons of 24 Dec 2026 took off its fight (`killExpShare`: 0.5% less at
-level 20, 7% at 70; rounded, a regular monster gives less from level 30). Your own level never changes it. Your hits knock a monster
+level above; from level 20 it moves by 35% of what the weapons changed its fight
+since before 24 Dec 2026 (`killExpShare`). The weapons of 31 Dec 2026 hit a little
+softer than those, so from level 20 a monster gives 0.3% to 1.8% more. Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
 
@@ -706,10 +728,10 @@ above it, and less when it is above you (`knockScale`).
 How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
 Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
 Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
-**Tree's power** there. The weapons from Lv. 20 have hit harder since 24 Dec
-2026, each 16% more than the one before it in the same hands, and monster HP
-stayed, so a monster of your level falls sooner the higher you are and gives
-a little less EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
+**Tree's power** there. Since 31 Dec 2026 each weapon from Lv. 20 hits 10% more
+than the one before it in the same hands (16% from 24 Dec), a little softer than
+the weapons before 24 Dec, and monster HP stayed, so a monster of your level takes
+a few more hits than it did before 24 Dec and gives a little more EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
 "1.2M" (`damageNumber`).
 
 **Tree's power**:
@@ -1072,7 +1094,9 @@ One of a job's three skills, each with ranks 1 to 5 bought with class points
 (3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
-Pierce no longer work.
+Pierce no longer work. Twin Stab, and Triple Stab and Flurry after it, heal the
+Rogue 8%, 10% and 12% of the damage their stabs deal, at most 3%, 3.5% and 4% of
+the Rogue's max HP a use (since 28 Dec 2026); Backstab and Assassinate don't.
 
 **Rank**:
 One step of a **Class skill** or an **Upgrade**, from 1 to 5. Rank 5 is the
@@ -1139,16 +1163,16 @@ Warrior; Last Stand also guards that friend and steadies the Warrior.
 _Avoid_: jump, slam (Ground Slam was another draft), dash
 
 **Mastery**:
-The fourth layer of the **Skill tree**, one under each **Layer 3**, opening
-once that layer 3 is at rank 5, whatever your level. It is not a new cast: it makes the layer
-3's own cast stronger in one or two ways (more damage to the wounded, to a fresh
-monster or to a boss, health back per hit or per cast, a shorter cooldown). Five
+The fourth layer of the **Skill tree**: two under each **Layer 3**, opening
+once that layer 3 is at rank 5, whatever your level. You choose one of the two. It is not a new cast: it makes the layer
+3's own cast stronger in one or two ways (a burn, a splash on what stands beside
+it, more damage to the wounded or to a crowd, health back, a shield). Five
 ranks, a class point each. In the app it is called by its name or "mastery", never by its layer.
 _Avoid_: layer 4 skill (in copy), passive, perk (the ways one helps, in code)
 
 **Path**:
 The **Upgrade** you chose from a pair, with the **Layer 3** and the **Mastery**
-under it. Wilfred switches one: 50 coins a layer, so 50 for a mastery alone, 100
+chosen under it. Wilfred switches one: 50 coins a layer, so 50 for a mastery alone, 100
 for a layer 3 with its mastery and 150 for all three, the ranks coming back as
 class points ("switching paths"). The class reset
 (200 coins) still undoes the lot.
@@ -1157,7 +1181,7 @@ _Avoid_: branch, build, spec
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
 under it, and under each of those its two **Upgrades**, shown even while
-locked, and under each upgrade its **Layer 3** and that layer 3's **Mastery**,
+locked, and under each upgrade its **Layer 3** and one tile for that layer 3's two **Masteries**,
 faded while locked or off your path.
 _Avoid_: skill board, talent tree
 

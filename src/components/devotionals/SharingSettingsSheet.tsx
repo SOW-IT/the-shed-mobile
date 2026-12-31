@@ -1,23 +1,12 @@
 import { ErrorBanner, Muted, Sheet, ToggleSwitch, Txt, errorMessage } from "@/components/ui";
-import { spokenState } from "@/components/ui/spokenState";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import {
-  DEVOTIONAL_SHARING_LEVELS,
-  SHARING_LEVEL_DESCRIPTIONS,
-  SHARING_LEVEL_LABELS,
-  type DevotionalSharingLevel,
-} from "@shared/devotionalGroups";
+import type { DevotionalSharingLevel } from "@shared/devotionalGroups";
 import { useMutation, useQuery } from "convex/react";
-import { type ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-
-const LEVEL_ICONS: Record<DevotionalSharingLevel, ComponentProps<typeof Ionicons>["name"]> = {
-  count: "checkmark-done-outline",
-  passage: "book-outline",
-  everything: "document-text-outline",
-};
+import { SharingLevelPicker } from "./SharingLevelPicker";
 
 export const SharingSettingsSheet = ({
   visible,
@@ -49,50 +38,7 @@ export const SharingSettingsSheet = ({
               ? "Applies across all your groups. Others see the lower of this and the group's level."
               : "Following each group's level. Pick a level below to set your own limit across all groups."}
           </Muted>
-          <View style={styles.list}>
-            {DEVOTIONAL_SHARING_LEVELS.map((level) => {
-              const selected = personalLevel === level;
-              return (
-                <Pressable
-                  key={level}
-                  onPress={() => pickLevel(level)}
-                  accessibilityRole="radio"
-                  {...spokenState({ checked: selected })}
-                  testID={`personal-sharing-${level}`}
-                  style={({ pressed }) => [
-                    styles.row,
-                    {
-                      backgroundColor: selected ? t.primarySoft : t.inputBackground,
-                      borderColor: selected ? t.primary : t.border,
-                    },
-                    pressed && { opacity: 0.75 },
-                  ]}
-                >
-<View style={[styles.levelIcon, { backgroundColor: selected ? t.card : t.ghost }]}>
-                  <Ionicons name={LEVEL_ICONS[level]} size={17} color={selected ? (t.dark ? t.text : t.primary) : t.muted} />
-                </View>
-                  <View style={styles.rowText}>
-                    <Text
-                      style={[
-                        typography.body,
-                        { color: t.text, fontWeight: selected ? "700" : "600" },
-                      ]}
-                    >
-                      {SHARING_LEVEL_LABELS[level]}
-                    </Text>
-                    <Text style={[typography.caption, { color: t.muted }]}>
-                      {SHARING_LEVEL_DESCRIPTIONS[level]}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={selected ? "checkmark-circle" : "ellipse-outline"}
-                    size={20}
-                    color={selected ? t.primary : t.faint}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
+          <SharingLevelPicker level={personalLevel} testID="personal-sharing" onPick={pickLevel} />
         </View>
 
         {profile?.isMe && profile.devotionalReminders !== null ? (
@@ -128,17 +74,6 @@ export const SharingSettingsSheet = ({
 const styles = StyleSheet.create({
   wrap: { gap: spacing.lg },
   section: { gap: spacing.xs },
-  list: { gap: spacing.xs, marginTop: spacing.xs },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    minHeight: 56,
-  },
   rowText: { flex: 1, gap: 2 },
   levelIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   reminderRow: {

@@ -4,22 +4,15 @@
 // ends, and keep tracking when the pointer strays above or below the slider. A
 // touch drag moves the slider and doesn't scroll the choices. Nothing is
 // saved, so the look the other checks see doesn't change.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-steps-drag";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-steps-drag");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 }, hasTouch: true });
 page.setDefaultTimeout(TIMEOUT_MS);

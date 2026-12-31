@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { optionalEmail, optionalProfile, requireProfile } from "./model";
 
 const UNREAD_PROBE = 100;
@@ -61,26 +61,27 @@ export const markRead = mutation({
   },
 });
 
+const UNREAD_BATCH = 200;
+
+const markThese = async (ctx: MutationCtx, unread: Doc<"notifications">[]) => {
+  for (const notification of unread) await ctx.db.patch("notifications", notification._id, { read: true });
+};
+
+const markAll = async (ctx: MutationCtx, nextUnread: () => Promise<Doc<"notifications">[]>) => {
+  for (let unread = await nextUnread(); unread.length > 0; unread = await nextUnread()) await markThese(ctx, unread);
+};
+
 export const markReadForRequest = mutation({
   args: { requestId: v.id("requests") },
   handler: async (ctx, args) => {
     const caller = await optionalProfile(ctx);
     if (!caller) return null;
-    for (;;) {
-      const unread = await ctx.db
+    await markAll(ctx, () =>
+      ctx.db
         .query("notifications")
-        .withIndex("by_user_and_request_and_read", (q) =>
-          q
-            .eq("userEmail", caller.email)
-            .eq("requestId", args.requestId)
-            .eq("read", false)
-        )
-        .take(200);
-      if (unread.length === 0) break;
-      for (const notification of unread) {
-        await ctx.db.patch("notifications", notification._id, { read: true });
-      }
-    }
+        .withIndex("by_user_and_request_and_read", (q) => q.eq("userEmail", caller.email).eq("requestId", args.requestId).eq("read", false))
+        .take(UNREAD_BATCH)
+    );
     return null;
   },
 });
@@ -90,21 +91,12 @@ export const markReadForDesignRequest = mutation({
   handler: async (ctx, args) => {
     const caller = await optionalProfile(ctx);
     if (!caller) return null;
-    for (;;) {
-      const unread = await ctx.db
+    await markAll(ctx, () =>
+      ctx.db
         .query("notifications")
-        .withIndex("by_user_and_designRequest_and_read", (q) =>
-          q
-            .eq("userEmail", caller.email)
-            .eq("designRequestId", args.designRequestId)
-            .eq("read", false)
-        )
-        .take(200);
-      if (unread.length === 0) break;
-      for (const notification of unread) {
-        await ctx.db.patch("notifications", notification._id, { read: true });
-      }
-    }
+        .withIndex("by_user_and_designRequest_and_read", (q) => q.eq("userEmail", caller.email).eq("designRequestId", args.designRequestId).eq("read", false))
+        .take(UNREAD_BATCH)
+    );
     return null;
   },
 });
@@ -114,21 +106,12 @@ export const markReadForEventRequest = mutation({
   handler: async (ctx, args) => {
     const caller = await optionalProfile(ctx);
     if (!caller) return null;
-    for (;;) {
-      const unread = await ctx.db
+    await markAll(ctx, () =>
+      ctx.db
         .query("notifications")
-        .withIndex("by_user_and_eventRequest_and_read", (q) =>
-          q
-            .eq("userEmail", caller.email)
-            .eq("eventRequestId", args.eventRequestId)
-            .eq("read", false)
-        )
-        .take(200);
-      if (unread.length === 0) break;
-      for (const notification of unread) {
-        await ctx.db.patch("notifications", notification._id, { read: true });
-      }
-    }
+        .withIndex("by_user_and_eventRequest_and_read", (q) => q.eq("userEmail", caller.email).eq("eventRequestId", args.eventRequestId).eq("read", false))
+        .take(UNREAD_BATCH)
+    );
     return null;
   },
 });
@@ -138,18 +121,12 @@ export const markReadForGrievance = mutation({
   handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
-    for (;;) {
-      const unread = await ctx.db
+    await markAll(ctx, () =>
+      ctx.db
         .query("notifications")
-        .withIndex("by_user_and_grievance_and_read", (q) =>
-          q.eq("userEmail", email).eq("grievanceId", args.grievanceId).eq("read", false)
-        )
-        .take(200);
-      if (unread.length === 0) break;
-      for (const notification of unread) {
-        await ctx.db.patch("notifications", notification._id, { read: true });
-      }
-    }
+        .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", args.grievanceId).eq("read", false))
+        .take(UNREAD_BATCH)
+    );
     return null;
   },
 });
@@ -168,9 +145,7 @@ export const markReadForAnnouncement = mutation({
           .eq("read", false)
       )
       .take(20);
-    for (const notification of unread) {
-      await ctx.db.patch("notifications", notification._id, { read: true });
-    }
+    await markThese(ctx, unread);
     return null;
   },
 });
@@ -189,9 +164,7 @@ export const markReadForDevotionalGroup = mutation({
           .eq("read", false)
       )
       .take(50);
-    for (const notification of unread) {
-      await ctx.db.patch("notifications", notification._id, { read: true });
-    }
+    await markThese(ctx, unread);
     return null;
   },
 });

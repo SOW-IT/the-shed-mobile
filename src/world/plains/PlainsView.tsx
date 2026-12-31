@@ -18,6 +18,8 @@ import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
 import { DUNGEON_DOOR, dungeonFrom, isDungeonPlace, type DungeonDoor, type DungeonPlace, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
+import { HurtEdge } from "./HurtEdge";
+import { HURT_MS } from "./hurtLook";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, sightOf, TILT, type PlainsCamera } from "./plainsCamera";
@@ -74,7 +76,7 @@ import { ultimateOf } from "@shared/plainsUltimates";
 import { ArcaneBeam, GaleArrowFx, LaneAim, ORB_LANE, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
-import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
+import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useEveryFrame, useFrame, type Frames } from "./frames";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
@@ -89,7 +91,8 @@ import { api } from "../../../convex/_generated/api";
 
 import { GrandFx } from "./GrandFx";
 import { shakeOf } from "./grand";
-import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
@@ -113,6 +116,7 @@ import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
+import { PersonShade } from "./FootShade";
 import { KEEPER_TAP, KeeperArt } from "./KeeperArt";
 import { FountainHeal, FountainHp } from "./FountainHp";
 import { HEALING_SPOTS, healingSpotAt } from "@shared/plainsFountain";
@@ -1414,8 +1418,11 @@ type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number;
 
 const CALM_STEP_MS = 1000 / 30;
 
+const cameOrWent = (shown: FieldView, next: FieldView) =>
+  shown.monsters.length !== next.monsters.length || shown.others.length !== next.others.length || shown.effects.length !== next.effects.length || shown.effects.at(-1)?.id !== next.effects.at(-1)?.id;
+
 export const FieldStage = memo(function FieldStage({ frames: all, covered, mood = null, watchPace = true, ...rest }: FieldProps & { covered: boolean }) {
-  const field = useMemo(() => gatedFrames(all), [all]);
+  const field = useMemo(() => gatedFrames(all, cameOrWent), [all]);
   const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
   return (
@@ -1432,6 +1439,7 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
     <>
       <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} watchPace={watchPace} />
       {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
+      <HurtEdge frames={frames} />
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
   );
@@ -1463,7 +1471,7 @@ const FieldRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldVie
 };
 
 const LiveRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap }) => {
-  const view = useFrame(frames, (frame) => frame);
+  const view = useEveryFrame(frames, (frame) => frame);
   const now = view?.now ?? 0;
   const clock = useCallback(() => now, [now]);
   const cam = camFor(size, view, bottomClear);
@@ -1492,10 +1500,21 @@ const FieldEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Fiel
 };
 
 const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
+  const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
+  const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
+  const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects frames={frames} stage={size} bottomClear={bottomClear} cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
+  const corner = shiftOf(cam);
+  return (
+    <>
+      <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, sliding]}>
+        <Effects frames={frames} cam={flat} view={view} bagAt={{ x: bagX - corner.x, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 - corner.y }} />
+      </Reanimated.View>
+      <ExpGains cam={cam} view={view} />
+    </>
+  );
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -1589,14 +1608,16 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   const foot = cam.project([sign.x, 0, sign.z]);
   const k = cam.k;
   const post = { width: 0.12 * k, height: 1.1 * k };
-  const board = { width: 1.5 * k, height: 0.42 * k };
+  const { title } = PLAINS[sign.quests];
+  const fontSize = Math.max(8, 0.15 * k);
+  const board = { width: Math.max(1.5 * k, title.length * fontSize * 0.62 + 12), height: 0.42 * k };
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(sign.z) }]} testID={`plains-signpost-${sign.quests}`}>
-      <Image source={FOOT_SHADE} resizeMode="stretch" style={{ position: "absolute", left: foot.x - 0.58 * k, top: foot.y - 0.14 * k, width: 1.1 * k, height: 0.28 * k }} />
+      <PersonShade k={k} x={foot.x} y={foot.y} share={0.8} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
-        <Text style={[styles.signText, { fontSize: Math.max(8, 0.15 * k) }]} numberOfLines={1}>
-          {PLAINS[sign.quests].title}
+        <Text style={[styles.signText, { fontSize }]} numberOfLines={1}>
+          {title}
         </Text>
       </View>
       {mark ? <BobbingSignpostMark mark={mark} now={now} left={foot.x} bottom={foot.y - post.height - 0.18 * k} size={0.42 * k} /> : null}
@@ -1681,13 +1702,6 @@ const cellKey = (cam: PlainsCamera | null) => {
   return `${cell.x},${cell.z}`;
 };
 
-const nearPointsOn = (flat: PlainsCamera) => {
-  const made = perFrame((view: FieldView) => fieldPoints(flat, view));
-  return (view: FieldView | null) => (view ? made(view) : NO_POINTS);
-};
-
-const NO_POINTS: ReturnType<typeof fieldPoints> = [];
-
 /** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
 const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
 
@@ -1708,7 +1722,6 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
   const time = useLoopTime(frames, calm);
-  const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const art = artOf(map);
   const sign = PLAINS[map].signpost;
   const keeper = keeperIn(map);
@@ -1746,7 +1759,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
           {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
           {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
-          <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} dark={dark} />
+          <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} dark={dark} />
           {dark ? <Crystals frames={frames} cam={flat} dark={dark} /> : null}
           {hasMeadow(map) && !dark ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
         </>
@@ -1827,7 +1840,7 @@ const FieldShutGate = ({ frames, size, bottomClear, flat, map, buttons }: { fram
 };
 
 const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; buttons: ButtonRow }) => {
-  const spot = useFrame(
+  const spot = useEveryFrame(
     frames,
     (view) => {
       const cam = camFor(size, view, bottomClear);
@@ -1842,7 +1855,7 @@ const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Fr
 
 const NO_LABEL: { left: number | null; top: number | null } = { left: null, top: null };
 
-const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
+const FieldTrees = ({ frames, size, bottomClear, flat, map, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; dark: Dark | null }) => {
   const trees = dark ? dark.field.trees : treesOf(map);
   const shown = useFrame(
     frames,
@@ -1855,7 +1868,7 @@ const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { fr
   return (
     <>
       {shown.map((tree) => (
-        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} nearOf={nearOf} dark={dark} />
+        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} dark={dark} />
       ))}
     </>
   );
@@ -1864,13 +1877,13 @@ const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { fr
 type PlacedTree = ReturnType<typeof treesOf>[number];
 const NO_TREES: PlacedTree[] = [];
 
-const FieldTree = ({ frames, flat, tree, nearOf, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
-  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, nearOf(view), tree.kind) * (dark && view ? dark.seen(view, tree) : 1));
+const FieldTree = ({ frames, flat, tree, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; dark: Dark | null }) => {
+  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, view && view.me, tree.kind) * (dark && view ? dark.seen(view, tree) : 1));
   return <Tree cam={flat} at={tree} kind={tree.kind} opacity={opacity} />;
 };
 
 const FieldTooLow = ({ frames, size, bottomClear, map, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap; buttons: ButtonRow }) => {
-  const spot = useFrame(
+  const spot = useEveryFrame(
     frames,
     (view) => {
       const cam = camFor(size, view, bottomClear);
@@ -2205,10 +2218,10 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     <>
       {lit ? (
         <View pointerEvents="none" style={[lies, styles.sheet]} testID="plains-corpse">
-          <LitBody art={lit} own={art.dying} right={false} flying={false} dying />
+          <LitBody art={lit} right={false} flying={false} dying />
         </View>
       ) : (
-        <Image source={art.dying} style={lies} testID="plains-corpse" />
+        <ArtImage picture={art.dying} style={lies} testID="plains-corpse" />
       )}
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
@@ -2316,7 +2329,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep" || spec.gait === "strut" || spec.gait === "slosh" || spec.gait === "skitter" || spec.gait === "flap";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep" || spec.gait === "strut" || spec.gait === "slosh" || spec.gait === "skitter" || spec.gait === "flap" || spec.gait === "rattle" || spec.gait === "lope";
   const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
@@ -2382,7 +2395,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < HURT_MS, acting: stomp !== null || clock !== null, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2406,7 +2419,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} id={id} />
+      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2554,7 +2567,7 @@ const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
-type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: number; k: number; hit: Extract<Effect, { kind: "damage" }> };
+type DamageProps = { frames: Frames<FieldView>; cam: PlainsCamera; hit: Extract<Effect, { kind: "damage" }> };
 
 /**
  * A hit's number, rising and fading. It is drawn once, and only the small view round it moves: iOS draws a text's
@@ -2562,10 +2575,9 @@ type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: numbe
  * each frame off the UI thread.
  */
 const DamageNumber = memo(
-  function DamageNumber({ frames, stage, bottomClear, k, hit }: DamageProps) {
+  function DamageNumber({ frames, cam, hit }: DamageProps) {
     const place = useDrawn(frames, (view) => {
-      const cam = camFor(stage, view, bottomClear);
-      if (!cam || !view) return NO_NUMBER;
+      if (!view) return NO_NUMBER;
       const age = view.now - hit.at;
       const through = Math.min(1, Math.max(0, age / DAMAGE_MS));
       const at = cam.project([hit.x, 1.1, hit.z]);
@@ -2575,7 +2587,7 @@ const DamageNumber = memo(
     if (hit.crit)
       return (
         <Reanimated.View pointerEvents="none" style={[styles.origin, rising]} testID="plains-crit">
-          <CritFlash size={0.9 * k} place={place} />
+          <CritFlash size={0.9 * cam.k} place={place} />
           {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
           <Text style={[styles.damage, styles.damageCrit, hit.shell ? styles.damageShell : null, styles.critAt]}>{hit.text}</Text>
         </Reanimated.View>
@@ -2586,7 +2598,7 @@ const DamageNumber = memo(
       </Reanimated.View>
     );
   },
-  (a, b) => a.frames === b.frames && a.stage === b.stage && a.bottomClear === b.bottomClear && a.k === b.k && sameEntries(a.hit, b.hit)
+  (a, b) => a.frames === b.frames && a.cam === b.cam && sameEntries(a.hit, b.hit)
 );
 
 const NO_NUMBER = { x: 0, y: 0, opacity: 0, spark: 1 };
@@ -2617,11 +2629,17 @@ const Drifting = ({ x, y, opacity, words, look, testID }: Wording & { x: number;
   </View>
 );
 
-const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
+const ExpGains = ({ cam, view }: { cam: PlainsCamera; view: FieldView }) =>
+  view.effects
+    .flatMap((e) => (e.kind === "exp" && view.now - e.at <= EXP_FEED_MS ? [{ ...e, through: (view.now - e.at) / EXP_FEED_MS }] : []))
+    .map(({ id, amount, through }, row) => (
+      <Drifting key={id} x={cam.width - 18} y={cam.height * 0.42 - row * 18 - through * 10} opacity={Math.min(1, 3 * (1 - through))} words={`+${amount} EXP`} look={LABELS.expGain} testID="plains-exp-gain" />
+    ));
+
+const Effects = ({ frames, cam, view, bagAt }: { frames: Frames<FieldView>; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
   const { now, effects, me } = view;
   const head = cam.project([me.x, 1.55, me.z]);
   let labels = 0;
-  let gains = 0;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {[me, ...view.others].map((f) =>
@@ -2672,13 +2690,8 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
         }
         if (e.kind === "exp") {
           if (age > EXP_FEED_MS) return null;
-          const row = gains++;
           const over = cam.project([e.x, 1.2, e.z]);
-          const fade = Math.min(1, 3 * (1 - age / EXP_FEED_MS));
-          return [
-            <Drifting key={`${e.id}-over`} x={over.x} y={over.y - 20 - (age / EXP_FEED_MS) * 26} opacity={fade} words={`+${e.amount} EXP`} look={LABELS.expOver} testID="plains-exp-over" />,
-            <Drifting key={e.id} x={cam.width - 18} y={cam.height * 0.42 - row * 18 - (age / EXP_FEED_MS) * 10} opacity={fade} words={`+${e.amount} EXP`} look={LABELS.expGain} testID="plains-exp-gain" />,
-          ];
+          return <Drifting key={e.id} x={over.x} y={over.y - 20 - (age / EXP_FEED_MS) * 26} opacity={Math.min(1, 3 * (1 - age / EXP_FEED_MS))} words={`+${e.amount} EXP`} look={LABELS.expOver} testID="plains-exp-over" />;
         }
         if (e.kind === "heal") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
@@ -2692,7 +2705,7 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
             </View>
           );
         }
-        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} stage={stage} bottomClear={bottomClear} k={cam.k} hit={e} />;
+        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} cam={cam} hit={e} />;
         if (e.kind === "label") {
           if (age > LABEL_MS) return null;
           const row = labels++;
@@ -2737,20 +2750,13 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
           y = head.y + (bagAt.y - head.y) * p;
           scale = 1 - 0.7 * p;
         }
-        return <Image key={e.id} source={SPOIL_ART[e.item]} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * SPOIL_ASPECT, transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
+        return <ArtImage key={e.id} picture={SPOIL_ART[e.item]} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size * SPOIL_ASPECT, transform: [{ scale }, { rotate: `${age / 3}deg` }] }} testID="plains-spoil" />;
       })}
     </View>
   );
 };
 
 type Box = { left: number; top: number; width: number; height: number };
-
-/** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
-const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
-  [view.me, ...view.monsters].flatMap((thing) => {
-    const raised = "kind" in thing ? hawkHeight(thing, view.now) : 0;
-    return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
-  });
 
 // Chat and the map share the fighter projection. A resize can change the camera within a frame.
 // Only chat needs monster positions, so reading the fighter alone never projects a crowd.
@@ -3061,4 +3067,4 @@ const LABELS = {
   gold: [styles.floatLabel, styles.gold, styles.labelAt],
 };
 
-const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop };
+const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop };

@@ -33,7 +33,7 @@ import {
   wordLayout,
   wordsUp,
 } from "./guess";
-import { GUESS_DECKS, guessDeck, isGuessDeckId } from "./guessDecks";
+import { GUESS_DECKS, guessDeck,  } from "./guessDecks";
 
 describe("Guess! decks", () => {
   it("has at least six decks of 40 words or more, none repeated within a deck", () => {
@@ -48,8 +48,6 @@ describe("Guess! decks", () => {
   it("has unique ids, and finds a deck by its id", () => {
     expect(new Set(GUESS_DECKS.map((d) => d.id)).size).toBe(GUESS_DECKS.length);
     expect(guessDeck("animals").title).toBe("Animals");
-    expect(isGuessDeckId("food")).toBe(true);
-    expect(isGuessDeckId("nope")).toBe(false);
   });
 });
 

@@ -2,21 +2,8 @@ import { describe, expect, test } from "vitest";
 import { nextOnMeet } from "./plainsMeet.mjs";
 
 const { runnerImport } = await import("vite");
-const { addFighter, advance, newField, newFighter, STEP_MS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
-const { isBlocked } = (await runnerImport(new URL("../../shared/plainsGround.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
-const { PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
-const WALK = 2.2 * (STEP_MS / 1000);
-const openNear = (map, at) => {
-  const layout = PLAINS[map].layout;
-  if (!isBlocked(layout, at)) return at;
-  for (let r = 0.25; r <= 4; r += 0.25) {
-    for (let a = 0; a < 16; a++) {
-      const spot = { x: at.x + r * Math.cos((a * Math.PI) / 8), z: at.z + r * Math.sin((a * Math.PI) / 8) };
-      if (!isBlocked(layout, spot)) return spot;
-    }
-  }
-  return at;
-};
+const { addFighter, advance, newField, newFighter, PLAINS, STEP_MS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+const { wayRound } = (await runnerImport(new URL("../../shared/plainsGround.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
 
 /** Meets one of `kind` in the room's own field, whose monsters start hurt and chasing nobody if `leftHurt`: how many strikes it took, or null if none attacked in 45 s. */
 const meet = (map, kind, seed, leftHurt) => {
@@ -31,11 +18,7 @@ const meet = (map, kind, seed, leftHurt) => {
     Object.assign(me, { hp: 1000, dead: false, push: null });
     const next = nextOnMeet({ me, monsters: field.monsters, now: field.now }, kind, struck);
     if (struck && next && (next.near.move || typeof next.near.stompAt === "number")) return strikes;
-    if (next?.act === "walk") {
-      const off = Math.hypot(next.near.x - me.x, next.near.z - me.z);
-      me.x += ((next.near.x - me.x) / off) * WALK;
-      me.z += ((next.near.z - me.z) / off) * WALK;
-    } else if (next) Object.assign(me, openNear(map, me));
+    me.input.walkTo = next?.act === "walk" ? wayRound(PLAINS[map].layout, me, next.near) : null;
     if (next?.act === "strike") {
       Object.assign(next.near, { hp: next.near.hp - 100, chasing: "me", damage: { me: 100 } });
       struck = { id: next.near.id, at: field.now };
@@ -64,5 +47,11 @@ describe("meeting a monster until it attacks", () => {
     expect(nextOnMeet(seen(9_999), "stray-kite", { id: 7, at: 0 })?.act).toBe("wait");
     expect(nextOnMeet(seen(10_000), "stray-kite", { id: 7, at: 0 })?.act).toBe("strike");
     expect(nextOnMeet(seen(0), "blossom-hare", null)).toBeNull();
+  });
+
+  test("once a strike wears off with no attack, another of the kind is tried first: a kite over a wall never swoops", () => {
+    const seen = { me: { x: 0, z: 0 }, monsters: [{ id: 7, kind: "stray-kite", x: 0.8, z: 0 }, { id: 8, kind: "stray-kite", x: 4, z: 0 }], now: 10_000 };
+    expect(nextOnMeet(seen, "stray-kite", { id: 7, at: 0 })?.near.id).toBe(8);
+    expect(nextOnMeet(seen, "stray-kite", { id: 8, at: 0 })?.near.id).toBe(7);
   });
 });

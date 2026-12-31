@@ -203,6 +203,7 @@
         "/checkin/{checkInToken}"
       ],
       "checks": [
+        "member-profile",
         "merge-suggestions",
         "small-targets",
         "twig-absence"
@@ -304,18 +305,24 @@
     "profile": {
       "files": [
         "convex/{account,bankAccounts,avatars,photo}.ts",
+        "convex/{memberAccounts,memberProfile,googleIdentity}.ts",
+        "shared/memberJourney.ts",
         "src/app/(tabs)/profile.tsx",
+        "src/app/member/**",
         "src/components/bankForm.ts",
-        "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
+        "src/components/{ProfileView,DeleteAccountCard,BankTab,MemberAttendanceCard}.tsx",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
+        "src/lib/signInAlerts.ts",
         "src/lib/staging.ts"
       ],
       "routes": [
+        "/member/me",
         "/profile"
       ],
       "checks": [
         "bank-edit-deleted",
+        "member-profile",
         "profile-staff-only",
         "small-targets"
       ]
@@ -372,6 +379,7 @@
         "/games/gnome",
         "/games/golf",
         "/games/guess",
+        "/games/harvest",
         "/games/hop",
         "/games/leaderboard",
         "/games/leaderboard?game=chase",
@@ -870,7 +878,7 @@
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/hooks/useNoSwipeBack.ts",
         "src/hooks/useWorldOnline.ts",
-        "src/lib/{frameRate,shareFrameRates}.ts",
+        "src/lib/{framePacer,frameRate,nextFrame,nextFrame.ios,shareFrameRates}.ts",
         "src/world/**",
         "src/worldColours.ts"
       ],
@@ -990,7 +998,7 @@
     },
     "devotionals": {
       "files": [
-        "convex/{devotionals,devotionalGroups,devotionalGroupData}.ts",
+        "convex/{devotionals,devotionalGroups,devotionalGroupData,devotionalGroupPassages}.ts",
         "shared/{bible,devotionals,devotionalStore,devotionalGroups,devotionalEditor,devotionalAutosave}.ts",
         "src/app/(tabs)/devotionals.tsx",
         "src/app/devotionals/**",
@@ -1007,8 +1015,34 @@
       ],
       "checks": [
         "devotional-invite",
+        "group-passage",
         "passage-multi",
         "passage-picker-close"
+      ]
+    },
+    "studies": {
+      "files": [
+        "convex/{studies,studyData,reapAdmin,reapGroups,reapGroupPeople,reapMeetingPeople,reapMeetings,studyNotes,studyNoteData}.ts",
+        "shared/{studies,reapGroups}.ts",
+        "src/app/(tabs)/reap.tsx",
+        "src/app/reap/**",
+        "src/components/{studies,reap}/**",
+        "src/lib/{newId,saveInTurn,shareUrl}.ts"
+      ],
+      "routes": [
+        "/reap",
+        "/reap/all",
+        "/reap/all/{reapGroupId}",
+        "/reap/edit/{studyId}",
+        "/reap/group/{reapGroupId}",
+        "/reap/join/not-a-real-link",
+        "/reap/read/{reapGroupId}?study={studyId}&part=1",
+        "/reap/study/{studyId}"
+      ],
+      "checks": [
+        "reap-groups",
+        "reap-meetings",
+        "studies"
       ]
     },
     "schedules": {
@@ -1047,6 +1081,28 @@
       ],
       "checks": [
         "gnome"
+      ]
+    },
+    "games-harvest": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/harvest/**",
+        "src/components/games/{HarvestGame.tsx,harvestArt.ts,harvestSounds.ts}",
+        "src/lib/games/{harvest,harvestBot,harvestPreview,harvestTuning}.ts"
+      ],
+      "routes": [
+        "/games/harvest",
+        "/games/harvest?preview=chain",
+        "/games/harvest?preview=full",
+        "/games/harvest?preview=golden",
+        "/games/harvest?preview=pile",
+        "/games/harvest?preview=warning",
+        "/games/leaderboard?game=harvest"
+      ],
+      "checks": [
+        "harvest"
       ]
     }
   },

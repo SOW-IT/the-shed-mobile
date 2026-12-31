@@ -40,7 +40,7 @@ import {
   questsOn,
   QUESTS,
   QUEST_IDS,
-  SET_KINDS,
+  firstKinds,
   SPOILS,
   spoilPrice,
   expToNext,
@@ -287,6 +287,9 @@ describe("levels and EXP", () => {
       scarab: 122,
       gargoyle: 141,
       asp: 162,
+      bagpipe: 65,
+      "canopic-jar": 114,
+      jackal: 151,
       "giant-snail": 190,
       "giant-monkey": 580,
       "giant-bull": 830,
@@ -420,11 +423,11 @@ describe("levels and EXP", () => {
 });
 
 describe("snails", () => {
-  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026)", () => {
+  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026); The Plains 1 holds 7 alone, its kinds' least and 3 more", () => {
     expect([1, 2, 3, 4, 6, 20].map((people) => monsterCount(people))).toEqual([5, 8, 11, 14, 18, 20]);
     // An empty room counts as one person's.
     expect(monsterCount(0)).toBe(5);
-    expect(fieldWith().monsters).toHaveLength(5);
+    expect(fieldWith().monsters).toHaveLength(7);
   });
 
   test("they spawn away from everyone", () => {
@@ -1135,7 +1138,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1, cloudtop: 1, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1, cloudtop: 1, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0, cloudtop2: 1, cloudtop3: 1 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1155,7 +1158,7 @@ describe("what Convex accepts for dropped gear", () => {
   test("no more gear than kills, and only gear a monster can drop", () => {
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, gear: { "bronze-sword": 5, "steel-plate": 1 }, died: false }, T0 + 60_000);
     expect(after.gear).toEqual({ "bronze-sword": 2 });
-    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 3, spoils: {}, gear: { "leather-cap": 1, "bronze-mail": 1, "starter-sword": 1, "iron-helmet": 1 }, died: false }, T0 + 60_000).gear).toEqual({ "leather-cap": 1, "bronze-mail": 1 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 3, spoils: {}, gear: { "leather-cap": 1, "bronze-mail": 1, "starter-sword": 1, "steel-helmet": 1 }, died: false }, T0 + 60_000).gear).toEqual({ "leather-cap": 1, "bronze-mail": 1 });
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0 + 60_000).gear).toEqual({});
   });
 });
@@ -1223,7 +1226,7 @@ describe("quests", () => {
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questBefore(last)).toBe(next);
-      const kinds = new Set(PLAINS[map].monsters.filter((kind) => !SET_KINDS.includes(kind)));
+      const kinds = new Set(firstKinds(map));
       for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
@@ -1277,7 +1280,7 @@ describe("quests", () => {
       metro2: [152090, 182510, 219010],
       metro3: [196965, 236355, 283625],
       metro4: [255075, 306085, 367305],
-      cloudtop: [214690, 257630, 309155, 370985, 445180],
+      cloudtop: [196965, 236355, 283625],
       temple: [],
       cellar: [],
       quarry: [],
@@ -1285,6 +1288,8 @@ describe("quests", () => {
       terraces2: [11215, 13460, 16150],
       terraces3: [12620, 15140, 18170],
       terraces4: [15255, 18305, 21965],
+      cloudtop2: [214690, 257630, 309155],
+      cloudtop3: [255075, 306085, 367305],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1308,7 +1313,7 @@ describe("quests", () => {
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
     // The branches beside the road: the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
-    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && map !== "cloudtop" && !map.startsWith("caverns") && !map.startsWith("terraces"));
+    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("cloudtop") && !map.startsWith("caverns") && !map.startsWith("terraces"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
@@ -1380,7 +1385,7 @@ describe("The Plains 2 and 3", () => {
     expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6] });
     expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "ladybug", "red-snail", "hedgehog"]));
     expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9] });
-    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump", "leaf-pile"]));
+    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump", "leaf-pile", "hedgehog", "mushroom"]));
     expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
     expect(isPlainsMap("plains3")).toBe(true);
   });
@@ -1428,7 +1433,7 @@ describe("The Plains 2 and 3", () => {
     // The Plains 3's best kill is its Giant Snail (20).
     expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "steel-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "steel-sword": 1, "iron-sword": 1 });
-    expect(acceptClaim("plains1", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "bronze-sword": 1 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "steel-sword": 1 }, died: false }, T0).gear).toEqual({ "bronze-sword": 1 });
   });
 
   test("a Plains 3 kill drops gear from the stump's level window", () => {
@@ -1580,7 +1585,7 @@ describe("The Forest 1", () => {
     expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12] });
-    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime", "pinecone"]));
+    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime", "pinecone", "horned-mushroom"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
   });
@@ -1773,7 +1778,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3, cloudtop: 5, terraces1: 3, terraces2: 3, terraces3: 3, terraces4: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3, cloudtop: 3, terraces1: 3, terraces2: 3, terraces3: 3, terraces4: 3, cloudtop2: 3, cloudtop3: 3,
   });
 });
 

@@ -4,20 +4,14 @@
 // dialog holding the bale still, dropping until a bale misses and the run
 // ends with the game-over card and Go back, and a practice run that stacks
 // itself (?autoplay=, test builds only, never saved) rising up the sky.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, pause, stepExpect, until } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-stack";
+const OUT = outFolder("check-stack");
 const TIMEOUT_MS = 60_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -36,26 +30,12 @@ const run = async (label, viewport, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
 const score = async (page) => Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
 const movingX = async (page) => (await id(page, "stack-moving").boundingBox())?.x ?? NaN;
-const until = async (ok, ms = 8000) => {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    if (await ok()) return true;
-    await pause(50);
-  }
-  return ok();
-};
 
 await run("play", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games`);
@@ -135,10 +115,4 @@ await run("small", { width: 375, height: 667 }, async (page) => {
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Stack: a key starts the run, a drop lands the bale, the leave dialog holds it, a miss ends the run with Go back, and a practice run stacks itself."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Stack: a key starts the run, a drop lands the bale, the leave dialog holds it, a miss ends the run with Go back, and a practice run stacks itself.");

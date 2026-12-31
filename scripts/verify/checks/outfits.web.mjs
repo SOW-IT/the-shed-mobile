@@ -2,24 +2,17 @@
 // The character editor's outfits: sleeves (short and long), the new tops,
 // and the "any colour" picker under the top's colour row. Nothing is saved,
 // so the look the other checks see doesn't change.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-outfits";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-outfits");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // The tops after the twelve from before, by their index (OUTFITS in shared/world.ts).
 const NEW_TOPS = { 12: "tank-top", 13: "sailor-top", 14: "sweater-vest", 15: "sundress", 16: "jumpsuit", 17: "hawaiian-shirt" };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -33,8 +26,7 @@ const pick = async (testID) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world?sheet=character`);
   await page.getByTestId("world-editor").waitFor();
   await page.getByTestId("world-editor-tab-outfit").click();
@@ -74,6 +66,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Outfits: sleeves, the six new tops and the any-colour picker all draw in the editor." : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Outfits: sleeves, the six new tops and the any-colour picker all draw in the editor.");

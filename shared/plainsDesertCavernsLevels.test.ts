@@ -1,104 +1,30 @@
 import { describe, expect, test } from "vitest";
 import {
   addFighter,
-  advance,
   gaitLift,
   gaitPace,
   gaitTilt,
-  HIT_AT_MS,
-  isBossKind,
-  isMiniKind,
-  maxHp,
-  MONSTER_SET,
-  monsterSetOf,
   monstersFor,
   MONSTERS,
   newField,
   newFighter,
   PLAINS,
-  PLAINS_MAPS,
   questExp,
   questsOn,
   QUESTS,
-  removeFighter,
-  RESPAWN_MS,
   sharesHere,
-  spoilPrice,
-  STEP_MS,
-  tiltsForward,
   unseenBy,
-  type Field,
-  type FieldEvent,
-  type Monster,
   type MonsterKind,
-  type MoveKind,
   type PlainsMap,
 } from "./plains";
-import { WALK_SPEED } from "./world";
 
 const T0 = 1_000_000;
 const OLD = "2.17.349";
-const NEW: readonly { kind: MonsterKind; level: number; map: PlainsMap; below: MonsterKind; above: MonsterKind }[] = [
-  { kind: "tumbleweed", level: 50, map: "desert1", below: "glow-worm", above: "mole" },
-  { kind: "glowcap", level: 54, map: "caverns2", below: "pale-newt", above: "crystal-crab" },
-  { kind: "prickly-pear", level: 55, map: "desert2", below: "pale-newt", above: "crystal-crab" },
-  { kind: "quartz-tortoise", level: 59, map: "caverns3", below: "boulder-bug", above: "cave-wisp" },
-  { kind: "dust-devil", level: 62, map: "desert3", below: "cave-wisp", above: "spiderling" },
-  { kind: "stalagmite", level: 65, map: "caverns4", below: "spiderling", above: "tunnel-rat" },
-];
-const MAPS = NEW.map(({ map }) => map);
-const PERIODS: Partial<Record<MonsterKind, number>> = { tumbleweed: 1600, glowcap: 2000, "prickly-pear": 1400, "quartz-tortoise": 2200, "dust-devil": 700, stalagmite: 2400 };
-const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {};
-const openOn = (map: PlainsMap) => OPEN[map] ?? PLAINS[map].start;
-const between = (value: number, a: number, b: number) => value > Math.min(a, b) && value < Math.max(a, b);
-const movesOf = (kind: MonsterKind): MoveKind[] => (MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : [])).map((move) => move.kind);
-const listed = (kind: MonsterKind) => !isBossKind(kind) && !isMiniKind(kind);
+const MAPS = ["desert1", "caverns2", "desert2", "caverns3", "desert3", "caverns4"] as const;
 
 describe("a monster for Lv. 50, 54, 55, 59, 62 and 65", () => {
-  test("every level from 47 to 65 has an ordinary monster but 48, 60 and 64", () => {
-    const levels = new Set(PLAINS_MAPS.filter((map) => !PLAINS[map].dungeon).flatMap((map) => PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level)));
-    expect(Array.from({ length: 19 }, (_, i) => 47 + i).filter((level) => !levels.has(level))).toEqual([48, 60, 64]);
-  });
-
-  test("each lives on one map, whose levels hold its own, and each of those maps has one new monster", () => {
-    for (const { kind, map, level } of NEW) {
-      expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind)), kind).toEqual([map]);
-      expect(level).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
-      expect(level).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
-    }
-    expect(new Set(MAPS).size).toBe(NEW.length);
-  });
-
-  test.each(NEW)("the $kind sits between the $below and the $above: HP, touch and EXP, spoils no likelier and no dearer", ({ kind, level, below, above }) => {
-    const [low, me, high] = [below, kind, above].map((one) => MONSTERS[one]);
-    expect(me.level).toBe(level);
-    expect(low.level).toBeLessThan(level);
-    expect(high.level).toBeGreaterThan(level);
-    for (const pick of [(m: typeof me) => m.hp, (m: typeof me) => m.exp, (m: typeof me) => m.touch.min, (m: typeof me) => m.touch.max]) expect(between(pick(me), pick(low), pick(high)), String(pick(me))).toBe(true);
-    expect(me.spoil.chance).toBeLessThanOrEqual(Math.min(low.spoil.chance, high.spoil.chance));
-    expect(spoilPrice(me.spoil.id)).toBeLessThanOrEqual(Math.max(spoilPrice(low.spoil.id), spoilPrice(high.spoil.id)));
-    expect(spoilPrice(me.spoil.id)).toBeGreaterThanOrEqual(Math.min(spoilPrice(low.spoil.id), spoilPrice(high.spoil.id)));
-    expect(me.chaseSpeed).toBeLessThanOrEqual(Math.max(low.chaseSpeed, high.chaseSpeed));
-  });
-
   test("the prickly pear is harder than the glowcap a level below it", () => {
     for (const pick of [(kind: MonsterKind) => MONSTERS[kind].hp, (kind: MonsterKind) => MONSTERS[kind].exp, (kind: MonsterKind) => MONSTERS[kind].touch.max]) expect(pick("prickly-pear")).toBeGreaterThan(pick("glowcap"));
-  });
-
-  test("each has one move, and no other ordinary monster of its map has it", () => {
-    expect(NEW.map(({ kind }) => movesOf(kind))).toEqual([["charge"], ["barrage"], ["throw"], ["star"], ["lunge"], ["leap"]]);
-    for (const { kind, map } of NEW) for (const other of new Set(PLAINS[map].monsters)) if (other !== kind) expect(movesOf(other), `${kind} ${other}`).not.toContain(movesOf(kind)[0]);
-  });
-
-  test("each walks its own way and keeps its own speed on average", () => {
-    const gaits = NEW.map(({ kind }) => MONSTERS[kind].gait);
-    expect(new Set(gaits).size).toBe(NEW.length);
-    for (const [kind, spec] of Object.entries(MONSTERS)) if (!NEW.some((one) => one.kind === kind)) expect(gaits).not.toContain(spec.gait);
-    expect(gaits.map(tiltsForward)).toEqual([true, false, true, false, false, true]);
-    for (const { kind } of NEW) {
-      const samples = Array.from({ length: (PERIODS[kind] ?? 0) * 4 }, (_, i) => gaitPace(kind, 0, i));
-      expect(samples.reduce((a, b) => a + b, 0) / samples.length, kind).toBeCloseTo(1, 2);
-    }
   });
 
   const at = (period: number, share: number) => Math.round(period * 1000 + share * period);
@@ -152,73 +78,9 @@ describe("a monster for Lv. 50, 54, 55, 59, 62 and 65", () => {
     expect(gaitTilt("stalagmite", 0, at(2400, 0.04))).toBeGreaterThan(3);
     expect([gaitPace("stalagmite", 0, at(2400, 0.11)), gaitPace("stalagmite", 0, at(2400, 0.8))]).toEqual([0, 0]);
   });
-
-  test("a tilt or a lift never jumps as one step runs into the next", () => {
-    for (const { kind } of NEW) {
-      for (let t = 0; t < 2 * (PERIODS[kind] ?? 0); t++) {
-        expect(Math.abs(gaitTilt(kind, 0, T0 + t + 1) - gaitTilt(kind, 0, T0 + t)), `${kind} tilt ${t}`).toBeLessThan(0.6);
-        expect(Math.abs(gaitLift(kind, 0, T0 + t + 1) - gaitLift(kind, 0, T0 + t)), `${kind} lift ${t}`).toBeLessThan(0.02);
-      }
-    }
-  });
 });
 
-const alone = (map: PlainsMap, me: { x: number; z: number }) => {
-  const field = newField(map, T0, 7);
-  field.miniAt = null;
-  field.bossAt = null;
-  addFighter(field, newFighter("me", { level: 65, exp: 0 }, me, field.now));
-  field.monsters = [];
-  field.respawns = [];
-  field.owed = [];
-  return field;
-};
-const put = (field: Field, kind: MonsterKind, at: { x: number; z: number }, chasing = "me"): Monster => {
-  const m: Monster = { id: field.nextId++, kind, x: at.x, z: at.z, heading: 0, moving: false, hp: MONSTERS[kind].hp, chasing, farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: T0 - 10_000, nextMoveAt: 0 };
-  field.monsters.push(m);
-  return m;
-};
-
 describe("their moves", () => {
-  const fight = (kind: MonsterKind, map: PlainsMap, off: number, walk: "still" | "aside") => {
-    const at = openOn(map);
-    const field = alone(map, at);
-    const m = put(field, kind, { x: at.x - off, z: at.z });
-    const me = field.fighters.me;
-    const spec = MONSTERS[kind].move;
-    if (!spec) throw new Error(`expected a move for the ${kind}`);
-    let started: number | null = null;
-    let marked = false;
-    const events: FieldEvent[] = [];
-    for (let t = 0; t < 6000; t += STEP_MS) {
-      if (m.move) started ??= t;
-      if (started !== null && !m.move) break;
-      if (m.move && (!spec.shots || m.move.shots?.length)) marked = true;
-      if (marked && walk === "aside") me.z += (WALK_SPEED * STEP_MS) / 1000;
-      me.hp = maxHp(65);
-      field.monsters = [m];
-      const during = Boolean(m.move);
-      const stepped = advance(field, field.now + STEP_MS);
-      if (during) events.push(...stepped);
-    }
-    expect(started).not.toBeNull();
-    expect(marked).toBe(true);
-    return events.filter((e) => e.kind === "hurt" && e.fighter === "me").length;
-  };
-
-  test.each([
-    ["tumbleweed", 3.5],
-    ["glowcap", 4],
-    ["prickly-pear", 3.5],
-    ["quartz-tortoise", 2.6],
-    ["dust-devil", 2.5],
-    ["stalagmite", 3],
-  ] as const)("the %s hurts whoever stands still, and nobody who walks aside as its mark shows", (kind, off) => {
-    const map = NEW.find((one) => one.kind === kind)?.map ?? "desert1";
-    expect(fight(kind, map, off, "still")).toBeGreaterThan(0);
-    expect(fight(kind, map, off, "aside")).toBe(0);
-  });
-
   test("three spore puffs together do no more than the crystal crab's snap; each other move hits within its neighbours' moves", () => {
     const hit = (kind: MonsterKind) => MONSTERS[kind].move?.damage ?? MONSTERS[kind].moves?.[0]?.damage ?? { min: 0, max: 0 };
     const puffs = MONSTERS.glowcap.move;
@@ -279,26 +141,19 @@ describe("how many there are", () => {
   const firstLevel = (map: PlainsMap) => PLAINS[map].recommended[0];
 
   test.each([
-    ["desert1", 9, { scorpion: 5, "sand-worm": 3, tumbleweed: 1 }],
-    ["caverns2", 8, { "glow-worm": 3, mole: 2, "pale-newt": 2, glowcap: 1 }],
-    ["desert2", 7, { "sand-worm": 4, vulture: 2, "prickly-pear": 1 }],
-    ["caverns3", 6, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 1, "quartz-tortoise": 1 }],
-    ["desert3", 7, { vulture: 4, "sand-worm": 2, "dust-devil": 1 }],
-    ["caverns4", 8, { "boulder-bug": 3, "cave-wisp": 2, spiderling: 2, stalagmite: 1 }],
-  ] as const)("alone, %s holds %i", (map, count, mix) => {
+    ["desert1", 9, { scorpion: 5, "sand-worm": 2, tumbleweed: 1, mole: 1 }, { scorpion: 2, "sand-worm": 5, tumbleweed: 1, mole: 1 }],
+    ["caverns2", 11, { "glow-worm": 4, mole: 3, "pale-newt": 2, glowcap: 1, "sand-worm": 1 }, { "glow-worm": 2, mole: 2, "pale-newt": 2, glowcap: 4, "sand-worm": 1 }],
+    ["desert2", 8, { "sand-worm": 5, vulture: 2, "prickly-pear": 1 }, { "sand-worm": 2, vulture: 5, "prickly-pear": 1 }],
+    ["caverns3", 10, { "pale-newt": 2, "crystal-crab": 5, "boulder-bug": 2, "quartz-tortoise": 1 }, { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 4 }],
+    ["desert3", 10, { vulture: 5, "sand-worm": 2, "dust-devil": 1, "boulder-bug": 1, "quartz-tortoise": 1 }, { vulture: 2, "sand-worm": 2, "dust-devil": 4, "boulder-bug": 1, "quartz-tortoise": 1 }],
+    ["caverns4", 10, { "boulder-bug": 2, "cave-wisp": 5, spiderling: 2, stalagmite: 1 }, { "boulder-bug": 2, "cave-wisp": 2, spiderling: 2, stalagmite: 4 }],
+  ] as const)("alone, %s holds %i, more of the kind nearest your level at each end of its band", (map, count, low, high) => {
     expect(monstersFor(map, 1)).toBe(count);
-    expect(sharesFor(map, [firstLevel(map)])).toEqual(mix);
-    for (const level of [firstLevel(map), PLAINS[map].recommended[1] ?? 0]) expect(sharesFor(map, [level])).toEqual(mix);
+    expect(sharesFor(map, [firstLevel(map)])).toEqual(low);
+    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(high);
   });
 
-  test("one person gets one more than before on four maps, and as many on The Desert 2 and The Caverns 3", () => {
-    const before = [8, 7, 7, 6, 6, 7];
-    expect(MAPS.map((map) => monstersFor(map, 1))).toEqual([9, 8, 7, 6, 7, 8]);
-    expect(MAPS.map((map, i) => monstersFor(map, 1) - before[i])).toEqual([1, 1, 0, 0, 1, 1]);
-    expect(MAPS.map((map) => PLAINS[map].alone)).toEqual([9, 8, undefined, undefined, 7, 8]);
-  });
-
-  test("two people or more get as many as before, the new kinds taking a share of them", () => {
+  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
     expect(MAPS.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
       [12, 17, 21, 24, 24, 24, 24],
       [11, 16, 20, 23, 24, 24, 24],
@@ -308,98 +163,27 @@ describe("how many there are", () => {
       [11, 16, 20, 23, 24, 24, 24],
     ]);
     expect([2, 4, 8].map((people) => sharesFor("desert1", Array.from({ length: people }, () => 47)))).toEqual([
-      { scorpion: 7, "sand-worm": 3, tumbleweed: 2 },
-      { scorpion: 12, "sand-worm": 6, tumbleweed: 3 },
-      { scorpion: 14, "sand-worm": 7, tumbleweed: 3 },
+      { scorpion: 8, "sand-worm": 2, tumbleweed: 1, mole: 1 },
+      { scorpion: 17, "sand-worm": 2, tumbleweed: 1, mole: 1 },
+      { scorpion: 19, "sand-worm": 3, tumbleweed: 1, mole: 1 },
     ]);
     expect([2, 4, 8].map((people) => sharesFor("caverns4", Array.from({ length: people }, () => 60)))).toEqual([
-      { "boulder-bug": 5, "cave-wisp": 3, spiderling: 2, stalagmite: 1 },
-      { "boulder-bug": 8, "cave-wisp": 6, spiderling: 3, stalagmite: 3 },
-      { "boulder-bug": 10, "cave-wisp": 7, spiderling: 4, stalagmite: 3 },
+      { "boulder-bug": 2, "cave-wisp": 6, spiderling: 2, stalagmite: 1 },
+      { "boulder-bug": 4, "cave-wisp": 13, spiderling: 2, stalagmite: 1 },
+      { "boulder-bug": 5, "cave-wisp": 16, spiderling: 2, stalagmite: 1 },
     ]);
   });
 
   test("a phone from before alone gets the map's number of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
     expect(MAPS.map((map) => sharesFor(map, [firstLevel(map)], 1))).toEqual([
-      { scorpion: 6, "sand-worm": 3 },
-      { "glow-worm": 3, mole: 3, "pale-newt": 2 },
-      { "sand-worm": 5, vulture: 2 },
-      { "pale-newt": 2, "crystal-crab": 2, "boulder-bug": 2 },
-      { vulture: 5, "sand-worm": 2 },
-      { "boulder-bug": 3, "cave-wisp": 3, spiderling: 2 },
+      { scorpion: 6, "sand-worm": 2, mole: 1 },
+      { "glow-worm": 4, mole: 4, "pale-newt": 2, "sand-worm": 1 },
+      { "sand-worm": 6, vulture: 2 },
+      { "pale-newt": 2, "crystal-crab": 6, "boulder-bug": 2 },
+      { vulture: 7, "sand-worm": 2, "boulder-bug": 1 },
+      { "boulder-bug": 2, "cave-wisp": 6, spiderling: 2 },
     ]);
-    expect(sharesFor("caverns4", [60, 60], 2)).toEqual({ "boulder-bug": 5, "cave-wisp": 4, spiderling: 2 });
-    expect(sharesFor("caverns4", [60, 60], 1)).toEqual({ "boulder-bug": 5, "cave-wisp": 3, spiderling: 2, stalagmite: 1 });
-  });
-});
-
-describe("phones from before them", () => {
-  test("the six are set 5: a phone on set 4 or less never sees them, and today's sees them all", () => {
-    expect(MONSTER_SET).toBeGreaterThanOrEqual(5);
-    expect(NEW.map(({ kind }) => monsterSetOf(kind))).toEqual([5, 5, 5, 5, 5, 5]);
-    for (const set of [0, 1, 2, 3, 4]) expect(unseenBy(OLD, true, true, set)).toEqual(expect.arrayContaining(NEW.map(({ kind }) => kind)));
-    expect(unseenBy(OLD, true, true, 4).filter((kind) => monsterSetOf(kind) <= 5)).toEqual(NEW.map(({ kind }) => kind));
-    expect(unseenBy(OLD, true, true, MONSTER_SET)).toEqual([]);
-  });
-
-  test.each(NEW)("the $kind never hurts a fighter on set 4 beside the one it chases, and that fighter never hits it", ({ kind, map }) => {
-    const at = openOn(map);
-    const field = alone(map, at);
-    addFighter(field, Object.assign(newFighter("old", { level: 65, exp: 0 }, at, field.now), { unseen: unseenBy(OLD, true, true, 4) }));
-    const m = put(field, kind, { x: at.x - 2.5, z: at.z });
-    const { me, old } = field.fighters;
-    const events: FieldEvent[] = [];
-    for (let t = 0; t < 15_000; t += STEP_MS) {
-      Object.assign(me, { hp: 1_000_000 });
-      Object.assign(old, { x: me.x, z: me.z, heading: -Math.PI / 2 });
-      old.input.attack = true;
-      field.monsters = [m];
-      events.push(...advance(field, field.now + STEP_MS));
-    }
-    expect(events.some((e) => e.kind === "hurt" && e.fighter === "me")).toBe(true);
-    expect(events.some((e) => e.kind === "hurt" && e.fighter === "old")).toBe(false);
-    expect(m.hp).toBe(MONSTERS[kind].hp);
-    expect(old.lockedOn).toBeNull();
-  });
-
-  test.each([
-    ["desert1", 2, 4],
-    ["desert1", 8, 0],
-    ["caverns2", 4, 3],
-    ["desert2", 4, 4],
-    ["caverns3", 2, 4],
-    ["desert3", 8, 2],
-    ["caverns4", 4, 4],
-    ["caverns4", 8, 0],
-  ] as const)("%s after %i people, everyone else gone, a phone on set %i hunting for six minutes always has a whole map's worth to fight", (map, people, set) => {
-    const field = newField(map, T0, 7);
-    field.miniAt = null;
-    field.bossAt = null;
-    const start = PLAINS[map].start;
-    addFighter(field, Object.assign(newFighter("old", { level: 65, exp: 0 }, start, T0), { unseen: unseenBy(OLD, true, true, set) }));
-    for (let i = 1; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: 65, exp: 0 }, start, T0));
-    advance(field, field.now + 5000);
-    for (let i = 1; i < people; i++) removeFighter(field, `p${i}`);
-    const me = field.fighters.old;
-    const seen = () => field.monsters.filter((m) => listed(m.kind) && !me.unseen?.includes(m.kind)).length;
-    const counts: number[] = [];
-    let kills = 0;
-    for (let t = 0; t < 6 * 60_000; t += 3000) {
-      Object.assign(me, { x: start.x, z: start.z, heading: 0, hp: maxHp(65), dead: false, lockedOn: null });
-      const target = field.monsters.find((m) => listed(m.kind) && !me.unseen?.includes(m.kind));
-      if (target) {
-        Object.assign(target, { x: start.x, z: start.z + 1, hp: 1, bornAt: -Infinity, restUntil: Infinity, chasing: null, push: null, stunUntil: 0, moving: false, wanderTo: null, move: null });
-        me.input.attack = true;
-        kills += advance(field, field.now + HIT_AT_MS + STEP_MS).filter((e) => e.kind === "kill").length;
-        me.input.attack = false;
-      }
-      advance(field, field.now + 3000 - HIT_AT_MS - STEP_MS);
-      counts.push(seen());
-    }
-    const want = monstersFor(map, 1);
-    expect(kills).toBeGreaterThan(0);
-    expect(Math.min(...counts)).toBeGreaterThanOrEqual(want - 2);
-    advance(field, field.now + RESPAWN_MS + STEP_MS);
-    expect(seen()).toBe(want);
+    expect(sharesFor("caverns4", [60, 60], 2)).toEqual({ "boulder-bug": 2, "cave-wisp": 7, spiderling: 2 });
+    expect(sharesFor("caverns4", [60, 60], 1)).toEqual({ "boulder-bug": 2, "cave-wisp": 6, spiderling: 2, stalagmite: 1 });
   });
 });

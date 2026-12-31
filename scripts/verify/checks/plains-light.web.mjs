@@ -5,18 +5,13 @@
 // A phone that falls behind gives up the near air and then the spells' light, or that light first where nothing drifts.
 // A mini boss is lit as its monster is, standing, hit and dying, and the longest name fits its plate at dusk.
 // The scenes are scripted, so nothing here depends on a room.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CELLS, readLitSheets } from "../../lib/litSheetsOnPage.mjs";
+import { BASE, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-light";
+const OUT = outFolder("check-plains-light");
 const TIMEOUT_MS = 60_000;
 const FIRST_LOAD_MS = 180_000;
 /** A moment with a Fireball's light on the ground. */
@@ -49,6 +44,8 @@ const MAPS = [
   { map: "desert3", field: "field-desert-3", dusk: true },
   { map: "outpost", field: "field-outpost", dusk: true },
   { map: "cloudtop", field: "field-cloudtop", dusk: false },
+  { map: "cloudtop2", field: "field-cloudtop-2", dusk: false },
+  { map: "cloudtop3", field: "field-cloudtop-3", dusk: false },
 ];
 
 const UNDERGROUND = [
@@ -56,7 +53,7 @@ const UNDERGROUND = [
   { map: "caverns2", field: "field-caverns-2", hides: true },
   { map: "caverns3", field: "field-caverns-3", hides: true },
   { map: "caverns4", field: "field-caverns-4" },
-  { map: "cavecamp", field: "field-cave-camp", dark: false, empty: true },
+  { map: "cavecamp", field: "field-cave-camp", dark: false },
   { map: "metro1", field: "field-metro-1", dark: false },
   { map: "metro2", field: "field-metro-2", dark: false },
   { map: "metro3", field: "field-metro-3", dark: false },
@@ -83,18 +80,18 @@ const MINIS = [
   { map: "desert1", name: "Big Scorpion", look: "desert", picture: "scorpion" },
   { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
   { map: "cloudtop", name: "Big Cloud Lamb", look: "cloudtop", picture: "cloud-lamb" },
+  { map: "cloudtop2", name: "Big Sky Ray", look: "cloudtop", picture: "sky-ray" },
+  { map: "cloudtop3", name: "Big Thunderhead", look: "cloudtop", picture: "thunderhead" },
 ];
+const PAINED = ["green-snail", "blue-snail", "slime", "horned-mushroom", "cloud-lamb"];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
-
-const ARCANE = "rgb(181, 131, 255)";
 
 const look = async ({ map, field, dusk }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
@@ -114,12 +111,10 @@ const look = async ({ map, field, dusk }) => {
     field: document.querySelector('[data-testid="plains-field-art"] img').src,
     plates: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && /^Lv\. \d+$/.test(node.textContent)).map((node) => getComputedStyle(node).backgroundColor),
     air: ["near", "far"].map((layer) => document.querySelectorAll(`[data-testid="plains-air-${layer}"]`).length),
-    keepers: [...document.querySelectorAll('[data-testid^="plains-keeper-"]:not([data-testid^="plains-keeper-body-"])')].map((keeper) => [...keeper.children].map((part) => getComputedStyle(part).filter).find((filter) => filter.startsWith("drop-shadow")) ?? "none"),
   }));
   expect(`${map} is drawn on its lit ground (${seen.field})`, seen.field.includes(field) && seen.field.includes(".webp"));
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
-  if (map === "outpost") expect(`its shop keeper has the light of the Arcane Orb beside them on their edge (${seen.keepers})`, seen.keepers.length === 1 && seen.keepers[0].includes(ARCANE));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
   expect(`${map}'s far air is as deep as the light on its ground, under the attack warnings (${seen.depths})`, seen.depths[0] < 0 && seen.depths[0] === seen.depths[1]);
   await context.close();
@@ -127,7 +122,7 @@ const look = async ({ map, field, dusk }) => {
 
 const hiddenOn = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="plains-dark-eyes"]')].filter((eyes) => Number(getComputedStyle(eyes).opacity) > 0.5).length);
 
-const glowOnly = async ({ map, field, dark = true, empty = false, hides = false }) => {
+const glowOnly = async ({ map, field, dark = true, hides = false }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -139,12 +134,10 @@ const glowOnly = async ({ map, field, dark = true, empty = false, hides = false 
   const seen = await page.evaluate(() => ({
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
     air: document.querySelectorAll('[data-testid^="plains-air-"]').length,
-    lit: document.querySelectorAll('[data-testid="plains-mood-lit"]').length,
     shining: [...document.querySelectorAll('[data-testid="plains-light-spell"]')].filter((light) => Number(getComputedStyle(light).opacity) > 0).length,
   }));
   const grounds = seen.pictures.filter((src) => src.includes(field));
   expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
-  expect(`${map}'s monsters catch the spells' light`, empty || seen.lit > 0);
   expect(`${map}'s spells light the dark round them, or none where it is not dark (${seen.shining})`, dark ? seen.shining > 0 : seen.shining === 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   if (hides) {
@@ -158,19 +151,38 @@ const glowOnly = async ({ map, field, dark = true, empty = false, hides = false 
   await context.close();
 };
 
+const watchEdge = () => {
+  globalThis.isRed = (paint) => {
+    const [red, green, blue, alpha = 1] = (/rgba?\(([^)]*)\)/.exec(paint)?.[1] ?? "0, 0, 0, 0").split(",").map(Number);
+    return alpha > 0.3 && red > 150 && red > 2 * green && red > 2 * blue;
+  };
+  globalThis.brightestEdge = 0;
+  const look = () => {
+    const edge = document.querySelector('[data-testid="plains-hurt-edge"]');
+    const style = edge && getComputedStyle(edge);
+    if (style && style.boxShadow.includes("inset") && globalThis.isRed(style.boxShadow)) globalThis.brightestEdge = Math.max(globalThis.brightestEdge, Number(style.opacity));
+    requestAnimationFrame(look);
+  };
+  look();
+};
+
 /** The mini-boss scene of a map, its pictures loaded: what each picture of a monster there is, and the mini bosses' names. */
 const minisOn = async (map, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.addInitScript(`globalThis.readLitSheets = ${readLitSheets}`);
+  await page.addInitScript(watchEdge);
   await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-mini-${map}&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
   await page.getByText(name).first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
+  await page.waitForFunction(() => globalThis.brightestEdge > 0.9);
   await page.screenshot({ path: `${OUT}/mini-${map}.png` });
   const seen = await page.evaluate((called) => ({
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
     sheets: globalThis.readLitSheets().map(({ picture, cell }) => ({ picture, cell })),
+    hurt: [...document.querySelectorAll('[data-testid="plains-monster-hurt"]')].map((flush) => getComputedStyle(flush)).filter((style) => globalThis.isRed(style.backgroundColor) && Number(style.opacity) > 0.3 && (style.maskImage || style.webkitMaskImage).startsWith("url(")).length,
+    edge: globalThis.brightestEdge,
     names: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && node.textContent.startsWith(called)).map((node) => ({ text: node.textContent, cut: node.scrollWidth > node.clientWidth })),
   }), name);
   await context.close();
@@ -178,12 +190,14 @@ const minisOn = async (map, name) => {
 };
 
 const litMinis = async ({ map, name, look, picture }) => {
-  const { pictures, sheets, names } = await minisOn(map, name);
+  const { pictures, sheets, names, hurt, edge } = await minisOn(map, name);
   const drawn = pictures.filter((src) => src.includes(picture));
   const lit = (of) => sheets.filter((sheet) => sheet.picture.includes(`${look}-${picture}-body`) && CELLS[sheet.cell].startsWith(of)).length;
   expect(`${map} shows ${name} standing and hit, by name (${names.map(({ text }) => text)})`, names.length === 2);
-  expect(`${map}'s two mini bosses and their small one have the sun on them (${lit("sun")})`, lit("sun") === 3);
-  expect(`${map}'s dying mini boss is lit (${lit("dying")})`, lit("dying") === 1);
+  const beaten = PAINED.includes(picture) ? 2 : 1;
+  expect(`${map}'s mini bosses and their small one are lit (${lit("sun")} standing, ${lit("dying")} pained or dying, ${beaten} wanted)`, lit("sun") === 4 - beaten && lit("dying") === beaten);
+  expect(`${map} flushes only the one that was just hit (${hurt})`, hurt === 1);
+  expect(`${map}'s edge glows red for your own hurt (${edge})`, edge > 0.9);
   expect(`${map} draws none of them unlit (${drawn.filter((src) => !src.includes(`${look}-`))})`, drawn.every((src) => src.includes(`${look}-`)));
 };
 

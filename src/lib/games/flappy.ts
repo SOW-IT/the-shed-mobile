@@ -1,6 +1,7 @@
 // Flap: tap to flap through the gaps in the pipes. Ten points a gap, and a
 // point a second for staying alive. Pure: each step takes a state and returns
 // the next. y grows downward, as on screen.
+import { evenFall } from "./evenFall";
 import { FLAPPY_V2 } from "./flappyTuning";
 import { blend, colourAt } from "./glider";
 import { between, random } from "./random";
@@ -191,7 +192,7 @@ export const stepFlappy = (previous: FlappyState, dt: number): FlappyState => {
   const state: FlappyState = { ...previous };
   state.time += dt;
   state.vy += FLAPPY.gravity * dt;
-  state.y += state.vy * dt;
+  state.y += (state.vy + evenFall(FLAPPY.gravity, dt)) * dt;
   if (state.y < FLAPPY.radius) {
     state.y = FLAPPY.radius;
     state.vy = Math.max(0, state.vy);

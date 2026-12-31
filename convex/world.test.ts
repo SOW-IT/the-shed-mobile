@@ -392,7 +392,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0, cloudtop: 0, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0, cloudtop: 0, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0, cloudtop2: 0, cloudtop3: 0 });
   });
 
   test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {
@@ -2535,11 +2535,18 @@ describe("path waypoints and devotional presence", () => {
   });
 });
 
-describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, open", (map) => {
+describe.each([
+  { map: "terraces1", knows: { terraces: true }, older: {} },
+  { map: "terraces2", knows: { terraces: true }, older: {} },
+  { map: "terraces3", knows: { terraces: true }, older: {} },
+  { map: "terraces4", knows: { terraces: true }, older: {} },
+  { map: "cloudtop2", knows: { cloudtops: true }, older: { backyard: true, terraces: true } },
+  { map: "cloudtop3", knows: { cloudtops: true }, older: { backyard: true, terraces: true } },
+] as const)("$map, open", ({ map, knows, older }) => {
   const arrived = async (level: number) => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
-    const { memberId } = await anna.mutation(api.world.join, {});
+    const { memberId } = await anna.mutation(api.world.join, knows);
     await reachLevel(t, ANNA, level);
     return { t, anna, memberId };
   };
@@ -2559,7 +2566,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
     expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
     await anna.mutation(api.world.leave, {});
-    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+    expect((await anna.mutation(api.world.join, knows)).place).toBe(map);
   });
 
   test("an app that doesn't say it knows it opens on the Garden: coming back there, still in there, or poked from there", async () => {
@@ -2567,15 +2574,15 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     await walkTo(t, anna, memberId, map);
     const pokeId = await t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
     const ben = asUser(t, BEN);
-    expect((await ben.mutation(api.world.join, { poke: pokeId })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: pokeId, ...older })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
-    expect((await ben.mutation(api.world.join, { poke: pokeId, terraces: true })).place).toBe(map);
+    expect((await ben.mutation(api.world.join, { poke: pokeId, ...knows })).place).toBe(map);
     await anna.mutation(api.world.leave, {});
-    const back = await anna.mutation(api.world.join, {});
+    const back = await anna.mutation(api.world.join, older);
     expect(back.place).toBe("garden");
     await walkTo(t, anna, back.memberId, map);
-    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
-    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect((await anna.mutation(api.world.join, knows)).place).toBe(map);
+    expect((await anna.mutation(api.world.join, older)).place).toBe("garden");
     expect(await placeNow(t, back.memberId)).toBe("garden");
   });
 
@@ -2585,7 +2592,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     await t.run((ctx) => ctx.db.insert("worldVisitors", { email: BEN, name: "ben", lastSeenAt: Date.now(), lastPlace: "outpost", lastX: 0, lastZ: 0 }));
     const poke = () => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
     const ben = asUser(t, BEN);
-    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poke(), ...older })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
     await anna.mutation(api.world.leave, {});
     await t.run(async (ctx) => {
@@ -2593,7 +2600,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
       if (!row) throw new Error("no visit to change");
       await ctx.db.patch("worldVisitors", row._id, { lastPlace: "outpost", lastX: 0, lastZ: 0 });
     });
-    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poke(), ...older })).place).toBe("garden");
   });
 
   test("an app that doesn't say it knows it, in there with an invite to a home: the home, or the Garden when that is full", async () => {
@@ -2604,7 +2611,7 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
         await ctx.db.insert("worldRooms", { place: "home", instance: 1, memberCount: full ? HOME_CAP : 0, owner: BEN });
         return await ctx.db.insert("worldInvites", { owner: BEN, ownerName: "Ben", guest: ANNA, at: Date.now(), expiresAt: Date.now() + 60_000 });
       });
-      const joined = await anna.mutation(api.world.join, { invite });
+      const joined = await anna.mutation(api.world.join, { invite, ...older });
       expect(joined.place).toBe(full ? "garden" : "home");
       expect(await placeNow(t, memberId)).toBe(joined.place);
     }
@@ -2617,6 +2624,21 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
       expect(await anna.mutation(api.world.travel, { to }), to).toMatchObject({ ok: true, place: to });
       expect(await placeNow(t, memberId), to).toBe(to);
     }
+  });
+});
+
+describe("The Cloudtop 1 and The Mountains 1, no longer joined", () => {
+  test("The Cloudtop 1 is the way up from The Metro 3, for any app, and travel between it and The Mountains 1 is still taken from a room on the old gates", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const { memberId } = await anna.mutation(api.world.join, {});
+    await walkTo(t, anna, memberId, "metro3");
+    for (const to of ["cloudtop", "metro3", "cloudtop", "mountains1", "cloudtop", "cloudtop2", "cloudtop"] as const) {
+      expect(route((await placeNow(t, memberId)) as Place, to), to).toEqual([to]);
+      expect(await walkTo(t, anna, memberId, to), to).toMatchObject({ ok: true, place: to });
+    }
+    await anna.mutation(api.world.leave, {});
+    expect((await anna.mutation(api.world.join, {})).place).toBe("cloudtop");
   });
 });
 

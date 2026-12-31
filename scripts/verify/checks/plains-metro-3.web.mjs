@@ -5,21 +5,15 @@
 // four grates; a train on the line, warned of and passing; a cricket chirps standing between leaps; then a cricket
 // leaps at the Warrior. The run ends in The
 // Metro 3, so the World keeps the fighter there for the next.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { METRO_THREE_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-metro-3";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-metro-3");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
@@ -52,7 +46,6 @@ const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
 const KINDS = ["track-cricket", "rust-centipede", "drain-eel"];
 
-mkdirSync(OUT, { recursive: true });
 const email = person(METRO_THREE_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -78,12 +71,7 @@ const traceFrames = (inGrate) => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => window.seen);
 
@@ -121,8 +109,7 @@ try {
   await context.addInitScript(traceFrames, IN_GRATE);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   // The World puts the Warrior back in The Metro 3, where the seed (first run) or the last run (every run after) left it.
   await page.goto(`${BASE}/world`);
   await page.getByTestId("plains-minimap").getByText("The Metro 3", { exact: true }).waitFor();
@@ -137,6 +124,7 @@ try {
   const carriages = ground.blocks.filter((block) => block.shape === "box");
   await expect(page, `four parked carriages, none on the line (${carriages.length})`, carriages.length === 4 && carriages.every((c) => c.maxZ < line.minZ || c.minZ > line.maxZ));
   await expect(page, `The Metro 3 has four drain grates (${ground.drains.length})`, ground.drains.length === 4);
+  await expect(page, "The Metro 3 has stairs up to The Cloudtop 1 on its south platform", await page.getByTestId("plains-minimap-portal-cloudtop").waitFor({ state: "attached" }).then(() => ground.gates.some((gate) => gate.to === "cloudtop" && gate.side === "S"), () => false));
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
   await expect(page, `crickets, centipedes and drain eels live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));
@@ -243,6 +231,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 3: The Metro 3 has one live line with its signals, four parked carriages, crickets, centipedes and an eel in each of four drain grates; a train is warned of and passes; a cricket leaps at the Warrior." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains metro 3: The Metro 3 has one live line with its signals, four parked carriages, crickets, centipedes and an eel in each of four drain grates; a train is warned of and passes; a cricket leaps at the Warrior.");

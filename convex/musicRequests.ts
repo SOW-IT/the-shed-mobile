@@ -208,10 +208,8 @@ type Duplicate = { row: MusicRequestRow; kind: "exact" | "possible" };
 function preferredDuplicate(
   rows: MusicRequestRow[],
   song: { link: string; title: string; artist: string; isrc?: string },
-  excludeId?: string,
 ): Duplicate | null {
   const matches = rows
-    .filter((row) => row._id !== excludeId)
     .map((row) => ({ row, kind: duplicateKind(row, song) }))
     .filter(
       (entry): entry is Duplicate => entry.kind !== null,

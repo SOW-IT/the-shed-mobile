@@ -1,0 +1,61 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://reap/group/${REAP_GROUP_ID}"
+- extendedWaitUntil:
+    visible: "Part 1: Remaining"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-group"
+- tapOn: "Part 1: Remaining"
+- extendedWaitUntil:
+    visible: "What does it mean to remain in the vine\\?"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-reading"
+- tapOn:
+    id: note-b4
+- inputText: "Stay close to him."
+- extendedWaitUntil:
+    visible: "Only you can see this. Saved"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-note"
+- tapOn: "Read together"
+- waitForAnimationToEnd
+- tapOn: "Share with the group"
+- extendedWaitUntil:
+    visible: "Your group can see this. Saved"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Next part"
+    direction: DOWN
+- tapOn: "Next part"
+- extendedWaitUntil:
+    visible: "What fruit have you seen this week\\?"
+    timeout: 15000
+- openLink: "theshedmobile://reap/group/${REAP_GROUP_ID}"
+- extendedWaitUntil:
+    visible: "Part 1: Remaining"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Add people"
+    direction: DOWN
+- tapOn: "Add people"
+- extendedWaitUntil:
+    visible: "Search members by name"
+    timeout: 15000
+- tapOn: "Search members by name"
+- inputText: "Bree"
+- extendedWaitUntil:
+    visible: "Bree Sweep"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-add"
+- tapOn:
+    id: sheet-close
+- waitForAnimationToEnd
+- openLink: "theshedmobile://reap/join/not-a-real-link"
+- extendedWaitUntil:
+    visible: "This link doesn't work any more"
+    timeout: 20000
+- takeScreenshot: "${OUT}/reap-groups-old-link"

@@ -5,21 +5,16 @@
 // then plays: picks the Bot, shows a finger's preview, turns over two cards,
 // checks a face-up card does nothing, that the Bot takes its turn, and that
 // Back mid-game asks first.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-memory";
+const OUT = outFolder("check-cafe-memory");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -28,7 +23,6 @@ const SIZES = [
 const PREVIEWS = ["memory", "memory-pair", "memory-miss", "memory-end"];
 const CARDS = 24;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -64,8 +58,7 @@ const run = async (page, work) => {
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 try {
@@ -184,10 +177,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Memory Match: each seeded board shows at iPhone SE and Pro Max sizes with all 24 cards at 44pt or more; against the Bot a finger outlines a card, the first card turns over and keeps the turn, a face-up card is ignored, any pair stays up and keeps the turn, two that differ show and turn back, the Bot takes its turn, and Back asks first."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Memory Match: each seeded board shows at iPhone SE and Pro Max sizes with all 24 cards at 44pt or more; against the Bot a finger outlines a card, the first card turns over and keeps the turn, a face-up card is ignored, any pair stays up and keeps the turn, two that differ show and turn back, the Bot takes its turn, and Back asks first.");

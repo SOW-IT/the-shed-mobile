@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  bibleGatewayUrl,
   BIBLE_BOOKS,
   type BibleBook,
   chooseBook,
@@ -14,7 +15,6 @@ import {
   passageFromPicks,
   picksFromPassage,
   searchBibleBooks,
-  toEndsChapters,
   versesInChapter,
 } from "./bible";
 
@@ -376,13 +376,8 @@ describe("picker steps", () => {
     expect(versesInChapter(at("John", 3))).toBe(36);
     expect(versesInChapter(at("Psalms", 119))).toBe(176);
   });
+});
 
-  test("the To box ends a run of chapters only while no start verse is chosen", () => {
-    expect(toEndsChapters(at("Genesis", 1))).toBe(true);
-    expect(toEndsChapters(at("Genesis", 1, null, null, 3))).toBe(true);
-    expect(toEndsChapters(at("Genesis", 1, 5))).toBe(false);
-    expect(toEndsChapters(at("Genesis", 50))).toBe(false);
-    expect(toEndsChapters(at("Genesis", null))).toBe(false);
-    expect(toEndsChapters(at("Jude", 1))).toBe(false);
-  });
+test("a passage opens on Bible Gateway in the ESV", () => {
+  expect(bibleGatewayUrl("John 15:1-17; Psalm 23")).toBe("https://www.biblegateway.com/passage/?search=John%2015%3A1-17%3B%20Psalm%2023&version=ESV");
 });

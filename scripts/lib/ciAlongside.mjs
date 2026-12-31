@@ -1,5 +1,5 @@
 /** The ci.yml step that prints the commands' output (named in the annotations). */
-export const STEP = "Lint, Expo versions, knip and typecheck";
+export const STEP = "Expo versions, knip and typecheck";
 
 /**
  * The closing lines for scripts/ci-alongside.mjs: one per command, passed or

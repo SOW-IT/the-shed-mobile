@@ -1,10 +1,38 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { Platform } from "react-native";
 import { cancelAnimation, Easing, ReduceMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
 import { sameEntries, type Frames } from "./frames";
 
 type Ticking<T> = Pick<Frames<T>, "get" | "subscribe">;
 
 const EASING = { duration: 250, easing: Easing.inOut(Easing.ease), reduceMotion: ReduceMotion.Never };
+
+type Drawn = { value: object };
+let values: Drawn[] = [];
+let nexts: object[] = [];
+
+const showAll = (into: Drawn[], shown: object[]) => {
+  "worklet";
+  for (let n = 0; n < into.length; n++) into[n].value = shown[n];
+};
+
+const send = () => {
+  scheduleOnUI(showAll, values, nexts);
+  values = [];
+  nexts = [];
+};
+
+const showAtOnce = (value: Drawn, next: object) => {
+  value.value = next;
+};
+
+const showTogether = (value: Drawn, next: object) => {
+  if (values.push(value) === 1) queueMicrotask(send);
+  nexts.push(next);
+};
+
+const show = Platform.OS === "web" ? showAtOnce : showTogether;
 
 export const useDrawn = <T, S extends object>(frames: Ticking<T>, draw: (frame: T | null) => S, same: (a: S, b: S) => boolean = sameEntries): SharedValue<S> => {
   const value = useSharedValue<S>(draw(frames.get()));
@@ -22,7 +50,7 @@ export const useDrawn = <T, S extends object>(frames: Ticking<T>, draw: (frame: 
       const next = drawRef.current(frames.get());
       if (shown !== null && sameRef.current(shown, next)) return;
       shown = next;
-      value.value = next;
+      show(value, next);
     };
     hear();
     hearRef.current = hear;

@@ -56,6 +56,15 @@ one-off night. They count in that event's headcount but are not a Member, so
 they appear in no member list, merge or Insights built from people.
 _Avoid_: guest (alone), temporary member, Visitor
 
+**Member profile**:
+One person's page: what they have come to and led, across the whole of their
+time at SOW, whatever their Role was then. It is the Member, seen over time,
+and never a second record. Any Leader can see it, and so can the person, without
+Other Information or how regular Insights calls them. See
+[ADR 0028](../adr/0028-accounts-belong-to-a-member.md).
+_Avoid_: staff profile (that's one staff year, in [Org](./org.md)), account,
+member page
+
 ## Merging
 
 **Merge**:
@@ -113,7 +122,8 @@ _Avoid_: badge (that's the campus pill)
 **Self check-in**:
 An event's QR code that lets a person sign themselves in by name. Each one
 becomes a **check-in request** that a leader confirms against a Member or
-dismisses. See [ADR 0012](../adr/0012-check-in-links-open-the-app.md).
+dismisses, except from someone signed in to the app whose account is matched to
+a Member: they are signed straight in. See [ADR 0012](../adr/0012-check-in-links-open-the-app.md).
 _Avoid_: self sign-in, kiosk
 
 **Known phone**:

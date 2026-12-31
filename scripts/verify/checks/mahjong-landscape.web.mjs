@@ -29,19 +29,13 @@
 // turned, the pop-up is on screen whole (its ✕ too), its tiles scroll
 // inside it, and it's on top: nothing on the table (the wall in the middle,
 // the top bar, the piles) draws over it.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-mahjong-landscape";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-mahjong-landscape");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const PREVIEWS = ["turn", "pung", "melds", "watch"];
 // An iPhone 15 Pro on its side, and an iPhone SE.
@@ -51,7 +45,6 @@ const SIDEWAYS = [
 ];
 const CHAT_BOX = "Talk to everyone in the World…";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -63,8 +56,7 @@ const open = async (viewport, touch = true, { landscape = "off" } = {}) => {
   if (landscape !== "default") await context.addInitScript((value) => localStorage.getItem("worldMahjongLandscape") ?? localStorage.setItem("worldMahjongLandscape", value), landscape);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.staff)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.staff);
   return { context, page };
 };
 
@@ -507,6 +499,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Mahjong on its side (by default): one row of hand tiles, nothing over them, chat behind its button, pop-ups whole and on top; upright and desktop as before." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Mahjong on its side (by default): one row of hand tiles, nothing over them, chat behind its button, pop-ups whole and on top; upright and desktop as before.");

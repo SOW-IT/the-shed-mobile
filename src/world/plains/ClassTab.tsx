@@ -195,7 +195,7 @@ export const ClassTab = ({
             </View>
             {keeper === "wilfred" && paths.length > 0 ? (
               <View style={styles.paths} testID="class-paths">
-                <Text style={styles.detail}>Reset a path: its ranks come back as class points. Resetting a Layer 2 also opens the other path.</Text>
+                <Text style={styles.detail}>Reset a path: its ranks come back as class points. Resetting a Layer 2 path also opens the other path.</Text>
                 {paths.map((path) => (
                   <TapBox
                     key={path.id}
@@ -340,7 +340,7 @@ export const ClassTab = ({
               <TapBox
                 onPress={() => {
                   setConfirm(null);
-                  void run(async () => (await resetPath({ skill: switching.id, showsMasteries: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
+                  void run(async () => (await resetPath({ skill: switching.id, showsChoices: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Reset ${pathWords(switching.gone)} for ${switching.coins} coins`}

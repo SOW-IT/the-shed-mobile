@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { shouldWriteAppSeen } from "../shared/appPresence";
 import { staffEmailCandidates } from "../shared/rollcallImport";
 import { mutation, MutationCtx, QueryCtx } from "./_generated/server";
-import { optionalEmail } from "./model";
+import { optionalEmail, userByEmail } from "./model";
 
 export const SEEN_WRITE_INTERVAL_MS = 5 * 60_000;
 
@@ -67,10 +67,7 @@ export const appAway = mutation({
 const usersFor = async (ctx: QueryCtx, email: string) => {
   const users = [];
   for (const candidate of staffEmailCandidates(email)) {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", candidate))
-      .first();
+    const user = await userByEmail(ctx, candidate);
     if (user) users.push(user);
   }
   return users;

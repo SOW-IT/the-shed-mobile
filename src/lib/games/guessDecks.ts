@@ -77,7 +77,7 @@ export const GUESS_DECKS = [
   {
     id: "animals",
     title: "Animals",
-    blurb: "Act them, make the noise, describe them.",
+    blurb: "Act them out, make the noise, describe them.",
     words: [
       "Elephant", "Giraffe", "Kangaroo", "Koala", "Platypus", "Wombat", "Emu", "Kookaburra", "Crocodile", "Penguin",
       "Dolphin", "Shark", "Octopus", "Jellyfish", "Lion", "Tiger", "Zebra", "Monkey", "Gorilla", "Sloth",
@@ -233,7 +233,5 @@ export const GUESS_DECKS = [
 ] as const satisfies readonly GuessDeck[];
 
 type GuessDeckId = (typeof GUESS_DECKS)[number]["id"];
-
-export const isGuessDeckId = (value: unknown): value is GuessDeckId => GUESS_DECKS.some((deck) => deck.id === value);
 
 export const guessDeck = (id: GuessDeckId): GuessDeck => GUESS_DECKS.find((deck) => deck.id === id) ?? GUESS_DECKS[0];

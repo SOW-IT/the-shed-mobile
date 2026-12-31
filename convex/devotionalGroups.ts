@@ -26,7 +26,7 @@ import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { devotionalSharingLevelValidator } from "./devotionalGroupData";
-import { currentStaffYear, memoAsync, optionalProfile, optionalUser, requireEmail, resolveName, type Ctx } from "./model";
+import { currentStaffYear, memoAsync, optionalProfile, optionalUser, requireEmail, resolveName, type Ctx, userByEmail } from "./model";
 import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
@@ -37,12 +37,6 @@ const INVITABLE_RESULT_LIMIT = 60;
 const NAME_SEARCH_RESULT_LIMIT = 10;
 const REMINDER_GROUP_BATCH = 4;
 const NOTIFICATION_PURGE_BATCH = 200;
-
-const userByEmail = (ctx: Ctx, email: string) =>
-  ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
 
 const personName = async (ctx: Ctx, email: string, user?: Doc<"users"> | null): Promise<string> => {
   const resolved = await resolveName(ctx, email, currentStaffYear());
@@ -85,7 +79,7 @@ const personalLevelOf = async (
   return setting?.level ?? null;
 };
 
-const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
+export const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
   ctx.db
     .query("devotionalGroupMembers")
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
@@ -166,6 +160,14 @@ export const deleteGroupData = async (
       await ctx.db.delete("devotionalGroupMembers", row._id);
     }
   }
+  for (;;) {
+    const passages = await ctx.db
+      .query("devotionalGroupPassages")
+      .withIndex("by_groupId_and_date", (q) => q.eq("groupId", group._id))
+      .take(MEMBER_LIMIT);
+    for (const row of passages) await ctx.db.delete("devotionalGroupPassages", row._id);
+    if (passages.length < MEMBER_LIMIT) break;
+  }
   await ctx.db.delete("devotionalGroups", group._id);
   if (notifications === "now") await purgeGroupNotificationsBatch(ctx, group._id);
   else await ctx.scheduler.runAfter(0, internal.devotionalGroups.purgeGroupNotifications, { groupId: group._id });
@@ -180,7 +182,7 @@ export const purgeGroupNotifications = internalMutation({
   },
 });
 
-const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
+export const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
   if (!today) {
     return await ctx.db
       .query("devotionalGroupMembers")

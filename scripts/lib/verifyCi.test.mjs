@@ -69,7 +69,11 @@ describe("splitLanes", () => {
 
   test("two lanes of about the same length, each in the order given, every check once", () => {
     const lanes = splitLanes(checks, 2);
-    expect(lanes.map((lane) => lane.map(({ name }) => name))).toEqual([["a", "spot-on"], ["person-card", "mahjong", "b"]]);
+    const seconds = lanes.map((lane) => lane.reduce((sum, { name }) => sum + (CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS), 0));
+    expect(Math.abs(seconds[0] - seconds[1])).toBeLessThan(60);
+    expect(lanes).toHaveLength(2);
+    for (const lane of lanes) expect(lane).toEqual(checks.filter((check) => lane.includes(check)));
+    expect(lanes.flat()).toHaveLength(checks.length);
     expect(lanes.flat()).toEqual(expect.arrayContaining(checks));
   });
 

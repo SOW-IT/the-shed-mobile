@@ -3,19 +3,13 @@
 // games heading, below the arcade games, as the Games list does. Each opens
 // its own screen, and leaving it (Go back, then Leave) comes back to the
 // World with the arcade still open. Seeded test names only.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, shows, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-arcade-party-games";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-arcade-party-games");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const QUESTION = "Leave this game?";
 const PARTY = [
@@ -23,14 +17,12 @@ const PARTY = [
   { game: "spot-on", name: "Spot On", setup: "spot-on-setup" },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const context = await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId).first();
-const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const arcade = page.getByTestId("world-arcade").first();
 const expect = async (what, ok) => {
   if (!(await ok)) {
@@ -40,8 +32,7 @@ const expect = async (what, ok) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world?sheet=arcade`);
   await arcade.waitFor();
 
@@ -94,10 +85,4 @@ try {
 }
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "The World's arcade lists Guess! and Spot On under Party games, below its cards; each opens its own screen, and leaving it comes back to the arcade."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "The World's arcade lists Guess! and Spot On under Party games, below its cards; each opens its own screen, and leaving it comes back to the arcade.");

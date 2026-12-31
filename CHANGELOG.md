@@ -8,6 +8,318 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.415] - 2026-12-31
+
+### Changed
+- **New monsters take less room in an update.** A new monster's picture, its beaten picture and its spoil now come in one file, so more monsters fit before an update grows too big. Nothing looks different.
+
+## [2.17.414] - 2026-12-31
+
+### Added
+- **Three new monsters, so Lv. 20, 28 and 32 each have one of their own.** Each shows a red mark first, so stepping aside is enough, and each is lit like the monsters around it.
+  - **Bagpipe**, Lv. 20, The Highlands 1: a puffed-up red tartan bagpipe that waddles from side to side. It blasts a cone of drone in front of it. Drops Pipe reed (1 coin).
+  - **Canopic jar**, Lv. 28, The Ruins 2: a little alabaster jar with a striped head for a lid that hops twice and rattles. Its lid pops and sand sprays out along four lines. Drops Painted shard (1 coin).
+  - **Jackal**, Lv. 32, The Ruins 3: a black tomb jackal in a gold collar that lopes in three bounds. It runs straight at you. Drops Gold collar (2 coins).
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them.
+
+### Changed
+- **One more monster on The Highlands 1, The Ruins 2 and The Ruins 3**, and alone at a new monster's level you meet more of it.
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP.
+
+### Fixed
+- **Spiders throw silk and the Runaway Engine throws hot coal.** Both had been throwing coconuts, which only the monkeys should.
+
+## [2.17.413] - 2026-12-31
+
+### Changed
+- test(plains): the Cloudtop check retries its gates and drinks while it provokes a thunderhead (#1290)
+
+## [2.17.412] - 2026-12-31
+
+### Changed
+- **More maps have a monster for every level they recommend.** Where a map was missing a level and a monster of that level already lives on a nearby map and suits the place, it now visits as a guest, lit by that map's light:
+  - The Plains 1 (Lv. 1-3): blue snails, Lv. 3.
+  - The Plains 3 (Lv. 6-9): hedgehogs, Lv. 6, and mushrooms, Lv. 9.
+  - The Forest 1 (Lv. 9-12): horned mushrooms, Lv. 12.
+  - The Forest 2 and 3 (Lv. 12-15 and 15-18): ribboned pigs, Lv. 15.
+  - The Highlands 1 (Lv. 18-21): snakes, Lv. 18.
+  - The Ruins 1 and 2 (Lv. 23-27 and 27-31): cairns, Lv. 27.
+  - The Ruins 3 (Lv. 31-35): gargoyles, Lv. 31.
+  - The Mountains 2 (Lv. 39-43): snow penguins, Lv. 43.
+  - The Desert 1 (Lv. 47-52): moles, Lv. 51.
+  - The Desert 3 (Lv. 57-62): boulder bugs, Lv. 58, and quartz tortoises, Lv. 59.
+  - The Caverns 2 (Lv. 50-55): sand worms, Lv. 52.
+  - The Metro 1 (Lv. 65-67): stalagmites, Lv. 65.
+  - The Metro 2 (Lv. 67-70): pigeons, Lv. 67.
+- **Each guest adds one monster to its map.** The extra monsters for your level still go to the map's own monsters nearest your level, so the monsters the quests ask for keep their numbers.
+- **When the monster nearest your level isn't one a quest asks for, it shares the extra monsters with a quest's monster a level away**, turn about, so the quests keep pace. Alone on The Ruins 2 at Lv. 29 you meet 4 mummies and 2 scarabs (was 2 and 4).
+- **No quest changes.** Every quest asks for the same monsters and gives the same EXP, and none asks for a guest. Alone, for someone who beats everything nearby, they take at most 20% longer on most of these maps, and up to 31% on The Plains 1 and 3 and The Desert 3. Some are quicker than before.
+- **The gargoyle's stone horn sells for 2 coins** (was 1), now that gargoyles live in The Ruins 3 too, like the mummy's linen wrap.
+- **Gear drops follow the guests' levels.** A guest can drop the gear its own level drops, so The Plains 1 can now drop Lv. 6 gear from its blue snails, as The Plains 2 does.
+
+## [2.17.411] - 2026-12-31
+
+### Added
+- **Record your REAP group's meetings.** A group leader adds a meeting with the day, the part of the study it covered and who came. The group sees when it met and how many came.
+- **REAP groups show on member profiles**, with how many meetings someone has been to. They don't count in Insights, and they aren't on the calendar.
+- **Admins can see every REAP group by campus**: its leaders, people, study and meetings, and never anyone's private notes. If nobody in a group can lead it any more, an admin can step in.
+
+## [2.17.410] - 2026-12-31
+
+### Added
+- **Write your own notes beside a REAP study's questions.** They save as you type, and only you can see them. Tick "Share with the group" on an answer to show it to everyone in your group, and untick it to take it back.
+- **Notes stay with you.** They're there when your group moves on to another study or ends, and when a question is taken out of the study.
+
+## [2.17.409] - 2026-12-31
+
+### Changed
+- **More monsters near your level in The Plains.** On every map, more of the
+  monsters come from the kinds closest to your level, alone or with others:
+  each kind keeps at least half its usual number, and the rest go to the kinds
+  nearest the levels of the people there, shared fairly between them. Alone,
+  the kind nearest your level is now the one you see most of, on every map, and
+  most maps hold one to four more monsters for one person so there is room for
+  it. Walking onto an empty map fills it for your level at once; with people
+  already there, nothing disappears, and the mix shifts as monsters are beaten.
+  Every kind a quest needs keeps at least two.
+
+## [2.17.408] - 2026-12-31
+
+### Added
+- **REAP groups are here.** Any leader can start a group, pick a study for it, and add people or share the group's link. Someone who opens the link and signs in joins straight away, and everyone in the group can read each part of the study in the app.
+- **REAP shows in the menu for everyone in a group**, and an invitation or a new study sends a notification. A group can have more than one leader, move on to another study, and still be read after it ends.
+
+## [2.17.407] - 2026-12-31
+
+### Changed
+- **Weapons in The Plains step up 10% at a time.** From the Lv. 20 weapons on,
+  each new weapon hits 10% harder than the one before it, down from 16%. A
+  Lv. 70 weapon now does 106-118 damage before your level's bonus, down from
+  170-190. Monsters keep their HP, so from Lv. 20 a fight takes a few more
+  hits: about 6% more at Lv. 20, up to about a quarter more at Lv. 75, and
+  bosses take as much longer. Monsters from Lv. 20 give up to 2% more EXP
+  than before 24 Dec, as their fights are longer. Prices and quests are the
+  same.
+
+## [2.17.406] - 2026-12-31
+
+### Changed
+- **The Plains works just as it did before.** For developers: its web checks now share one copy of the helpers they had each copied, for getting into and around The Plains and reading its skills and HP.
+
+## [2.17.405] - 2026-12-31
+
+### Changed
+- **The app works just as it did before.** For developers: the web checks for the World, the games and the other screens now share one copy of the helpers they had each copied, for reading the options, signing in, taking a picture of a failed step, printing the result and getting around the World.
+
+## [2.17.404] - 2026-12-31
+
+### Added
+- **Developers: two checks for code that shouldn't be written.** One fails when a function is copied instead of imported, the other when something ships that only its own tests call. `docs/retros/2026-12-30-slop.md` says what they came from. Nothing changes in the app.
+
+## [2.17.403] - 2026-12-31
+
+### Changed
+- **The games and the World work just as they did before.** For developers: loading a game's drawing, asking before you leave a game, the arrow keys, and the farmer's two offers are now written once, and a place in the World lists only what it has.
+
+## [2.17.402] - 2026-12-31
+
+### Changed
+- **Developers: staff screens and the backend share code they had each copied.** Picking a staff member, choosing how much of a devotional to share, a request's row, finding an account by email and marking notifications read are now written once. Nothing changes in the app.
+
+## [2.17.401] - 2026-12-31
+
+### Changed
+- **Developers: the backend's tests share their helpers, and tests that repeated each other are tables.** Each game's new board, the Plains quests paid at a signpost, and the places opened later are one table each. Nothing changes in the app.
+
+## [2.17.400] - 2026-12-31
+
+### Changed
+- **Developers: The Plains' area tests share one set of helpers, and the rules every map keeps are tested once for every map.** Trees clear of gates, quests in order and boss kills had a copy in each area's file. Nothing changes in the app.
+
+## [2.17.399] - 2026-12-31
+
+### Changed
+- **Developers: the tests for the 21 monsters added to fill level gaps are one table.** Six files repeated the same tests for their own monsters; each monster is now a row in `shared/plainsNewMonsters.test.ts`. Nothing changes in the app.
+
+## [2.17.398] - 2026-12-31
+
+### Removed
+- **Developers: code the app no longer used is gone.** Fourteen functions were only called by their own tests, and thirteen others had a setting that every caller left alone. Nothing changes in the app.
+
+## [2.17.397] - 2026-12-31
+
+### Changed
+- **Developers: the checks on a pull request finish about a minute sooner.** The jobs that open the app in a browser share the work evenly again, from how long each check takes now.
+
+## [2.17.396] - 2026-12-31
+
+### Changed
+- **Developers: `ci` takes about half as long, so a release starts sooner after a merge.** Lint, the typecheck and the unit tests run in three jobs side by side.
+
+## [2.17.395] - 2026-12-31
+
+### Changed
+- **Phones on an older store build get each release sooner.** Its test run on a simulator starts with the release instead of after it, and runs once more by itself when GitHub had no Mac free.
+
+## [2.17.394] - 2026-12-31
+
+### Changed
+- **Garden Dash runs a little lighter at top speed.** Each corner of the scene is worked out once a frame, not two or three times. The course, its looks and its difficulty are the same.
+
+## [2.17.393] - 2026-12-30
+
+### Changed
+- **Characters take less work to draw, in the World and The Plains.** Each part of a person goes straight to the phone's own view, which leaves more room in a big party's fight. Nothing looks different.
+
+## [2.17.392] - 2026-12-30
+
+### Changed
+- **Big fights in The Plains take less work each frame.** Where every monster and player stands is sent to the screen in one go, not one at a time. Nothing looks different.
+
+## [2.17.391] - 2026-12-30
+
+### Changed
+- **The Plains leaves more room for 120 frames a second.** On a phone with a 120 Hz screen, everyone and everything still moves at the screen's full rate, while arms, legs and spells are drawn again 60 times a second. Spells and numbers now slide with the ground as you walk.
+
+## [2.17.390] - 2026-12-30
+
+### Changed
+- **The Backyard matches the Garden.** It has the same sky, hills and line of trees behind it, painted trees, and patches of sun on the grass. The trees, the back fence, the barrel, the plots, the coop and the barn throw shadows the same way.
+
+## [2.17.389] - 2026-12-30
+
+### Changed
+- **The Garden looks more like a place outdoors.** Behind it are a line of trees, hills that pale with distance, and a sky with clouds, where there were two flat green shapes. The trees are painted as in The Plains, and the hedges have leaves.
+- **The Garden's light comes from one side.** Trees, hedges, boards, the table and the stones throw soft shadows the same way, joined to their feet. The pond is deep in the middle and shaded by its bank, and the grass has patches of sun.
+- **Everyone in the World has a softer shadow** that is darkest at their feet.
+
+## [2.17.388] - 2026-12-30
+
+### Changed
+- **The Plains: the ground looks like grass, sand and snow.** The straight stripes across every outdoor map are gone. In their place are patches in warmer and cooler light, blades of grass, ripples in the sand and drifts in the snow.
+- **The Plains: far things fade into the air** at the back of each map, in the colour of its sky, instead of ending at a hard line.
+- **The Plains: water has depth.** The ponds on The Plains 2, The Beach 1 and The Desert 1 lie in the shade of their bank, are lighter where they show the sky, and glint. So does the sea behind The Beach. The Beach's sky no longer has torn grey patches.
+
+## [2.17.387] - 2026-12-30
+
+### Changed
+- **Garden Dash and the World draw their shapes with less work.** Each flat shape goes straight to the phone's own view. Nothing looks different.
+
+## [2.17.386] - 2026-12-30
+
+### Fixed
+- **The Plains no longer crawls on Android.** On maps with snow, pollen or petals in the air, the phone sent two very large pictures to the screen again on every frame. They are now made of small tiles. Flakes on Android are the same size as on iPhone.
+
+## [2.17.385] - 2026-12-30
+
+### Changed
+- **The Plains: everything casts a shadow away from the sun.** A tree's falls from its trunk to its crown: leaves with specks of sun between them, a pine's branches or a palm's fronds. Walls, hedges, cliffs and ruins throw one too. They are longer in the evening and short on the beach at noon. In The Caverns, The Metro and the dungeons the floor darkens along the walls instead.
+- **You, the shopkeepers, the signposts and the monsters stand on the ground.** Each has a dark spot where they touch it and a soft shadow on the side the trees' shadows fall. Yours used to fall on the wrong side. When a Warrior leaps, it stays on the ground and shrinks.
+
+## [2.17.384] - 2026-12-30
+
+### Changed
+- **The Plains: the last layer of the skill tree is now a choice.** Each third-layer skill at its top rank opens two masteries, 64 in all, and you pick one: burn or finish off the wounded, hit crowds or a monster alone, heal your party or shield it. Tap the tile under the skill to compare the two. The old masteries are gone, and every point in them has come back to spend again. Wilfred can still switch one for 50 coins.
+
+## [2.17.383] - 2026-12-30
+
+### Added
+- **The Cloudtop 2 and 3.** Two new maps above The Cloudtop 1: a ring of cloud round one great hole for Lv. 71 to 73, and three small holes on the way up to the thunderheads for Lv. 73 to 75. Each has its own mini boss, the Big Sky Ray and the Big Thunderhead, and three quests.
+
+### Changed
+- **The Cloudtop is up from The Metro 3 now, not The Mountains 1.** Take the new stairs on The Metro 3's south platform. The Mountains 1's gate up is gone, and the World map shows the three clouds in a row with a stair down to The Metro.
+- The Cloudtop 1 is for Lv. 70 to 72 and has sky jellies and cloud lambs. It has three new quests. Its five old quests moved up to The Cloudtop 2 and 3, with the same names and no more to beat, so one you've started still counts. Each of the nine quests pays 1 coin, about what the five paid all together.
+
+## [2.17.382] - 2026-12-30
+
+### Added
+- **Devotional groups: the owner can choose the passage** for today or any day to come. Everyone sees it on the group's page and in that day's devotional, taps to read it, then taps "I've read it".
+
+### Changed
+- **Devotional groups: Change dates** is on the group's page until it starts. Before, it was only in Group settings.
+
+## [2.17.381] - 2026-12-30
+
+### Changed
+- **Harvest: the fruit goes where your finger is.** It moves over your finger as soon as you touch, stays with it as you slide, and drops when you let go. The line under it is gone.
+- **Harvest: fruit and vegetables roll about twice as far as before.** They turn as they go, off each other and across the crate.
+
+### Fixed
+- **Wording that read wrongly is fixed in about 50 places.** They run from the games' introductions to messages for leaders.
+
+## [2.17.380] - 2026-12-30
+
+### Changed
+- **The World, The Plains and the arcade games can run above 60 frames a second** on an iPhone with a 120 Hz screen. They play at the same speed as before.
+
+## [2.17.379] - 2026-12-29
+
+### Added
+- **Mini Golf is on the Leaderboard list** with the other games: Today's Hole, 9 Holes and 18 Holes.
+
+## [2.17.378] - 2026-12-29
+
+### Added
+- **Studies for REAP groups**, on the new REAP page in the menu. Leaders can search them, filter by tag and read each part, its questions and its PDFs.
+- **Admins and the study team write them in the app**, on a phone or the web: Bible passages, questions, text, headings and PDFs, with a preview before publishing. The team is Training and Development unless an admin picks another.
+
+## [2.17.377] - 2026-12-29
+
+### Added
+- **See everything you've been to.** Your Profile shows your weeklies and events, and your time at SOW from member to leader to alumni. It appears once a leader has your account's email in your details, and in nobody else's.
+- **Members can sign in with their own Google account**, so they no longer need an iPhone or a SOW account.
+- **Check-in codes sign you straight in** when you're signed in to the app and your account's email is in your details and nobody else's. No form, and no waiting for a leader.
+- **Leaders can open a member's profile** from their details in Attendance.
+
+### Changed
+- Marking someone as Alumni now keeps the year.
+
+## [2.17.376] - 2026-12-29
+
+### Changed
+- For developers: the app knows the store builds of 2.17.374, iOS 66 and Android 60, so either can be made the oldest build allowed.
+
+## [2.17.375] - 2026-12-29
+
+### Added
+- **Monsters look hurt when they're hit in The Plains.** They flush red and flinch, and snails, slimes, mushrooms and more pull a pained face. They used to turn half see-through.
+- **The edge of the screen glows red when you take damage in The Plains**, and fades in under a second. Poison glows more softly.
+
+### Changed
+- **Characters and monsters in The Plains no longer have a bright line of light round them.** Spells still light up the ground.
+- **Trees in The Plains are in full colour, and solid until you walk behind one.** They used to be misty at the back of a map and turn see-through when a monster came near.
+
+## [2.17.374] - 2026-12-29
+
+### Fixed
+- For developers: the test that lets updates reach phones on an older store build no longer fails when the Games list opens scrolled down.
+
+## [2.17.373] - 2026-12-29
+
+### Changed
+- For developers: `expo-updates` and `expo-secure-store` are on their latest SDK 58 versions, in time for the next store build.
+- **Expo's latest SDK 58 fixes are in the next store build.** Expo 58.1.5, Router 58.1, React Native 0.88.2 and eleven more packages move to the versions Expo recommends. Among the fixes: a crash on iPhone when a file transfer starts in the background, and notification settings no longer hold up other parts of the app on iPhone.
+
+## [2.17.372] - 2026-12-28
+
+### Changed
+- **Arcade games keep a steadier frame rate while the score climbs.** The score on the bar repaints up to 20 times a second instead of on every frame. A single point still shows straight away, and a run still ends on its exact score.
+
+## [2.17.371] - 2026-12-28
+
+### Changed
+- **Reimbursements' Reviewed list and your account details load with less reading.** Reviewed used to read every step you had taken on a request to find your approvals; it now reads only the approvals. Finding the departments you head, and each year's approvers, no longer reads every department or the year's settings again for each request.
+
+## [2.17.370] - 2026-12-28
+
+### Added
+- **Harvest, a new arcade game.** Drag to aim and let go to drop produce into a wooden crate in the Garden (arrow keys and space on the web). Two the same that touch grow into the next size, from a blueberry up to a pumpkin, and two pumpkins make a golden pumpkin that clears away for a big score. Merges close together are a chain, worth more. The next piece is shown, and a strip along the top shows every size, lit once you've grown it. The line near the top of the crate turns amber when the pile gets close and red when something rests above it; if anything stays above it for two seconds, the run ends. It has its own leaderboard, with coins for the top 3 once 10 people have a score, and plays offline and signed out like the other games.
+
+## [2.17.369] - 2026-12-28
+
+### Changed
+- **The Rogue's stabs heal.** Each use of Twin Stab heals you up to 3% of your max HP, Triple Stab up to 3.5% and Flurry up to 4%: 8%, 10% and 12% of the damage their stabs deal, until that limit. The heal floats up in green, like other heals, and each skill's numbers say how much. Backstab and Assassinate don't heal, so taking them over Triple Stab is a choice of damage over staying alive.
+
 ## [2.17.368] - 2026-12-28
 
 ### Added

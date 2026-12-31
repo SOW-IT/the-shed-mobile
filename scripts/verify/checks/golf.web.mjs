@@ -1,17 +1,11 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-golf";
+const OUT = outFolder("check-golf");
 const RUN = Date.now();
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const NINE = "nine-1";
 const EIGHTEEN = "eighteen-1";
 const HARDEST_HITS = 12;
@@ -22,7 +16,6 @@ const SIZES = [
   { name: "wide", viewport: { width: 1280, height: 800 }, person: "b" },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -99,8 +92,7 @@ for (const size of SIZES) {
     await press("golf-start-again");
     await expect("starting again clears it", says("golf-hits", "0"));
 
-    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(`sweep.golf.${size.person}${RUN}@sow.org.au`)}&secret=${encodeURIComponent(SECRET)}`);
-    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await signInAs(page, `sweep.golf.${size.person}${RUN}@sow.org.au`);
     await page.evaluate((rounds) => localStorage.setItem("golf.rounds", JSON.stringify(rounds)), [played(NINE, HOLES - 1), played(sydneyDay(1), 1)]);
     await page.goto(`${BASE}/games/golf`);
     await expect("eight holes in, it carries on at the last", says("golf-begin-nine", "Continue hole 9"));

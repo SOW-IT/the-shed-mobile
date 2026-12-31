@@ -1,5 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
+import type { Picture } from "./litSheets";
+import { TREE_HALF } from "./treeSize";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -8,9 +10,17 @@ import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, ty
  */
 export type EyeSpot = { x: number; y: number; gap: number };
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType; sealed?: ImageSourcePropType };
+type MonsterArt = { source: Picture; dying: Picture; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType; sealed?: ImageSourcePropType };
 
 const SNAIL_ASPECT = 229 / 256;
+
+const PACKED_SHEETS = {
+  bagpipe: require("../../../assets/images/plains/bagpipe-sheet.png") as ImageSourcePropType,
+  canopic_jar: require("../../../assets/images/plains/canopic-jar-sheet.png") as ImageSourcePropType,
+  jackal: require("../../../assets/images/plains/jackal-sheet.png") as ImageSourcePropType,
+};
+const packed = (sheet: ImageSourcePropType, of: string) => ({ source: { sheet, part: "standing", of }, dying: { sheet, part: "dying", of } }) as const;
+const packedSpoil = (sheet: ImageSourcePropType, of: string): Picture => ({ sheet, part: "spoil", of });
 
 type MiniOf = keyof typeof MINI_BOSSES;
 type ListedKind = Exclude<MonsterKind, MiniKind>;
@@ -270,6 +280,21 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/asp-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.15,
+  },
+  bagpipe: {
+    ...packed(PACKED_SHEETS.bagpipe, "bagpipe"),
+    aspect: 1,
+    width: 1.15,
+  },
+  "canopic-jar": {
+    ...packed(PACKED_SHEETS.canopic_jar, "canopic-jar"),
+    aspect: 1,
+    width: 1.05,
+  },
+  jackal: {
+    ...packed(PACKED_SHEETS.jackal, "jackal"),
+    aspect: 1,
+    width: 1.2,
   },
   tumbleweed: {
     source: require("../../../assets/images/plains/tumbleweed.png") as ImageSourcePropType,
@@ -663,7 +688,10 @@ export const MONSTER_ART = {
 
 export const SPOIL_ASPECT = 139 / 160;
 
-export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
+export const SPOIL_ART: Record<SpoilId, Picture> = {
+  "pipe-reed": packedSpoil(PACKED_SHEETS.bagpipe, "bagpipe"),
+  "painted-shard": packedSpoil(PACKED_SHEETS.canopic_jar, "canopic-jar"),
+  "gold-collar": packedSpoil(PACKED_SHEETS.jackal, "jackal"),
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
   "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
   "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,
@@ -749,6 +777,7 @@ export const SUGAR_CUBE = require("../../../assets/images/plains/cellar-sugar.pn
 export const LIT_LAMP = require("../../../assets/images/plains/quarry-lamp.png") as ImageSourcePropType;
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
+export const SUN_SHADE = require("../../../assets/images/plains/sun-shade.png") as ImageSourcePropType;
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   plains1: require("../../../assets/images/plains/lit/field-plains-1.jpg") as ImageSourcePropType,
@@ -789,6 +818,8 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   terraces2: require("../../../assets/images/plains/lit/field-terraces-2.jpg") as ImageSourcePropType,
   terraces3: require("../../../assets/images/plains/lit/field-terraces-3.jpg") as ImageSourcePropType,
   terraces4: require("../../../assets/images/plains/lit/field-terraces-4.jpg") as ImageSourcePropType,
+  cloudtop2: require("../../../assets/images/plains/lit/field-cloudtop-2.jpg") as ImageSourcePropType,
+  cloudtop3: require("../../../assets/images/plains/lit/field-cloudtop-3.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;
@@ -796,13 +827,13 @@ const CACTUS_ASPECT = 384 / 560;
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
 
 export const TREE_ART: Record<TreeKind, TreeArt> = {
-  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
-  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
-  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
-  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
-  stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
+  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: TREE_HALF.round, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: TREE_HALF.autumn, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: TREE_HALF.pine, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: TREE_HALF.palm, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: TREE_HALF.cactus, aspect: CACTUS_ASPECT },
+  stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: TREE_HALF.stalagmite, aspect: 300 / 384 },
   // A stand-in: the round tree recoloured, its lit copy the same file. The painted one, with its own light, replaces both.
-  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: 0.5, aspect: 192 / 384 },
+  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: TREE_HALF.blossom, aspect: 384 / 507 },
+  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: TREE_HALF.lantern, aspect: 192 / 384 },
 };

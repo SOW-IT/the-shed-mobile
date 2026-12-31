@@ -385,7 +385,7 @@ export const requestChanges = mutation({
     const caller = await requireEventStaff(ctx);
     const reason = args.reason.trim();
     if (!reason) {
-      throw new ConvexError("Say what needs to change. The requester will be told it.");
+      throw new ConvexError("Say what needs to change. The requester will see it.");
     }
     if (reason.length > MAX_ANSWER_LENGTH) {
       throw new ConvexError(`The reason can be at most ${MAX_ANSWER_LENGTH} characters.`);

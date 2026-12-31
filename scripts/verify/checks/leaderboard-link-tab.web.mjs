@@ -5,19 +5,13 @@
 // event, which is how the app's linking hears a link), as a "just beat you"
 // push does on a phone. Each time the board, its title and its Play button
 // follow. A link straight to a game's board opens it without the hub.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-leaderboard-link-tab";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-leaderboard-link-tab");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const LINKS = [
@@ -25,7 +19,6 @@ const LINKS = [
   { game: "glider", play: "Play Swoop" },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -48,8 +41,7 @@ const onScreen = (text, timeout) =>
     .then(() => true, () => false);
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/games/leaderboard`);
   const hub = await page.getByTestId("leaderboard-hub").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   if (!hub) throw new Error("the Leaderboard didn't open on its hub");
@@ -78,10 +70,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Leaderboard links: the Leaderboard opens on its hub; with it open, ?game=runner opens Mystic Man's board and ?game=glider opens Swoop's; ?game=hop opened cold goes straight to Hop's board."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Leaderboard links: the Leaderboard opens on its hub; with it open, ?game=runner opens Mystic Man's board and ?game=glider opens Swoop's; ?game=hop opened cold goes straight to Hop's board.");

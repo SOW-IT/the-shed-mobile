@@ -7,21 +7,15 @@
 // doors on the west gate, which close round the Warrior as it waits, to The Metro 1, and back through its doors (a Lv.
 // 68 Warrior can't go on to The Metro 3). The run ends in The Metro 2, so the World keeps the fighter there for the
 // next.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { doorsOpen, mapOf, standThroughGate } from "../../lib/plainsGateStand.mjs";
 import { METRO_TWO_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-metro-2";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-metro-2");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
@@ -57,7 +51,6 @@ const THROUGH_MS = 65_000;
 
 const POTION_KEY = "1";
 
-mkdirSync(OUT, { recursive: true });
 const email = person(METRO_TWO_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -79,12 +72,7 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => window.seen);
 
@@ -137,8 +125,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   // The World puts the Warrior back in The Metro 2, where the seed (first run) or the last run (every run after) left it.
   await page.goto(`${BASE}/world`);
   await page.getByTestId("plains-minimap").getByText("The Metro 2", { exact: true }).waitFor();
@@ -151,7 +138,7 @@ try {
   await expect(page, `The Metro 2 has three drain grates (${ground.drains.length})`, ground.drains.length === 3);
   await page.waitForFunction(() => ["tunnel-rat", "lamp-moth", "drain-eel"].every((kind) => window.seen.kinds.includes(kind)), null, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
-  await expect(page, `rats, lamp moths and drain eels live in The Metro 2, besides mop buckets and its mini boss, nothing else (${kinds.join(", ")})`, ["tunnel-rat", "lamp-moth", "drain-eel"].every((kind) => kinds.includes(kind)) && kinds.every((kind) => ["tunnel-rat", "lamp-moth", "drain-eel", "mop-bucket", "big-lamp-moth"].includes(kind)));
+  await expect(page, `rats, lamp moths and drain eels live in The Metro 2, besides mop buckets, pigeons and its mini boss, nothing else (${kinds.join(", ")})`, ["tunnel-rat", "lamp-moth", "drain-eel"].every((kind) => kinds.includes(kind)) && kinds.every((kind) => ["tunnel-rat", "lamp-moth", "drain-eel", "mop-bucket", "pigeon", "big-lamp-moth"].includes(kind)));
   const eels = monsters.filter((m) => m.kind === "drain-eel");
   await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 3 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
   await page.screenshot({ path: `${OUT}/plains-metro-2.png` });
@@ -294,6 +281,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns; a moth loops round a lamp; the train's doors slide at least three-quarters shut as the Warrior waits, to The Metro 1 and back." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns; a moth loops round a lamp; the train's doors slide at least three-quarters shut as the Warrior waits, to The Metro 1 and back.");

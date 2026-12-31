@@ -81,7 +81,7 @@ merged with no review of any kind on it (one may have landed after, as on
 node scripts/ci-retro.mjs --days 7 --out "${TMPDIR:-/tmp}/ci-retro.md" --json "${TMPDIR:-/tmp}/ci-retro.json"
 ```
 
-About 4 minutes for a week (about 800 run attempts). For the runs of "Lint,
+About 10 minutes for a busy week (1,003 runs on 23 to 30 Dec 2026). For the runs of "Lint,
 Typecheck & Test" since then it reports:
 
 - **Runner-minutes** by job, on PRs and on `main`, and how many PR runs
@@ -94,6 +94,9 @@ Typecheck & Test" since then it reports:
   next retro. Read its "most often" reason first: `plains-party`'s timeouts
   were a snail's bump taking a player back through a gate (#915).
 - **A green run's slowest job**, by kind: what to split or speed up next.
+  When it is "Verify web: checks", run `node scripts/check-seconds.mjs --days 2
+  --write` (about 5 minutes) and put the new table in the PR: on 30 Dec 2026 it
+  was five days old, and the slowest job ran 80 to 120 s past the rest.
 - **Merges of `main` into a PR**: how many were clean (nothing made them
   necessary) and which files the others conflicted in. A file near the top
   that every PR appends to is a list to break up (the Plains check names in

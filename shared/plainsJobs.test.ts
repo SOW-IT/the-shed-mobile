@@ -300,10 +300,12 @@ describe("rogue swing speed and walk speed", () => {
 describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage-scaled knockback, 1.3x skill cooldowns) byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
-    const listed = PLAINS.plains1.monsters;
+    const { monsters: listed, alone } = PLAINS.plains1;
     PLAINS.plains1.monsters = ["green-snail"];
+    PLAINS.plains1.alone = undefined;
     onTestFinished(() => {
       PLAINS.plains1.monsters = listed;
+      PLAINS.plains1.alone = alone;
     });
     const field = newField("plains1", start, 42);
     // One green snail short of Lv. 2 (92 since the levelling review, a snail 3 EXP; was 80 and 2).

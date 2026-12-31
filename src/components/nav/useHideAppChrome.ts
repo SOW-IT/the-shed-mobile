@@ -1,5 +1,5 @@
-import { NavigationContext } from "expo-router/react-navigation";
-import { useContext, useEffect, useState } from "react";
+import { useScreenInFront } from "@/components/games/FocusedStatusBar";
+import { useEffect } from "react";
 import { holdAppChrome } from "./appChrome";
 
 /**
@@ -9,17 +9,6 @@ import { holdAppChrome } from "./appChrome";
  * always counts.
  */
 export const useHideAppChrome = (on: boolean) => {
-  const navigation = useContext(NavigationContext);
-  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? true);
-  useEffect(() => {
-    if (!navigation) return;
-    const offFocus = navigation.addListener("focus", () => setFocused(true));
-    const offBlur = navigation.addListener("blur", () => setFocused(false));
-    return () => {
-      offFocus();
-      offBlur();
-    };
-  }, [navigation]);
-  const hold = on && focused;
+  const hold = useScreenInFront() && on;
   useEffect(() => (hold ? holdAppChrome() : undefined), [hold]);
 };

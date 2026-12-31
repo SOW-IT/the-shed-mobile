@@ -17,24 +17,18 @@
 //
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a click lands at a target's middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
+import { menu } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-mahjong";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-mahjong");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // Verify stops a check at 5 minutes; the hand gets what the setup leaves.
 const HAND_MS = 150_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const notes = [];
@@ -46,8 +40,7 @@ const person = async (email, name) => {
   await context.addInitScript(() => localStorage.setItem("worldMahjongLandscape", "off"));
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   // A run that failed part way can leave this person seated, and the World
   // then opens into the table: stand up first, so every run starts the same.
@@ -121,17 +114,6 @@ const standsStill = async ({ page }) => {
     null,
     { polling: 200, timeout: WALK_MS }
   );
-};
-const menu = async ({ page }, entry) => {
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  const item = page.getByTestId(`world-menu-${entry}`);
-  if ((await item.count()) > 0) {
-    await item.click();
-    return true;
-  }
-  await page.getByTestId("world-menu-close").click();
-  return false;
 };
 
 /** To the Café: back to the Garden by the menu if need be, then through the Café's pad. */
@@ -575,10 +557,4 @@ try {
 }
 
 for (const note of notes) console.log(`· ${note}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Mahjong: a table's lobby (the arcade's panel), two people and two bots, the full-screen hand played to its faan and coins, watching without concealed tiles, and taking over a bot."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Mahjong: a table's lobby (the arcade's panel), two people and two bots, the full-screen hand played to its faan and coins, watching without concealed tiles, and taking over a bot.");

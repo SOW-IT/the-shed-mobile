@@ -13,18 +13,13 @@
 // play on the page's own clock, stepped a frame at a time (as hop.web.mjs
 // does), so a busy runner's slow frames can't carry the run past the clean
 // stretch between seeing it and swiping.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, drawn, finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-chase";
+const OUT = outFolder("check-chase");
 const TIMEOUT_MS = 60_000;
 // A run left alone runs into something within the first segment or two.
 const RUN_MS = 90_000;
@@ -33,7 +28,6 @@ const PREVIEWS = ["start", "stumble", "jump", "slide", "pit", "fell", "corner", 
 const PHONES = { se: { width: 375, height: 667 }, max: { width: 440, height: 956 } };
 const FRAMED = ["start", "corner", "fork", "pit", "fast", "forest", "farm", "chain"];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const consoleErrors = [];
@@ -52,29 +46,13 @@ const run = async (label, steps) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
 
 // The page's clock, stood still between steps and moved on 16 ms at a time,
 // one frame: the run sees the same play however busy the machine is.
 const FRAME_MS = 16;
-/** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
-const drawn = (page) =>
-  page.evaluate(() => new Promise((done) => {
-    const post = (left) => {
-      if (left === 0) return done();
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => post(left - 1);
-      channel.port2.postMessage(0);
-    };
-    post(2);
-  }));
 /** Frames of play on the stood-still clock until `ok` holds (or `most` frames pass); whether it held. */
 const framesUntil = async (page, ok, most) => {
   for (let i = 0; i < most; i++) {
@@ -286,10 +264,4 @@ await run("previews", async (page) => {
 
 await browser.close();
 for (const error of consoleErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Garden Dash: the start card, how to play and chasers, key and swipe lane changes (one swipe, one lane), jump and slide, the leave dialog, a run's end in the group hug and Go back, a corner turned clean and a corner missed, a self-playing run, and every preview at two phone sizes."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Garden Dash: the start card, how to play and chasers, key and swipe lane changes (one swipe, one lane), jump and slide, the leave dialog, a run's end in the group hug and Go back, a corner turned clean and a corner missed, a self-playing run, and every preview at two phone sizes.");

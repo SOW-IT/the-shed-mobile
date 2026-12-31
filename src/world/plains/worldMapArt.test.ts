@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, tunnelsOf, worldMapSvg } from "./worldMapArt";
+import { CLOUDS, cloudStairOf, COMPASS, keepOut, onLand, placeDecor, random, regionAt, tunnelsOf, worldMapSvg } from "./worldMapArt";
 import { PLAINS } from "../../../shared/plains";
 import { MAX_SCALE, MIN_SCALE, regionTitleBox, regionTitlesFar, spotBoxes } from "./worldMapView";
 import { HEIGHT, ISLAND_RIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
@@ -83,12 +83,26 @@ describe("the World map's art", () => {
     }
   });
 
-  test("The Cloudtop floats over the sea, off the island, clear of the panels, right above The Mountains 1's stair of cloud", () => {
-    expect(places.filter(isAloft)).toEqual(["cloudtop"]);
-    const { x, y } = SPOTS.cloudtop;
-    for (const [dx, dy] of [[0, 0], [-SPOT_HALF_WIDTH, -SPOT_ABOVE], [SPOT_HALF_WIDTH, -SPOT_ABOVE]]) expect(onLand({ x: x + dx, y: y + dy })).toBe(false);
-    expect(y - SPOT_ABOVE).toBeGreaterThan(UNDERGROUND.bottom);
-    expect(y).toBeLessThan(SPOTS.mountains1.y);
+  test("The Cloudtop's three float over the sea in a line, off the island and clear of the panels, with a stair of cloud up from The Metro 3 to The Cloudtop 1", () => {
+    const aloft = places.filter(isAloft);
+    expect(aloft).toEqual(["cloudtop", "cloudtop2", "cloudtop3"]);
+    for (const place of aloft) {
+      const { x, y } = SPOTS[place];
+      for (const [dx, dy] of [[0, 0], [-SPOT_HALF_WIDTH, -SPOT_ABOVE], [SPOT_HALF_WIDTH, -SPOT_ABOVE], [-SPOT_HALF_WIDTH, SPOT_BELOW], [SPOT_HALF_WIDTH, SPOT_BELOW]]) expect(onLand({ x: x + dx, y: y + dy }), place).toBe(false);
+      expect(y - SPOT_ABOVE, place).toBeGreaterThan(UNDERGROUND.bottom);
+      expect(y, place).toBeLessThan(SPOTS.mountains1.y);
+    }
+    expect(aloft.map((place) => SPOTS[place].x)).toEqual(aloft.map((place) => SPOTS[place].x).sort((a, b) => b - a));
+    const stair = cloudStairOf().points;
+    const [first, last] = [stair[0], stair[stair.length - 1]];
+    expect(first.x).toBe(SPOTS.metro3.x);
+    expect(first.y).toBeGreaterThan(SPOTS.metro3.y + SPOT_BELOW);
+    expect(first.y).toBeLessThan(METRO_PANEL.bottom);
+    expect(Math.hypot(last.x - SPOTS.cloudtop.x, last.y - SPOTS.cloudtop.y)).toBeLessThan(60);
+    for (const place of places.filter((place) => place !== "metro3" && place !== "cloudtop")) {
+      const marks = spotBoxes(1, titleOf(place));
+      for (const box of [marks.dot, ...marks.labels]) for (const p of stair) expect(p.x > box.left + SPOTS[place].x && p.x < box.right + SPOTS[place].x && p.y > box.top + SPOTS[place].y && p.y < box.bottom + SPOTS[place].y, place).toBe(false);
+    }
   });
 
   test("The Metro's stations stand in a line, east to west from The Metro 1, nearest The Desert 3's stairway down", () => {

@@ -11,12 +11,20 @@ import type { MutationCtx } from "./_generated/server";
 import { logAttendanceAction } from "./attendanceAudit";
 import { recountEventAttendance } from "./attendanceCounts";
 import { insertMember } from "./memberCount";
-import { Ctx, getProfile } from "./model";
+import { type CallerContext, Ctx, getProfile, isAdminProfile, optionalProfile, profileForCurrentYear } from "./model";
 
 type Profile = Doc<"staffProfiles">;
 type MemberId = Id<"attendanceMembers">;
 
 export const isAssigned = (profile: Profile): boolean => assignmentsOf(profile).length > 0;
+
+const ifLeader = async (ctx: Ctx, person: CallerContext | null): Promise<CallerContext | null> =>
+  person && (isAssigned(person.profile) || (await isAdminProfile(ctx, person.profile))) ? person : null;
+
+export const optionalLeader = async (ctx: Ctx): Promise<CallerContext | null> => await ifLeader(ctx, await optionalProfile(ctx));
+
+export const leaderWithEmail = async (ctx: Ctx, email: string): Promise<CallerContext | null> =>
+  await ifLeader(ctx, await profileForCurrentYear(ctx, email));
 
 export async function staffProfileOfMember(
   ctx: Ctx,
@@ -232,6 +240,7 @@ export async function moveAttendance(
       const merged = {
         signInTime: Math.min(existing.signInTime, record.signInTime),
         notes: mergeNotes(existing.notes, record.notes),
+        selfCheckIn: (existing.selfCheckIn && record.selfCheckIn) || undefined,
       };
       await ctx.db.patch("attendance", existing._id, merged);
       byEvent.set(record.eventId, { ...existing, ...merged });

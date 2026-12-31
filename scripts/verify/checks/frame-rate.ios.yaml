@@ -7,6 +7,19 @@ appId: au.org.sow.theshed
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-open
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-garden
+          waitToSettleTimeoutMs: 2000
+      - extendedWaitUntil:
+          visible:
+            id: world-map-open
+          timeout: 30000
 - runFlow: flows/open-world-menu.yaml
 - tapOn:
     id: world-menu-settings

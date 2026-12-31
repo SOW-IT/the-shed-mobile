@@ -21,6 +21,8 @@ import {
   optionalEmail,
   requireAdmin,
   roleTitlesForYear,
+  userByEmail,
+  directoryUserByEmail,
 } from "./model";
 import { photoFor } from "./photo";
 
@@ -49,24 +51,15 @@ async function personName(
   profile: Doc<"staffProfiles"> | null
 ): Promise<string> {
   if (profile?.name) return profile.name;
-  const directoryUser = await ctx.db
-    .query("directoryUsers")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .first();
+  const directoryUser = await directoryUserByEmail(ctx, email);
   if (directoryUser?.name) return directoryUser.name;
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
+  const user = await userByEmail(ctx, email);
   return user?.name?.trim() || email;
 }
 
 async function personCard(ctx: QueryCtx, email: string, year: number) {
   const profile = await findProfileForYear(ctx, email, year);
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
+  const user = await userByEmail(ctx, email);
   return {
     email,
     name: await personName(ctx, email, profile),

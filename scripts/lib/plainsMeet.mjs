@@ -17,7 +17,8 @@ const STRUCK_FOR_MS = 10_000;
 export const nextOnMeet = ({ me, monsters, now }, kind, struck) => {
   const off = (m) => Math.hypot(m.x - me.x, m.z - me.z);
   const mine = (m) => m.id === struck?.id && now - struck.at < STRUCK_FOR_MS;
-  const near = monsters.filter((m) => m.kind === kind).sort((a, b) => Number(mine(b)) - Number(mine(a)) || off(a) - off(b))[0];
+  const lapsed = (m) => m.id === struck?.id && !mine(m);
+  const near = monsters.filter((m) => m.kind === kind).sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(lapsed(a)) - Number(lapsed(b)) || off(a) - off(b))[0];
   if (!near) return null;
   if (off(near) > (mine(near) ? STAY_WITHIN : STRIKE_FROM)) return { act: "walk", near };
   return { act: mine(near) ? "wait" : "strike", near };

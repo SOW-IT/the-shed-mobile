@@ -63,6 +63,9 @@ import {
   type CastSkill,
   type Job,
   type JobSkillId, learnedCooldownOf, type LearnedJobSkills,
+  stealOf,
+  stealCapOf,
+  capPercent,
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
@@ -225,6 +228,7 @@ const TWO_HITS: readonly JobSkillId[] = ["twinclaw", "doubleshot", "twinstab"];
 const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   const cooldown: Stat = { kind: "cooldown", value: seconds(jobCooldownOf(id, rank)) };
   const reach: Stat[] = jobSkillRow(id).reach && id !== "cleave" ? [{ kind: "reach", value: units(jobReach(id, rank)) }] : [];
+  const steals: Stat[] = stealOf(id) > 0 ? [{ kind: "heal", value: `${capPercent(stealCapOf(id))} HP` }] : [];
   if (id === "groupheal") {
     const full = healCircle(rank, Infinity);
     return [{ kind: "heal", value: `+${full.amount}` }, { kind: "healOthers", value: `+${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
@@ -253,7 +257,7 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "backstab") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(backstabCritOf(rank)) }, ...reach, cooldown];
   if (id === "bladestorm") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
   // The Rogue's layer 3.
-  if (id === "flurry") return [{ kind: "damage", value: `5×${percent(jobDamageShare(id, rank))}` }, cooldown];
+  if (id === "flurry") return [{ kind: "damage", value: `5×${percent(jobDamageShare(id, rank))}` }, ...steals, cooldown];
   if (id === "assassinate") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(stabCritOf(id, rank)) }, { kind: "again", value: "Ready" }, ...reach, cooldown];
   if (id === "twinshadows") {
     const step = shadowStepOf(rank, id);
@@ -299,8 +303,8 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     const cry = guardOf(id, rank);
     return [{ kind: "guard", value: `-${percent(cry.cut)} ${seconds(cry.ms)}` }, { kind: "guardOthers", value: `-${percent(cry.others)}` }, { kind: "rally", value: `+${percent(rallyOf(rank))}` }, { kind: "area", value: units(cry.radius) }, cooldown];
   }
-  if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
-  if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, ...steals, cooldown];
+  if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, ...steals, cooldown];
   if (id === "clawbarrage") return [{ kind: "damage", value: `4×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "pyroblast") {
     const burn = pyroblastBurn(rank);

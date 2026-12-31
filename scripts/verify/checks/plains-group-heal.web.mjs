@@ -1,17 +1,13 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { HEAL_PAIRS, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { hpText } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-group-heal";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-group-heal");
 const TIMEOUT_MS = 60_000;
 // Group Heal at rank 1 (the old rank 2), held to full (1.5 s): 28 HP for the Mage, twice that for everyone else in the
 // 2.6-unit circle (healCircle in shared/plainsJobs.ts).
@@ -21,7 +17,6 @@ const FULL_HOLD_MS = 1700;
 const CLOSE_ENOUGH = 1.2;
 const OFF_THE_GATE = 3;
 
-mkdirSync(OUT, { recursive: true });
 // A fresh pair each run: a heal stays healed, and the same pair's fifth run had no HP left to heal.
 const RUNS = `${OUT}/.plains-group-heal-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
@@ -34,12 +29,7 @@ const PAIR = HEAL_PAIRS[run];
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const traceFrames = () => {
   window.healSeen = { me: null, others: [], heals: [], hurts: [], charging: null, now: 0 };
@@ -67,13 +57,6 @@ const traceFrames = () => {
   };
 };
 
-const hpText = () => {
-  const bars = document.querySelector('[data-testid="plains-bars"]');
-  const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
-  const match = /^(\d+) \/ (\d+)$/.exec(label?.textContent ?? "");
-  return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
-};
-
 // The bar and the hits counted so far, read together once the bar shows the traced frame's HP: read apart, a hit
 // between the two is in the bar and is then allowed for again.
 const barAndHurts = () => {
@@ -88,8 +71,7 @@ const intoPlains = async (email) => {
   await context.addInitScript(`window.healBar = ${hpText}`);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) === 0) {
@@ -185,6 +167,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `Plains Group Heal: a full hold heals the Mage ${SELF_HEAL} HP and the friend standing in the circle ${OTHERS_HEAL}, twice as much.` : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `Plains Group Heal: a full hold heals the Mage ${SELF_HEAL} HP and the friend standing in the circle ${OTHERS_HEAL}, twice as much.`);

@@ -367,7 +367,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
       <ConfirmDialog
         visible={deleting}
         title={`Delete ${deck.name}?`}
-        message={isPublic ? "It stops being public too, and leaves everyone who added it." : "Its words go with it."}
+        message={isPublic ? "It also stops being public, and is removed for everyone who added it." : "Its words go with it."}
         confirmLabel="Delete"
         onConfirm={() => void remove()}
         onClose={() => setDeleting(false)}
@@ -451,7 +451,7 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
         {done ? <InfoBanner message={done} /> : null}
         {gone ? <InfoBanner message="This deck isn't shared any more. You can still keep a copy of its words." /> : null}
         {status === "hidden" ? (
-          <InfoBanner message={live?.held ? "Waiting for an admin: shared again by someone with a deck like it taken down." : "Hidden after reports, until an admin has looked."} />
+          <InfoBanner message={live?.held ? "Waiting for an admin: shared again by someone who had a similar deck taken down." : "Hidden after reports, until an admin has looked."} />
         ) : null}
         {live?.ownerLeft ? <InfoBanner message="Its owner made this deck private: it can't go back up." /> : null}
         {status === "takenDown" ? <InfoBanner message="An admin took this deck down." /> : null}

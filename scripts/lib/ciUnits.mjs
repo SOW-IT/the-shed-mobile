@@ -44,6 +44,10 @@ export const unitCommands = ({ all, backend }, readers, base) => {
   ];
 };
 
-/** The lint command: the whole repo, less convex/ and shared/ when nothing changed can reach them. */
-export const lintCommand = ({ backend }) =>
-  ["eslint", ".", "--max-warnings", "0", "--concurrency", "auto", ...(backend ? [] : ["--ignore-pattern", "convex/**", "--ignore-pattern", "shared/**"])];
+const LINT = ["--max-warnings", "0", "--concurrency", "off"];
+
+/** The lint commands: the whole repo, less convex/ and shared/ when nothing changed can reach them. */
+export const lintCommands = ({ backend }) => [
+  ["eslint", "src", ...LINT],
+  ["eslint", ".", ...LINT, ...["src/**", ...(backend ? [] : ["convex/**", "shared/**"])].flatMap((folder) => ["--ignore-pattern", folder])],
+];

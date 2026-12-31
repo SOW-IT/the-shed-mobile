@@ -108,8 +108,8 @@ const STAFF_EDITABLE_ROLES = ROLES.filter(
 );
 
 type AssignmentDraft = { role: string; department: string; university: string };
-const emptyDraft = (role = STAFF_EDITABLE_ROLES[0]): AssignmentDraft => ({
-  role,
+const emptyDraft = (): AssignmentDraft => ({
+  role: STAFF_EDITABLE_ROLES[0],
   department: "",
   university: "",
 });

@@ -11,11 +11,6 @@ export const WORLD_PLACE = "garden";
 export const ROOM_CAP = 20;
 /** Walking speed, in world units a second. */
 export const WALK_SPEED = 2.2;
-/**
- * How far a voice carries. People further away still see a faded bubble.
- * Was 5 in the first build; Daniel asked for about half as far again.
- */
-export const HEAR_RADIUS = 7.5;
 /** How close two people must be for a high five or another mutual action. */
 export const INTERACT_RADIUS = 2.5;
 /** How long an ask ("High five?") waits for an answer before it lapses. */
@@ -237,57 +232,14 @@ export const liveMutual = (
 
 type Water = { kind: "pool"; x: number; z: number; rx: number; rz: number } | { kind: "sea"; beyondZ: number };
 
-const WATER: Record<Place, readonly Water[]> = {
+const WATER: Partial<Record<Place, readonly Water[]>> = {
   garden: [{ kind: "pool", x: -2.9, z: 2.2, rx: 1.95, rz: 1.5 }],
-  chapel: [],
-  campfire: [],
-  cafe: [],
   beach: [{ kind: "sea", beyondZ: -7.4 }],
-  library: [],
-  plains1: [],
-  plains2: [],
-  plains3: [],
-  forest1: [],
-  forest2: [],
-  forest3: [],
-  beach1: [],
-  beach2: [],
-  highlands1: [],
-  highlands2: [],
-  highlands3: [],
-  ruins1: [],
-  ruins2: [],
-  ruins3: [],
-  mountains1: [],
-  mountains2: [],
-  mountains3: [],
-  desert1: [],
-  desert2: [],
-  desert3: [],
-  outpost: [],
-  caverns1: [],
-  caverns2: [],
-  caverns3: [],
-  caverns4: [],
-  cavecamp: [],
-  metro1: [],
-  metro2: [],
-  metro3: [],
-  metro4: [],
-  cloudtop: [],
-  temple: [],
-  cellar: [],
-  quarry: [],
-  terraces1: [],
-  terraces2: [],
-  terraces3: [],
-  terraces4: [],
-  home: [],
   backyard: [],
 };
 
 export const inWater = (place: Place, at: { x: number; z: number }) =>
-  WATER[place].some((w) => (w.kind === "sea" ? at.z < w.beyondZ : Math.hypot((at.x - w.x) / w.rx, (at.z - w.z) / w.rz) < 1));
+  !!WATER[place]?.some((w) => (w.kind === "sea" ? at.z < w.beyondZ : Math.hypot((at.x - w.x) / w.rx, (at.z - w.z) / w.rz) < 1));
 
 export type Waypoint = { x: number; z: number };
 
@@ -400,9 +352,6 @@ export const posAt = (walk: Walk, now: number): Pose => {
 export const distance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 
-export const canHear = (a: { x: number; z: number }, b: { x: number; z: number }) =>
-  distance(a, b) <= HEAR_RADIUS;
-
 /**
  * The courtyard between the hedges. Anything outside is scenery. It narrows
  * toward the front, where the camera sees less across, so nobody can stand
@@ -437,7 +386,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop2", "cloudtop3"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const DUNGEON_DOOR = { temple: "outpost", cellar: "cafe", quarry: "cavecamp" } as const satisfies Partial<Record<Place, Place>>;
 export type DungeonPlace = keyof typeof DUNGEON_DOOR;
@@ -451,6 +400,10 @@ export type PrivatePlace = typeof HOME | typeof BACKYARD;
 export type Place = PublicPlace | PrivatePlace;
 export const isPlace = (value: unknown): value is Place => value === HOME || value === BACKYARD || (PLACES as readonly unknown[]).includes(value);
 export const isPrivatePlace = (place: unknown): place is PrivatePlace => place === HOME || place === BACKYARD;
+
+const EVERY_PLACE: readonly Place[] = [...PLACES, HOME, BACKYARD];
+const byPlace = <T>(some: Partial<Record<Place, readonly T[]>>) =>
+  Object.fromEntries(EVERY_PLACE.map((place) => [place, some[place] ?? []])) as Record<Place, readonly T[]>;
 
 export const PLACE_TITLES: Record<Place, string> = {
   garden: "The Garden",
@@ -489,7 +442,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   metro2: "The Metro 2",
   metro3: "The Metro 3",
   metro4: "The Metro 4",
-  cloudtop: "The Cloudtop",
+  cloudtop: "The Cloudtop 1",
   temple: "The Sunken Temple",
   cellar: "The Café Cellar",
   quarry: "The Dark Quarry",
@@ -497,6 +450,8 @@ export const PLACE_TITLES: Record<Place, string> = {
   terraces2: "The Terraces 2",
   terraces3: "The Terraces 3",
   terraces4: "The Terraces 4",
+  cloudtop2: "The Cloudtop 2",
+  cloudtop3: "The Cloudtop 3",
   home: "Home",
   backyard: "Backyard",
 };
@@ -510,7 +465,7 @@ export const elsewhereTitle = (place: Place) => (isPrivatePlace(place) ? "At hom
 
 export const whereIs = (place: Place) => (isPrivatePlace(place) ? "at home" : `in ${PLACE_TITLES[place]}`);
 
-export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
+export const PLACE_OBSTACLES = byPlace<Obstacle>({
   garden: OBSTACLES,
   chapel: [
     ...[-5.4, -3.2, -1, 1.2].flatMap((z) => [
@@ -563,47 +518,8 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
     { id: "lamp-left", x: -3.4, z: -0.3, rx: 0.25, rz: 0.25 },
     { id: "lamp-right", x: 3.4, z: -0.3, rx: 0.25, rz: 0.25 },
   ],
-  plains1: [],
-  plains2: [],
-  plains3: [],
-  forest1: [],
-  forest2: [],
-  forest3: [],
-  beach1: [],
-  beach2: [],
-  highlands1: [],
-  highlands2: [],
-  highlands3: [],
-  ruins1: [],
-  ruins2: [],
-  ruins3: [],
-  mountains1: [],
-  mountains2: [],
-  mountains3: [],
-  desert1: [],
-  desert2: [],
-  desert3: [],
-  outpost: [],
-  caverns1: [],
-  caverns2: [],
-  caverns3: [],
-  caverns4: [],
-  cavecamp: [],
-  metro1: [],
-  metro2: [],
-  metro3: [],
-  metro4: [],
-  cloudtop: [],
-  temple: [],
-  cellar: [],
-  quarry: [],
-  terraces1: [],
-  terraces2: [],
-  terraces3: [],
-  terraces4: [],
-  home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
-};
+});
 
 type Portal = { to: Place; x: number; z: number; radius?: number };
 
@@ -693,7 +609,6 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   mountains1: [
     { to: "outpost", x: 0, z: 7 },
     { to: "mountains2", x: 0, z: -10 },
-    { to: "cloudtop", x: 3.2, z: 3 },
   ],
   mountains2: [
     { to: "mountains1", x: 0, z: 7 },
@@ -743,9 +658,12 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   metro3: [
     { to: "metro2", x: 0, z: 7 },
     { to: "metro4", x: 0, z: -10 },
+    { to: "cloudtop", x: 3.2, z: 3 },
   ],
   metro4: [{ to: "metro3", x: 0, z: 7 }],
-  cloudtop: [{ to: "mountains1", x: 0, z: 7 }],
+  cloudtop: [{ to: "metro3", x: 0, z: 7 }, { to: "cloudtop2", x: 0, z: -10 }],
+  cloudtop2: [{ to: "cloudtop", x: 0, z: 7 }, { to: "cloudtop3", x: 0, z: -10 }],
+  cloudtop3: [{ to: "cloudtop2", x: 0, z: 7 }],
   temple: [{ to: "outpost", x: 0, z: 7 }],
   cellar: [{ to: "cafe", x: 0, z: 7 }],
   quarry: [{ to: "cavecamp", x: 0, z: 7 }],
@@ -785,10 +703,12 @@ const OLD_WAYS: readonly (readonly [Place, Place])[] = [
   ["desert1", "highlands3"],
   ["caverns1", "caverns2"],
   ["caverns2", "caverns1"],
+  ["mountains1", "cloudtop"],
+  ["cloudtop", "mountains1"],
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop2", "cloudtop3"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -812,11 +732,11 @@ export type Seat = { id: string; x: number; z: number; heading: number; height: 
 
 export const SEAT_TURN = Math.PI / 6;
 
-export const towardCamera = (heading: number, x: number, turn = SEAT_TURN) => {
+export const towardCamera = (heading: number, x: number) => {
   const h = Math.atan2(Math.sin(heading), Math.cos(heading));
-  if (Math.abs(h) <= turn) return h;
+  if (Math.abs(h) <= SEAT_TURN) return h;
   const sign = Math.abs(Math.abs(h) - Math.PI) < 1e-9 ? (x > 0 ? -1 : 1) : Math.sign(h);
-  return sign * (Math.abs(h) - turn);
+  return sign * (Math.abs(h) - SEAT_TURN);
 };
 
 const faceTheCamera = (seats: Seat[]): readonly Seat[] => seats.map((seat) => ({ ...seat, heading: towardCamera(seat.heading, seat.x) }));
@@ -876,7 +796,7 @@ const gardenChairs = (): Seat[] => {
   ];
 };
 
-export const SEATS: Record<Place, readonly Seat[]> = {
+export const SEATS = byPlace<Seat>({
   garden: faceTheCamera([
     { id: "blanket-0", x: 2.5, z: 2.4, heading: 0.4, height: ON_THE_GROUND },
     { id: "blanket-1", x: 3.25, z: 2.9, heading: -0.5, height: ON_THE_GROUND },
@@ -908,47 +828,8 @@ export const SEATS: Record<Place, readonly Seat[]> = {
     ...["armchair-a", "armchair-b"].map((id) => armchair(id, FACING_RIGHT)),
     ...["armchair-c", "armchair-d"].map((id) => armchair(id, FACING_LEFT)),
   ]),
-  plains1: [],
-  plains2: [],
-  plains3: [],
-  forest1: [],
-  forest2: [],
-  forest3: [],
-  beach1: [],
-  beach2: [],
-  highlands1: [],
-  highlands2: [],
-  highlands3: [],
-  ruins1: [],
-  ruins2: [],
-  ruins3: [],
-  mountains1: [],
-  mountains2: [],
-  mountains3: [],
-  desert1: [],
-  desert2: [],
-  desert3: [],
-  outpost: [],
-  caverns1: [],
-  caverns2: [],
-  caverns3: [],
-  caverns4: [],
-  cavecamp: [],
-  metro1: [],
-  metro2: [],
-  metro3: [],
-  metro4: [],
-  cloudtop: [],
-  temple: [],
-  cellar: [],
-  quarry: [],
-  terraces1: [],
-  terraces2: [],
-  terraces3: [],
-  terraces4: [],
-  home: [],
   backyard: [],
-};
+});
 
 export const seatIn = (place: Place, id: string | undefined): Seat | null =>
   SEATS[place].find((seat) => seat.id === id) ?? null;
@@ -963,54 +844,10 @@ const lectern = PLACE_OBSTACLES.chapel.find((o) => o.id === "lectern")!;
  * Spots you walk to and then face a set way. Behind the Chapel's lectern you
  * face the pews (and the camera), as whoever leads would.
  */
-export const STANDS: Record<Place, readonly Stand[]> = {
-  garden: [],
+export const STANDS = byPlace<Stand>({
   chapel: [{ id: "lectern", x: lectern.x, z: lectern.z - lectern.rz - 0.35, heading: FACING_CAMERA, label: "behind the lectern, facing the room" }],
-  campfire: [],
-  cafe: [],
-  beach: [],
-  library: [],
-  plains1: [],
-  plains2: [],
-  plains3: [],
-  forest1: [],
-  forest2: [],
-  forest3: [],
-  beach1: [],
-  beach2: [],
-  highlands1: [],
-  highlands2: [],
-  highlands3: [],
-  ruins1: [],
-  ruins2: [],
-  ruins3: [],
-  mountains1: [],
-  mountains2: [],
-  mountains3: [],
-  desert1: [],
-  desert2: [],
-  desert3: [],
-  outpost: [],
-  caverns1: [],
-  caverns2: [],
-  caverns3: [],
-  caverns4: [],
-  cavecamp: [],
-  metro1: [],
-  metro2: [],
-  metro3: [],
-  metro4: [],
-  cloudtop: [],
-  temple: [],
-  cellar: [],
-  quarry: [],
-  terraces1: [],
-  terraces2: [],
-  terraces3: [],
-  terraces4: [],
-  home: [],
   backyard: [],
-};
+});
 
 export const standIn = (place: Place, id: string | undefined): Stand | null =>
   STANDS[place].find((stand) => stand.id === id) ?? null;

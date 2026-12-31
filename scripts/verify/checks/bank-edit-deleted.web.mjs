@@ -2,22 +2,15 @@
 // Two tabs of one account on the Bank tab. While the first edits a bank
 // account, the second deletes it: in the first the form closes and says the
 // changes weren't saved, and the other account can be edited and one added.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-bank-edit-deleted";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-bank-edit-deleted");
 const STAFF = "sweep.staff@sow.org.au";
 const DELETED = "That bank account was deleted, so your changes weren't saved.";
 
-mkdirSync(OUT, { recursive: true });
 // Accounts of this run's own: the backend keeps those of an earlier one.
 const run = Date.now() % 1e8;
 const KEPT = { name: `Kept ${run}`, number: `1${run}` };
@@ -98,10 +91,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Bank account deleted in another tab while it's edited: the form closes and says so, and the other account's Edit and the Add button work again."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Bank account deleted in another tab while it's edited: the form closes and says so, and the other account's Edit and the Add button work again.");

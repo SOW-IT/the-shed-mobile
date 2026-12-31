@@ -14,6 +14,7 @@ import {
   seeded,
   campusSetup,
   createEvent,
+  campusWithDefaults,
 } from "../test/convexFixture";
 
 async function setup() {
@@ -44,12 +45,6 @@ const listAll = (who: Caller, extra: { search?: string; year?: number } = {}) =>
     search: extra.search,
     paginationOpts: { numItems: 100, cursor: null },
   });
-
-async function campusWithDefaults() {
-  const t = await campusSetup();
-  await asUser(t, LEADER).mutation(api.attendanceMetadata.ensureDefaults, {});
-  return t;
-}
 
 describe("attendanceMembers.list: staff vs member classification", () => {
   test("a linked profile with no assignment this year leaves the person a Member", async () => {
@@ -1472,6 +1467,6 @@ describe("connecting someone to an old staff profile", () => {
         keep: { staffEmail: OLD },
         staffYear: YEAR - 2,
       })
-    ).toEqual({ blocked: expect.stringContaining("is staff, so can't be merged away") });
+    ).toEqual({ blocked: expect.stringContaining("is staff, so they can't be merged away") });
   });
 });

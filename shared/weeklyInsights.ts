@@ -311,8 +311,7 @@ const countIn = (
   key: string
 ): number => window.filter(({ facts, index }) => (facts.attendance[key] ?? []).includes(index)).length;
 
-const windowOf = (facts: TermFacts, upTo = facts.weeklies.length) =>
-  facts.weeklies.slice(0, upTo).map((_, index) => ({ facts, index }));
+const windowOf = (facts: TermFacts) => facts.weeklies.map((_, index) => ({ facts, index }));
 
 export function termRows(terms: TermFacts[], index: number, c: Classify): TermRow[] {
   const term = terms[index];

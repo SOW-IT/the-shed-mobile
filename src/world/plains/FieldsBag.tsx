@@ -3,12 +3,13 @@ import { fonts } from "@/theme";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { WILFRED } from "@shared/world";
 import { maxHp, SPOIL_NAMES, type SpoilId } from "@shared/plains";
 import { jobOf, JOBS, type Job } from "@shared/plainsJobs";
 import { SPOIL_ART } from "./plainsArt";
+import { ArtImage } from "./ArtImage";
 import { BARE, canEquip, classOnlyLabel, defenceOf, equippedFor, GEAR, GEAR_SLOTS, gearOfSlot, ownedCount, swordDamage, type Equipped, type GearId, type GearSlot, type GearSpec } from "@shared/plainsGear";
 import { glass, gold, hud, tiles } from "../palette";
 import { CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
@@ -114,7 +115,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
           {(width) =>
             spoils.map(([id, count]) => (
               <View key={id} accessible accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}`} testID={`fields-spoil-${id}`}>
-                <ItemTile width={width} art={<Image source={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} />
+                <ItemTile width={width} art={<ArtImage picture={SPOIL_ART[id]} style={styles.shell} />} name={SPOIL_NAMES[id]} lines={2} badge={<CountBadge count={`×${count}`} />} />
               </View>
             ))
           }

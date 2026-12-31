@@ -1,3 +1,4 @@
+import { dropFrame, nextFrame } from "@/lib/nextFrame";
 import { Btn, ConfirmDialog, FastModal } from "@/components/ui";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -279,7 +280,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
           : { heading: d.heading, s: glide.now.s, y: glide.now.y }
       );
       if (previewNeedsFrame({ glide, spin: d, target, closeUp: closeUpNow.current, now })) {
-        rafId = requestAnimationFrame(tick);
+        rafId = nextFrame(tick);
       } else {
         scheduleAuto(now);
       }
@@ -289,7 +290,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
       if (rafId !== 0) return;
       clearAuto();
       prev = Date.now();
-      rafId = requestAnimationFrame(tick);
+      rafId = nextFrame(tick);
     };
 
     wakeRef.current = schedule;
@@ -297,7 +298,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
 
     return () => {
       wakeRef.current = () => undefined;
-      if (rafId !== 0) cancelAnimationFrame(rafId);
+      if (rafId !== 0) dropFrame(rafId);
       clearAuto();
     };
   }, [running]);
@@ -1031,7 +1032,7 @@ export const CharacterEditor = ({
           </Text>
           {section("Favourite colour")}
           <Swatches colours={people.favourites} value={draft.favourite ?? 0} onPick={set("favourite")} label="Favourite colour" custom />
-          <Text style={[typography.caption, { color: t.muted }]}>You wear it as your shoes, and on a beret, bow, headband or party hat.</Text>
+          <Text style={[typography.caption, { color: t.muted }]}>Your shoes are this colour, and so is a beret, bow, headband or party hat.</Text>
           {section("Background")}
           <Swatches colours={people.backdrops} value={part("backdrop")} onPick={set("backdrop")} label="Background" />
           <Text style={[typography.caption, { color: t.muted }]}>The circle behind you in the People list and on invites.</Text>
@@ -1043,7 +1044,7 @@ export const CharacterEditor = ({
           <Choices names={OUTFITS} part="outfit" framing="outfit" value={outfit} blank={choiceBlank} onPick={pickPart} tile={tile} testID="world-editor-outfit" />
           {section("Sleeves")}
           {SLEEVELESS.includes(outfit) ? (
-            <Text style={[typography.caption, { color: t.muted }]}>The tanks, sundress and hoodie have no sleeves choice.</Text>
+            <Text style={[typography.caption, { color: t.muted }]}>The tanks, sundress and hoodie have no sleeve choice.</Text>
           ) : (
             <Choices names={SLEEVES} part="sleeves" framing="outfit" value={part("sleeves")} blank={choiceSleevesBlank} onPick={pickPart} tile={tile} testID="world-editor-sleeves" />
           )}

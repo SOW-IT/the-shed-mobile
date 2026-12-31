@@ -10,24 +10,19 @@
 // touch: a first tap shows the piece and a second places it, and a drag, a
 // tilt or a pinch moves the board without placing or moving anything, with
 // nothing in hand, with a piece showing and with a stack picked up.
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { freshGamesEachLoad } from "../../lib/freshGames.mjs";
+import { BASE, arg, finish, outFolder, signInAs } from "../../lib/webCheck.mjs";
 
 /** Each player's stones (shared/cafeStones.ts STONES_EACH). */
 const STONES_EACH = 21;
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-cafe-stones";
+const OUT = outFolder("check-cafe-stones");
 const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
@@ -41,7 +36,6 @@ const PREVIEWS = [
   ["stones-count", "Someone ran out of pieces. Flats on top: 7 to 6.", 37],
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const square = (n) => `cafe-stones-table-square-${n}`;
@@ -91,8 +85,7 @@ const helpers = (page) => {
 
 const signIn = async (page) => {
   if (!seed) return;
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 const moveTheBoard = async (page) => {
@@ -350,10 +343,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; each first go places a flat stone for the other player, with no piece to choose; Bot answers, how to play opens once, and Back asks first; by touch a first tap shows the piece and a second places it, and a drag, a tilt or a pinch never places or moves a stone."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; each first go places a flat stone for the other player, with no piece to choose; Bot answers, how to play opens once, and Back asks first; by touch a first tap shows the piece and a second places it, and a drag, a tilt or a pinch never places or moves a stone.");

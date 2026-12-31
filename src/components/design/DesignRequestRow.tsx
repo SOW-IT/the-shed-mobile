@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { type ColorValue, Pressable, StyleSheet, Text, View } from "react-native";
 import { Doc } from "../../../convex/_generated/dataModel";
 import { formatDueDate } from "@shared/designRequests";
 import { daysSince, timeAgo, waitingLabel } from "@shared/datetime";
@@ -26,7 +27,7 @@ export const WaitingLine = ({ since }: { since: number | undefined }) => {
   );
 };
 
-export const UnreadBubble = ({ count }: { count: number }) => {
+const UnreadBubble = ({ count }: { count: number }) => {
   const t = useAppTheme();
   if (count <= 0) return null;
   return (
@@ -37,6 +38,50 @@ export const UnreadBubble = ({ count }: { count: number }) => {
       <Ionicons name="chatbubble" size={11} color={t.accent} />
       <Text style={[typography.caption, { color: t.accent, fontWeight: "700" }]}>{count}</Text>
     </View>
+  );
+};
+
+export const RequestRow = ({
+  title,
+  accessibilityLabel,
+  borderColor,
+  edited,
+  unread,
+  pill,
+  onPress,
+  children,
+}: {
+  title: string;
+  accessibilityLabel: string;
+  borderColor: ColorValue;
+  edited: boolean;
+  unread: number;
+  pill: ReactNode;
+  onPress: () => void;
+  children: ReactNode;
+}) => {
+  const t = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.row, { backgroundColor: t.card, borderColor }, pressed && { opacity: 0.7 }]}
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={styles.top}>
+          <Text numberOfLines={3} style={[typography.headline, styles.name, { color: t.text }]}>
+            {title}
+          </Text>
+          <View style={styles.topRight}>
+            {edited ? <Text style={[typography.caption, { color: t.faint }]}>Edited</Text> : null}
+            <UnreadBubble count={unread} />
+            {pill}
+          </View>
+        </View>
+        {children}
+      </View>
+    </Pressable>
   );
 };
 
@@ -59,37 +104,22 @@ export const DesignRequestRow = ({
     request.dueDate ? `Needed by ${formatDueDate(request.dueDate)}` : "",
   ];
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
+    <RequestRow
+      title={items || "Design request"}
       accessibilityLabel={`Design request, ${items || "no items"}, ${meta.filter(Boolean).join(", ")}`}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: t.card, borderColor: designStatusColour(t, request.status) },
-        pressed && { opacity: 0.7 },
-      ]}
+      borderColor={designStatusColour(t, request.status)}
+      edited={!!request.editedAt}
+      unread={unread}
+      pill={<DesignStatusPill status={request.status} />}
+      onPress={onPress}
     >
-      <View style={{ flex: 1, gap: 4 }}>
-        <View style={styles.top}>
-          <Text numberOfLines={3} style={[typography.headline, styles.name, { color: t.text }]}>
-            {items || "Design request"}
-          </Text>
-          <View style={styles.topRight}>
-            {request.editedAt ? (
-              <Text style={[typography.caption, { color: t.faint }]}>Edited</Text>
-            ) : null}
-            <UnreadBubble count={unread} />
-            <DesignStatusPill status={request.status} />
-          </View>
-        </View>
-        <Facts parts={meta} numberOfLines={1} />
-        <Facts
-          parts={[`Submitted ${sydneyDay(request.submittedAt)}`, timeAgo(request.submittedAt)]}
-          numberOfLines={1}
-        />
-        <WaitingLine since={request.waitingSince} />
-      </View>
-    </Pressable>
+      <Facts parts={meta} numberOfLines={1} />
+      <Facts
+        parts={[`Submitted ${sydneyDay(request.submittedAt)}`, timeAgo(request.submittedAt)]}
+        numberOfLines={1}
+      />
+      <WaitingLine since={request.waitingSince} />
+    </RequestRow>
   );
 };
 

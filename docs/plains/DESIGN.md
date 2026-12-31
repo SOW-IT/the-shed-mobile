@@ -2397,7 +2397,7 @@ iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no 
 
 **Left for later (needs a store build).**
 
-- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`). `@expo/fingerprint` hashes only `package.json`'s scripts, so `fingerprint.config.js` hashes the flags as an extra source: turning one on changes the fingerprint, and over-the-air updates stop until a store build has it. #890 turned the iOS flag on and merged ahead of a store build, which stopped 2.17.74's update; #894 took it back out. Turn it on in the PR that goes with the next store build, after trying it on a staging build.
+- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`). `@expo/fingerprint` hashes only `package.json`'s scripts, so `fingerprint.config.js` hashes the flags as an extra source: turning one on changes the fingerprint, and over-the-air updates stop until a store build has it. #890 turned the iOS flag on and merged ahead of a store build, which stopped 2.17.74's update; #894 took it back out. It was timed in a build of its own on 26 Dec 2026 and made no difference (`docs/plains/plans/frame-rate.md`), so it stays off in the next store build.
 - The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
 
 ## Obsidian and Dragonscale armour, Lv. 40 and 50 weapons (10 Dec 2026, `feat/plains-gear-40-50`)
@@ -3997,6 +3997,53 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
   to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
   what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.
 
+## More of the monsters near your level, on every map (31 Dec 2026, `feat/plains-spawn-near-level`)
+
+Daniel, 31 Dec: "spawn more of the ones when you enter an area that is closer to your level". Until then only maps with
+`alone` picked by level, and only for one person, among the kinds no quest asks for (#1211).
+
+- **The rule** (`levelledFor`, read by `sharesHere`), on every map with monsters, for one person or more. Each kind keeps
+  half its share (`KEPT_OF_A_SHARE`), and never less than its least: one place, or two for a kind a quest asks for
+  (`LEAST_OF_A_KIND`). The places that frees go to the people there in turn, each to the kind nearest their level among
+  the kinds their phone can see; two kinds as near take turns. Far below a map you get what its lowest kind's level
+  gets, far above its highest. No kind is named, so a kind added to a map's list takes part as it is.
+- **The count** (`monstersFor`): never less than the map's kinds' least added up, and three more (`SPARE_PLACES`), for
+  one person or any number. The three are what move, so alone the kind nearest you has its least and three: 4 to 6 of
+  the 5 to 11 there, and at least as many as any other kind at both ends of every band (`plainsSpawnKinds.test.ts`).
+  Two would leave a kind no quest asks for at 3 against a quest kind's 2, and split to 2 and 2 where two kinds are as
+  near; four would put 12 on The Metro 4 alone. A kind added to a list raises the count by its own least, so a map with
+  many kinds still has three to move. Most maps hold 1 to 4 more for one person: The Plains 1 6 (5 before), The Plains 2
+  9 (7), The Plains 3 8 (5), The Beach 1 and 2 7 (4), The Caverns 3 10 (6), The Metro 4 11 (8). Two people get 9 on The
+  Plains 2 (8); every other count for two or more is as it was. `alone` still counts where it is higher: The Desert 1's
+  9 and The Metro 1's 7, where the rule gives 8 and 6. The other eight maps' `alone` went, as the rule gives them more.
+- **Alone**, then: The Plains 2 has five blue snails at Lv. 3, four ladybugs at Lv. 4, five red snails at Lv. 5 and four
+  hedgehogs from Lv. 6, with two of each snail and one ladybug and hedgehog always there. At the ends of a few bands:
+
+  | Map | Lv. | Before | Now |
+  | --- | --- | --- | --- |
+  | The Beach 1 | 13 / 14 | 2 crabs, 2 pigs | 5 and 2 / 2 and 5 |
+  | The Mountains 1 | 35 / 39 | 5 goats, 3 wolves | 6 and 2 / 2 and 6 |
+  | The Desert 1 | 47 / 52 | 5 scorpions, 3 sand worms, a tumbleweed | 6, 2, 1 / 2, 6, 1 |
+  | The Caverns 3 | 55 / 60 | 2 newts, 2 crystal crabs, a boulder bug, a tortoise | crabs 5 / tortoises 4, the rest 2, 2, 1 |
+  | The Metro 1 | 65 / 67 | 6 tunnel rats, a pigeon | 6 and 1 / 3 and 4 |
+
+- **Two people or more** split the places that move, within one: a Lv. 47 and a Lv. 52 on The Desert 1 get 6 scorpions,
+  5 sand worms and a tumbleweed (7, 3 and 2 before). Eight at one level get most of a map: 20 of The Desert 1's 24 are
+  scorpions at Lv. 47, with 3 sand worms.
+- **When you walk in.** A map nobody is on is dealt for whoever walks in (`addFighter`): monsters over their kind's new
+  share go, unless hurt, and the missing ones come at once. Nobody is there to see it. On a map with people nothing goes:
+  someone joining gets their new places at once, and each kill brings back the kind furthest under its share
+  (`kindToSpawn`), so the rest comes round within a few kills. A level up moves the shares the same way.
+- **Quests.** A quest's kind keeps two places, even far from your level. One would save a place, but a kill comes back
+  4 s later (`RESPAWN_MS`) somewhere else on the map, so with one there you wait out every respawn and walk to it: two
+  was #1060's fix for the rarest kinds (Fable), with 12 to 22 s between kills of them. A quest for a kind far from your
+  level is still slower than before: at Lv. 39 The Mountains 1 has two goats where it had five.
+- **Unchanged**: dungeons, bosses, mini bosses, The Metro 2's eels and the camps, which have no listed monsters; wolf
+  packs (a new wolf still spawns beside one, and wolves keep two places); a phone from before a kind gets its places from
+  the kinds it can see, the count included.
+- **Released apps**: only the room picks kinds and counts them, and phones draw what it sends, so every released app
+  works with it.
+
 ## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
 
 Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,
@@ -4215,3 +4262,303 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
 - **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
 - 12 pictures, 297 KB.
+
+## Hurt looks, and light without outlines, as built (29 Dec 2026, `feat/plains-hit-looks`)
+
+Daniel, 29 Dec: "when monsters are hit, a hurt look", "a dim red outline of the screen red flash", "fix the lighting on the character looking very 2d/fake, by not having the lighting on them in the first place or making it look better. On monsters as well", and trees "not faded until I go behind it".
+
+- **A hit monster** flushes red and flinches back for 200 ms (`HURT_MS`), and those in `PAINED_WHERE_THEY_STAND` (`hurtLook.ts`) show their beaten face: only the ones whose beaten picture stands as the live one does. The rest lie down or turn over in theirs. One that is winding up or making a move keeps its own face and doesn't flinch, so its warning still reads. In the dungeons, whose monsters have no lit pictures, they only flush and flinch. A monster an arrow kills flushes as the arrow lands.
+- **Your own hurt** glows red round the edge of the field, under the HUD (`HurtEdge.tsx`): up in 70 ms, gone in 650. Poison is half as strong, and a hit a shield took whole shows none. A hit during the glow brings it back up from where it is, so quick hits don't strobe.
+- **No light on an outline.** The hard line of sun or spell light round fighters, keepers and monsters is gone, with its 94 pictures and its work each tenth of a second. A lit map's monsters keep soft shading from its sun, which leaves their ink outline alone. Spells light the ground as before.
+- **Trees** have no haze over them, stronger colour, and fade only with you behind them. A monster behind a tree is hidden by it.
+
+## The Cloudtop 1 to 3 as built (29 Dec 2026, `feat/cloudtop-areas`)
+
+Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible from metro, not from mountains".
+`docs/plains/plans/cloudtop.md`, "Three maps, up from The Metro", has the table.
+
+- **The maps**: `cloudtop` keeps its id, shape (round 1) and soft cloud, and is "The Cloudtop 1", Lv. 70-72: 2 cloud lambs
+  to each sky jelly. `cloudtop2`, "The Cloudtop 2", Lv. 71-73 (`CLOUD_RING`, 32 by 20, `crowd` 1.5): a ring round one
+  great hole, a bay of sky in each side and small corners cut off, 3 cloud lambs to 2 sky rays. `cloudtop3`, "The
+  Cloudtop 3", Lv. 73-75 (`STORM_STEPS`, 30 by 22, `crowd` 1.4): three small holes in a triangle and its corners cut
+  off, 2 sky rays to each thunderhead. Each new map has two patches of soft cloud. Ground is 1.35, 1.25 and 1.43 times
+  The Plains 1's. No two holes, or a hole and an edge, are under 5 units apart (`plainsCloudtop.test.ts`).
+- **The line**: The Metro 3's south stairs (between its rows of carriages, `side: "S"`, drawn by `plains-metro-art.mjs`
+  as Metro 1's are) lead to The Cloudtop 1's old gate at the bottom of the cloud, which led to The Mountains 1. Its new
+  north gate goes to The Cloudtop 2, and The Cloudtop 2's north gate to The Cloudtop 3, a dead end. The Mountains 1
+  has no gate up. Travel between The Mountains 1 and The Cloudtop 1 is still taken (`OLD_WAYS`), for a room whose
+  deploy lags Convex's.
+- **Mini bosses**: the Big Sky Ray on 2 and the Big Thunderhead on 3. The Big Thunderhead has a star of its own (six
+  bolts at 2.6 and 4.4, a mark of 0.9): grown as the others are, its inner bolts had no room between them.
+- **Quests**: three a map, chained on their own map. The five old ids keep their names, and each asks for its old count
+  of the two kinds on its new map: Counting sheep, Head in the clouds and Silver lining on 2 (lambs and rays), Storm in a
+  teacup and Steal their thunder on 3 (rays and thunderheads). New: Jelly legs, Walking on air and Cloud nine on 1, Eye
+  of the storm on 3. Each pays 1 coin, 9 in all (the five paid 2 each, 10). A quest that was ready still is, and one
+  half done keeps the kills of the two kinds left; only kills on its new map count, and it is claimed there.
+
+  | Quest | Map | Kills | EXP before | EXP now |
+  | --- | --- | --- | --- | --- |
+  | Jelly legs | 1 | 5 jellies, 10 lambs | | 196,965 |
+  | Walking on air | 1 | 10, 20 | | 236,355 |
+  | Cloud nine | 1 | 16, 32 | | 283,625 |
+  | Counting sheep | 2 | 10 lambs, 6 rays | 214,690 | 214,690 |
+  | Head in the clouds | 2 | 18, 12 | 257,630 | 257,630 |
+  | Silver lining | 2 | 24, 16 | 309,155 | 309,155 |
+  | Storm in a teacup | 3 | 18 rays, 9 thunderheads | 370,985 | 255,075 |
+  | Steal their thunder | 3 | 22, 11 | 445,180 | 306,085 |
+  | Eye of the storm | 3 | 32, 16 | | 367,305 |
+
+  Storm in a teacup and Steal their thunder pay less: they are now the first two on their map's ladder, and ask for
+  half the kills (no lambs).
+- **Pace** (`plainsPace.test.ts`, each a branch): against the main road, The Cloudtop 1 is 99.6%, 99.2% and 99.2% at
+  Lv. 70 to 72, The Cloudtop 2 97%, 97% and 107% at 71 to 73, The Cloudtop 3 96% and 98% at 73 and 74.
+- **World map**: the three clouds float in a row in the sea under The Caverns' panel (`SPOTS`), The Cloudtop 1 in the
+  east, joined by puffs of cloud, with "The Cloudtop" under them. A stair of cloud comes down from below The Metro 3's
+  name in its panel to The Cloudtop 1 (`cloudStairOf`); the one up from The Mountains 1 is gone, and so are the two
+  small clouds that stood where the bank is.
+- **Pictures**: `plains-cloudtop-art.mjs` draws all three fields from their layouts; The Cloudtop 3's sky is a little
+  darker. The shared bake (`plains-light.mjs`) changed The Cloudtop 1 (its new gate), The Mountains 1 (no gate glow),
+  The Metro 3 (the stairs' glow) and the two new fields; the mood bake added the two to `cloudAfterglow`. Four new files
+  in an update: 870 on iOS and 873 on Android, of 975.
+- **Older apps**: rounds stay as they were, as a new gate has never raised one. On The Metro 3 a released app doesn't
+  draw the stairs and stands on them for nothing, as at the Terraces' gates. On The Cloudtop 1 the gate it calls "The
+  Mountains 1" takes it down to The Metro 3, which it knows, and the north gate is nowhere for it. On The Mountains 1
+  it still draws the old gate, and standing on it goes nowhere (`olderApp.test.ts`). It doesn't say `cloudtops` when it
+  joins, so Convex puts it in The Garden if its saved place, a poke or where it still is would be The Cloudtop 2 or 3,
+  and a friend there shows as "Elsewhere". It shows the five old quests with their old goals on The Cloudtop 1's signpost, but
+  none of them moves on for it until it updates: they count kills and are claimed only on The Cloudtop 2 and 3, which
+  it can't reach.
+- **Schema**: none. `join` takes an optional `cloudtops`.
+- **Checks**: `plains-cloudtop` (web) walks a Lv. 74 Warrior from The Metro 3 up through The Cloudtop 1 to 3, sees each
+  map's two kinds and mini boss, strikes a thunderhead, and walks back down. `plains-cloudtop` (iOS) photographs each map
+  with its own seeded fighter. `plains-metro-3` sees the stairs, `plains-mountains` that the gate up is gone,
+  `plains-light` lights the new fields and mini bosses, `plains-quest-maps` lists them from The Cloudtop 3 down.
+
+## The Garden's light as built (30 Dec 2026, `feat/garden-light`)
+
+- **One sun**, at the front right, as the props were already shaded: shadows fall to the back left. `worldGround.mjs` paints
+  them into `garden.jpg` from `gardenLayout.ts`, which the game draws the same hedges, trees and stones from.
+- **The distance** (tree line, two hills, sky) is painted by screen row, above `SKYLINE`, as the camera never sees a horizon.
+- **The trees** are The Plains' round tree, mirrored to face this sun: one picture each, where there were 13 shapes. The
+  pond is painted too. The hedges are the same quads with `leaves.png` over their colour (flat on Android).
+- **Everyone's shadow in the World** is `sun-shade.png` turned round (`GroundShade.tsx`). A walk moves it and doesn't draw it
+  again.
+- **The Backyard** is painted the same way (`OUTDOORS`, 30 Dec, `feat/backyard-light`), with the same trees. The coop's and the
+  barn's shadows are drawn, as not everyone has them.
+
+## Shadows as built (30 Dec 2026, `feat/plains-shadows`)
+
+Daniel, 30 Dec: "lighting/design to be more realistic".
+
+- **One sun.** It is in the upper left on every outdoor map, so every shadow falls to the lower right. How long, how dark
+  and what colour is `SUNS` in `scripts/lib/shadowArt.mjs`, one line a map: short on The Beach 1, long in the evening.
+- **Painted in the ground, so they cost nothing to draw.** A tree's shadow is its trunk's streak from the foot, then its
+  crown as far along as the tree is tall (`CROWNS`): clumps of leaves with gaps for the sun, a pine's tiers, a palm's
+  fronds. It is sharp by the trunk and softer further out. Walls throw one as tall as `WALLS` says; water throws none. Shadows that meet don't
+  get darker. A tree's size is in `treeSize.ts` for both the game and the bake.
+- **Indoors** (The Caverns, The Metro, the dungeons) there is no sun: the floor darkens along the walls, and people and
+  monsters keep the round shade under them (`foot-shade.png`).
+- **People, keepers, signposts and monsters** outdoors have `sun-shade.png` (`FootShade.tsx`): darkest where they touch the
+  ground, soft to the lower right. One picture each, as before. A leaping Warrior's stays on the ground.
+
+## Ground, haze and water as built (30 Dec 2026, `feat/plains-ground`)
+
+- **No stripes.** The painted fields have two flat colours in bands. `paintGround` in `scripts/lib/groundArt.mjs` finds the
+  two, brings each row to their mean, and lays warm and cool patches, a fine grain, and blades, ripples or drifts over
+  it (`GROUNDS`, one entry an area). It goes by colour: paths, walls and water keep theirs, but for a pixel that is nearly
+  the ground's own. The Cloudtop has no bands and isn't touched.
+- **Haze.** `plains-mood.mjs` thickens the air round the line where the ground ends (`veil`), in the look's own `air`.
+- **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
+- Everything is in the pictures that were there already: no new file, nothing more to draw.
+
+## Weapons 10% apart (31 Dec 2026, `feat/plains-weapon-ten-percent`)
+
+Daniel, 31 Dec: "make weapon damage not 15% increase but 10% increase". The 15% is the 16% of 24 Dec.
+
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 30-37 (34-41 from 24 Dec), Lv. 30 39-47 (48-57), Lv. 40 51-60
+  (68-79), Lv. 50 66-76 (94-108), Lv. 60 84-95 (128-144), Lv. 70 106-118 (170-190). In the same hands each hits 10%
+  harder than the tier before; each tier is one wider than the last, as before 24 Dec. Every one is a little under the
+  weapon of its level before 24 Dec (33-40 to 108-120), which stepped 14% down to 8%. Up to Lv. 10, and every price, as they were.
+- **Monsters' HP and hits** are as they were (`WEAPONS_BEFORE`). Dungeon monsters' HP follows the weapon of the run's level
+  (`dungeonHp`), so a dungeon takes as many hits as it did.
+- **EXP** (`killExpShare`) moves by 35% of what the weapons changed a fight against those before 24 Dec. These are softer,
+  so a monster from Lv. 20 gives 0.3% to 1.8% more than its `monsterExp`, where it gave 0.5% to 7% less. Quests and the
+  claim ceiling are as they were; the ceiling reads the higher EXP.
+- **Longer fights**, the average class on basic attacks (a hit times the tree's power, as `plainsDamageCurve.test.ts`
+  counts), with the best weapon of the level, against the toughest regular monster at or below it:
+
+  | Lv. | Monster | Hits, from 24 Dec | Hits now | Longer |
+  | --- | --- | --- | --- | --- |
+  | 10 | Pinecone | 4.5 | 4.5 | 0% |
+  | 20 | Deer | 6.1 | 6.4 | 6% |
+  | 30 | Mummy | 7.0 | 7.7 | 9% |
+  | 40 | Tile gecko | 6.4 | 7.2 | 14% |
+  | 50 | Tumbleweed | 5.9 | 6.9 | 18% |
+  | 60 | Quartz tortoise | 6.7 | 8.2 | 23% |
+  | 75 | Fuse sprite | 7.0 | 8.8 | 26% |
+
+  Every level from 11 to 75 stays at 5 to 10 hits on average, but Lv. 26 and 27 at 10.5.
+- **Bosses**, alone at the boss's level on basic attacks that all land, seconds (a party of one of each class in brackets):
+
+  | Boss | Lv. | From 24 Dec | Now |
+  | --- | --- | --- | --- |
+  | Giant Snail | 10 | 26 (6) | 26 (6) |
+  | Giant Monkey | 19 | 89 (20) | 89 (20) |
+  | Giant Bull | 28 | 75 (17) | 79 (18) |
+  | Golem King | 36 | 57 (13) | 61 (14) |
+  | Paper Dragon | 43 | 46 (10.5) | 52 (12) |
+  | Great Yeti | 48 | 43 (10) | 48 (11) |
+  | Sand Wyrm | 63 | 44 (10) | 53 (12) |
+  | Crystal Spider | 66 | 44 (10) | 54 (12) |
+  | Runaway Engine | 76 | 37 (8) | 46 (10.5) |
+
+  Mini bosses are 5% to 27% longer; The Terraces' take 29 s alone, past the 20 to 30 s they were made for.
+- **The pace model** (`plainsPace.test.ts`): Lv. 20 to 75 alone takes 34.6 hours, 32.7 with the weapons of 24 Dec (6% longer).
+  A new weapon's level is now 1% to 7% quicker than the one before (Lv. 30 and 60 1%).
+- **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
+  HP bar and EXP, so those are right on every phone.
+
+## Guests: a monster for every level a map recommends, as built (31 Dec 2026, `feat/plains-every-level`)
+
+Daniel, 31 Dec 2026: "add more monsters that are every level for the different maps". Each regular map's range (its
+`recommended`, on its sign) should have an ordinary monster of each level in it. This first PR fills the gaps that an
+existing monster of the same level suits, from a nearby map, with no new pictures. New monsters for the rest follow.
+
+| Map | Range | Guest, level | From |
+| --- | --- | --- | --- |
+| The Plains 1 | 1-3 | blue snail, 3 | The Plains 2 |
+| The Plains 3 | 6-9 | hedgehog, 6; mushroom, 9 | The Plains 2; The Forest 1 |
+| The Forest 1 | 9-12 | horned mushroom, 12 | The Forest 2 |
+| The Forest 2 | 12-15 | ribboned pig, 15 | The Beach 2 |
+| The Forest 3 | 15-18 | ribboned pig, 15 | The Beach 2 |
+| The Highlands 1 | 18-21 | snake, 18 | The Forest 3 |
+| The Ruins 1 | 23-27 | cairn, 27 | The Highlands 3 |
+| The Ruins 2 | 27-31 | cairn, 27 | The Highlands 3 |
+| The Ruins 3 | 31-35 | gargoyle, 31 | The Ruins 2 |
+| The Mountains 2 | 39-43 | snow penguin, 43 | The Mountains 3 |
+| The Desert 1 | 47-52 | mole, 51 | The Caverns 2 |
+| The Desert 3 | 57-62 | boulder bug, 58; quartz tortoise, 59 | The Caverns 3 and 4; The Caverns 3 |
+| The Caverns 2 | 50-55 | sand worm, 52 | The Desert |
+| The Metro 1 | 65-67 | stalagmite, 65 | The Caverns 4 |
+| The Metro 2 | 67-70 | pigeon, 67 | The Metro 1 |
+
+- **Left out on purpose**: a hawk on The Ruins 1 (Lv. 23) would need the bold circle The Mountains 2 has, since plain red
+  is lost on that ground, and Daniel chose plain red for birds; the suitcase mimic on The Metro 3 (Lv. 73) has a move an
+  app before The Metro 4's round can't draw, and The Metro 3's round can't go up without turning away today's apps.
+  Neither has another monster of its level. Every other gap has none that suits the place (a crab in The Forest 2, a bat
+  on the sunny Highlands, the Terraces' paper creatures in the snow): `plainsNewMonsters.test.ts` lists them, and new
+  monsters take them off that list.
+- **`guests`** on a map (`MapSpec.guests`) names the kinds it lists that live elsewhere. `firstKinds` leaves them out
+  with the monster sets, so `questKillExp`, and so every quest's EXP, is what it was, and no quest asks for a guest. Each
+  guest is listed once, beside the map's own kinds at their old weights doubled where the list was short (The Highlands 1
+  is 4 deer, 2 boars and a snake).
+- **For one person**: #1283's rule (the kinds' least added up and three more) counts each guest's one place, so each guest
+  adds one: The Plains 1 7 (main 6), The Plains 3 10 (8), The Forest 1 9 (8), The Forest 2 8 (7), The Forest 3 9 (8), The
+  Highlands 1 8 (7), The Ruins 1 8 (7), The Ruins 2 10 (9), The Ruins 3 9 (8), The Mountains 2 8 (7), The Desert 1 9 (9),
+  The Desert 3 10 (8), The Caverns 2 11 (10), The Metro 2 9 (8). The Metro 1 keeps an `alone` of 8 (main's 7 and one for
+  the stalagmite); every other `alone` this branch had is gone.
+- **The places for the kind nearest your level go to the map's own kinds** (`nearestKinds` leaves guests out unless they
+  are all a phone can see). A guest keeps its one place. Dealt to guests as well, a guest at your level took three places
+  from a quest's monster: one person's quests came out 2 to 3 times as long on The Highlands 1, The Ruins 2 and 3, The
+  Desert 3 and The Metro 1 and 2. Dealing the first spare place to a guest and the rest to the map's own still made The
+  Metro 2's 52% longer.
+- **Shared with a quest's kind** (the coordinator, 31 Dec 2026): when the kind nearest a person is one no quest on the
+  map asks for, and a quest's kind is within a level of them, the spare places go to the two by turns, the quest's kind
+  first (`turnsFor`); of two quest kinds equally near, the one the map lists most (a quest asks for twice as many of
+  it). Otherwise all go to the nearest, as #1283 made it. Alone on The Highlands 3 at Lv. 25 that is 4
+  bulls and 2 haggises (it was 2 and 4), on The Ruins 2 at Lv. 29 4 mummies and 2 scarabs (2 and 4), on The Plains 2 at
+  Lv. 4 4 blue snails, 2 red snails and 2 ladybugs (2, 2 and 4). Without it, a new monster between two quest monsters'
+  levels took all three places: one person's Highlands 1 quests at Lv. 20, beside #1287's bagpipe, ran 2.6 times as long.
+- **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
+  way), against main at every level of each map's band: at most 12% longer on The Forest 3, The Highlands 1 and 3, The
+  Ruins 2 and 3, The Caverns 2 and 3 and The Metro 1 and 2; up to 20% on The Forest 1 and 2, The Ruins 1 and The Mountains
+  2; 24% on The Plains 1; 29% on The Desert 3 and 31% on The Plains 3 at Lv. 6 (two guests each, whose own kills are the
+  extra). The sharing makes some levels quicker than main: The Plains 2, The Highlands 2, The Mountains 3, The Terraces 3
+  and 4 and The Metro 1 by up to a third, The Mountains 3 by half at Lv. 45.
+- **Prices and drops**: the gargoyle's stone horn is 2 coins (was 1), priced by The Ruins 3 as the mummy's linen wrap
+  is. A guest drops the gear of its own level, so The Plains 1 can drop the Lv. 3 and 6 gear a blue snail drops on The
+  Plains 2; Convex takes it (`mapGearDrops`).
+- **Light**: a lit body for each guest in its new map's look, baked by `scripts/plains-mood.mjs`: 8 new files
+  (`golden-mushroom`, `forest-ribboned-pig`, `highlands-snake`, `ruins-cairn`, `alpine-snow-penguin`, `desert-mole`,
+  `desert3-boulder-bug`, `desert3-quartz-tortoise`); the existing ones came out the same. The Caverns and The Metro
+  aren't painted, so their guests need none.
+- **Pace** (`plainsPace.test.ts`, on main's weapons from #1282): with the guests on the lists, Lv. 31, the first on The
+  Ruins 3, is 5.1% quicker than Lv. 30 (`NEW_MAP_QUICKER` 6%, was 5%); Lv. 23, the first on The Ruins 1, takes 12.1%
+  longer than Lv. 22 (the Ruins test allows 12.5%, was 12%); Lv. 60's weapon is 0.3% quicker than Lv. 59 on The Desert 3
+  (the test allows 0.3%, was 0.5%). Hours a band: Lv. 20 to 30 3.7 (3.6), Lv. 40 to 50 5.5 (5.6).
+- **Older apps**: every guest is a kind they already draw, of a set they know or one the room already hides from them, so
+  nothing changes for them but the monsters they meet. They draw a guest unlit on its new map.
+- **Checks**: `plainsNewMonsters.test.ts` (each guest's rules, and the gaps left); the `plains-metro`, `plains-metro-2`
+  and `plains-caverns-deep` web checks allow the guests.
+
+## Lv. 20, 28 and 32 as built (31 Dec 2026, `feat/plains-monsters-20-28-32`)
+
+The first of the new monsters for the levels no ordinary monster had anywhere (after the guests of
+`feat/plains-every-level`). Lv. 44, 48, 60 and 64 follow.
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bagpipe | 20 | The Highlands 1 | 510, 1,969 | 46-53 | 65 | Pipe reed, 1 coin | `wheeze` | `breath`, 54-61 |
+| Canopic jar | 28 | The Ruins 2 | 1,055, 4,400 | 61-70 | 114 | Painted shard, 1 coin | `rattle` | `star`, 28-32 |
+| Jackal | 32 | The Ruins 3 | 1,240, 5,273 | 68-78 | 151 | Gold collar, 2 coins | `lope` | `charge`, 78-88 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the ordinary monsters a level below and above it on HP (listed and in play), touch and EXP:
+  the bagpipe between the deer and the boar, the canopic jar between the cairn and the scarab, the jackal between the
+  gargoyle and the asp. Spoils at their neighbours' chance, priced by their map. None chases faster than its faster
+  neighbour. Each move hits within the moves of the monsters either side: the bagpipe's drone between the snake's lunge
+  and the boar's charge, the jar's sand between the cairn's pebbles and the scarab's charge, the jackal's charge between
+  the gargoyle's leap and the asp's lunge.
+- **Moves**: existing kinds, none that another ordinary monster on its map has (The Highlands 1: the boar charges and the
+  snake lunges; The Ruins 2: throw, breath, charge, leap and barrage; The Ruins 3: breath, slam, lunge and leap). The
+  bagpipe puffs up for 0.85 s and blasts a cone 2.8 long in front of it, with a little knockback and no chill. The canopic
+  jar winds up for 1 s, then its sand lands in rings at 1.4 and 2.6 along four lines, the first toward you. The jackal
+  crouches for 0.9 s and runs at you along a lane, 1 past where you stood, from 2 to 4.5 off. Walking aside as the mark
+  shows dodges each (tested).
+- **Walks**, each new: the bagpipe waddles without stopping, swaying side to side with its bag puffing a little; the jar
+  hops twice, tipping one way then the other, then rattles in place; the jackal lopes in three low bounds, leaning
+  forward (`tiltsForward`), then stands. Each averages its own speed.
+- **Where**: each listed once beside its map's kinds. For one person #1283's rule counts each one's place: The Highlands 1
+  holds 9 (main 7), The Ruins 2 11 (9) and The Ruins 3 10 (8). Each is one of the map's own kinds, so a lone fighter at
+  its level gets spare places, shared with a quest's kind a level away (Lv. 20: 4 deer, 2 boars and 2 bagpipes). Quests,
+  one person beating whatever is near, against main at every level of the band: The Highlands 1 24% to 27% longer, The
+  Ruins 2 20% to 28%, The Ruins 3 23% to 26%.
+- **Older apps**: set 8 (`MONSTER_SET` 8). A phone on set 7 or less sees none of the three and keeps a full room of the
+  kinds it knows.
+- **Art**: Gemini (Neon, through agy, the tools in `~/.local/share/plains-art-tools/`) drew each monster, its beaten
+  pose and its spoil in the style of the haggis, scarab and gargoyle, on a flat background keyed out. The lit bodies are
+  baked by `scripts/plains-mood.mjs` (`highlandMorning`, `dustyEvening`): 12 new files in all, and the existing lit
+  pictures came out the same. Fable critiqued a contact sheet of each on its map at game size: the jackal, tan on tan sand
+  and puppy-like, became a lean black Anubis jackal; the canopic jar got cooler shading, wider bands and a few bold glyphs
+  so it stands off the sandstone; the bagpipe got a bigger face, and its tartan went red (green was lost on the moor);
+  the beaten bagpipe went flat and the beaten jar's lid got bigger; the reed, the collar (now a broad pectoral collar)
+  and the shard were drawn again so each reads as itself. The first beaten jackal had floppy brown ears and was drawn
+  again on model.
+- **Pace** (`plainsPace.test.ts`): with the canopic jar on The Ruins 2, Lv. 30 there takes a little longer, so Lv. 31,
+  the first on The Ruins 3, is 3.7% quicker than Lv. 30; `NEW_MAP_QUICKER` allows 4% at Lv. 31, as it does for the first
+  level of The Mountains 2, The Desert 1 and 2 and The Metro 4.
+- **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8); the `plains-monster-crowds` iPhone check opens
+  the crowd bench with each map's own kinds (`e2e-plains-dark?scene=bench-spells-<map>`) on The Highlands 1, The Ruins 2
+  and The Ruins 3 and takes a screenshot of each, so every new walk runs on an iPhone.
+
+## Packed monster pictures as built (31 Dec 2026, `feat/plains-packed-art`)
+
+An update holds at most 1,000 files (CI stops at 975), and every level of every map wants about thirty more monsters.
+A new monster's standing picture, beaten picture and spoil now share one sheet, `<monster>-sheet.png`: standing at
+0, beaten at 288 and the spoil at 576, on 736 by 256 (`PACKED` in `litSheets.ts`). A monster costs 1 file and its lit
+bodies, not 3 and its lit bodies.
+
+- **Drawing**: `ArtImage` draws a file as before, or a cell as a clipping view round the whole sheet, laid at a
+  percentage size and moved by a percentage (`PART_STYLES`), the same move the lit sheets make. Every place a monster's
+  or a spoil's picture is drawn takes either: the dropped spoil, the bag and shop tiles, the quest card, the corpse,
+  thrown spoils, the archer's hawk and the native silhouette tint; `MonsterArt` keeps its own animated branch, and the
+  web's silhouette cuts its mask the same way (`partMask`).
+- **Older kinds** keep their own files. Released apps never load a new kind's art: they don't know it, and the room
+  hides it from them.
+- **Baking**: `scripts/plains-mood.mjs` reads a packed monster's cells from its sheet; the lit pictures came out the same.
+- **First packed**: the bagpipe, the canopic jar and the jackal (9 pictures, 3 sheets).
+- **Checks**: `mapMoods.test.ts` (sheet sizes, cell styles and masks); the `plains-packed-art` web check (unlit cells
+  clipped at the sheet's scale, lit maps on their lit bodies, a dropped spoil's cell); `plains-monster-crowds` on
+  iPhone (an unlit map and a dropped spoil); the Outpost buyer's first seeded spoil is a gold collar, so `plains-outpost`
+  shows and sells a packed spoil.

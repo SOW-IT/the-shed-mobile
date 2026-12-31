@@ -47,7 +47,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
-    expect(MINI_MAPS).toHaveLength(24);
+    expect(MINI_MAPS).toHaveLength(26);
   });
 
   test("none comes to The Sunken Temple, and none is among its monsters: its idol and arms are its only bosses", () => {
@@ -78,13 +78,13 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       expect(big.spoil.chance, kind).toBeGreaterThan(plain.spoil.chance);
       expect(big.chaseSpeed, kind).toBeLessThan(plain.chaseSpeed);
     }
-    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(24);
+    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(26);
   });
 
-  test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
+  test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 29 of them hitting it (27 until the weapons of 31 Dec 2026), the rest getting out of its way", (map) => {
     const seconds = secondsToBeat(middle(map), mini(map));
     expect(seconds).toBeGreaterThanOrEqual(17);
-    expect(seconds).toBeLessThanOrEqual(27);
+    expect(seconds).toBeLessThanOrEqual(29);
   });
 
   test.each(MINI_MAPS)("%s: its big hit can be walked out of from the middle of the mark, half a second late, and no two hits kill, in armour of the map's level", (map) => {
@@ -227,13 +227,13 @@ describe("what a mini boss is worth", () => {
     expect(after).toMatchObject({ gained: exp, killsBy: { [plainKind(mini(map))]: 1 }, spoils: { [spoil.id]: 1 } });
   });
 
-  test("hunting one adds no more than about a third to a player's spoils and gear an hour, in The Plains 1 and 2 as elsewhere", () => {
+  test("hunting one adds no more than about a third to a player's spoils and gear an hour, in The Plains 1 and 2 as elsewhere, among the map's own monsters", () => {
     const wait = (MINI_RESPAWN_MIN_MS + MINI_RESPAWN_MAX_MS) / 2000;
     const mostElsewhere = { spoils: 0, gear: 0 };
     const added = MINI_MAPS.map((map) => {
       const level = middle(map);
       const big = MONSTERS[mini(map)];
-      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined);
+      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined && !PLAINS[map].guests?.includes(kind));
       const seconds = kinds.reduce((sum, kind) => sum + secondsToBeat(level, kind) + WALK_S, 0);
       const more = (ordinary: number, once: number) => (wait + once / (ordinary / seconds)) / (wait + secondsToBeat(level, mini(map)) + WALK_S) - 1;
       return { map, spoils: more(kinds.reduce((sum, kind) => sum + MONSTERS[kind].spoil.chance, 0), big.spoil.chance), gear: more(kinds.length, big.loot ?? 1) };
@@ -288,6 +288,6 @@ describe("what a mini boss is worth", () => {
 
 test("a phone that doesn't say it knows them is never shown one, and can't be hurt by one", () => {
   const minis = MINI_MAPS.map(mini);
-  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(24);
+  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(26);
   expect(unseenBy("2.17.231", true, true).filter(isMiniKind)).toEqual([]);
 });

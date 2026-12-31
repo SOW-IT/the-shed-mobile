@@ -12,9 +12,11 @@ It shows on every screen, and **Share** sends one line for each place visited si
   Frames iOS drops while painting, after both are done, aren't seen: if the numbers are good and it still stutters, that is why.
 - **Screen falls in steps.** Reanimated asks iOS for 120, but only for 60 while its own work averages 8 ms a frame or more, and for 30
   from 16 ms (`IOS_DYNAMIC_FRAMERATE_ENABLED`). So 60 can mean just over 8 ms, not 16.
-- **Game probably stops at 60** even on a 120 Hz iPhone: React Native's frame loop doesn't ask iOS for a rate, and others measured 60
-  on an iPhone 14 Pro with no work at all (react-native issue #60216). If a quiet screen reads 120 and 60, that is why, and only
-  **work** then tells how much room is left.
+- **Game takes its beat from the screen on an iPhone** (`src/lib/nextFrame.ios.ts`). React Native's own frame loop doesn't ask iOS
+  for a rate, and others measured 60 on an iPhone 14 Pro with no work at all (react-native issue #60216). Reanimated's loop asks
+  for 120, so each frame is asked for on the UI thread and then run on JS, one at a time. So Game can't go faster than
+  Screen. When Game can't hold 80, it takes every second screen, a steady 60, and tries again after 5 seconds, then less often
+  (`src/lib/framePacer.ts`). Not yet read on a real iPhone. Android and the web use React Native's loop.
 - **Slowest 5%** is the frame time that one frame in twenty is slower than.
 - **Work** is how long JS is busy in a frame, from the readout's own turn in it until JS is idle. A phone can reach 120 only with
   this under 8.3 ms. When JS isn't idle before the next frame, the busy time is shared over the frames it ran through. What runs before that turn isn't counted, so restart the app after turning it on: the readout then goes first.
@@ -162,6 +164,64 @@ layout each frame, but a frame that also writes `zIndex` or a width still does o
 written only when it had to change, for everyone (45% of frames) and then only for those close enough to overlap (17%).
 Medians of three, The Plains 1 lit, 16 monsters and spells: 49.7 for the app with neither, 49.6 with both. Not worth a
 store build.
+
+## A quicker Mac, and what a frame is made of (30 Dec 2026)
+
+Timed on the MacBook, iPhone 17 Pro simulator, release build, at The Caverns 1 unless it says otherwise. It holds 60 a second everywhere, so
+these compare JS work a frame. Medians of two or three rounds, alternating which build went first. The Mac was often busy,
+so each change was also checked by how many instructions the whole app ran a frame, which repeats to within 1 or 2% however
+busy the Mac is (`proc_pid_rusage`). Don't compare these with the tables above: that was a slower Mac.
+
+A party of ten has about 100 views redrawn a frame. JS's time, from `sample`:
+
+- about a fifth is React Native taking in React's changes, half of that Reanimated placing every animated view again;
+- about a sixth was handing places and poses to the UI thread;
+- most of the rest is Hermes running React.
+
+So one React change in a frame costs much of what thirty do: in the walk, where only your own fighter is redrawn, a frame
+with a redraw takes about 3 ms and one without under 1 ms.
+
+| Kept | Where | JS work before | After |
+| --- | --- | --- | --- |
+| Flat shapes straight to the native view (#1248) | Garden Dash, top speed | 9.7 ms | 6.7 ms |
+| Characters straight to the native view (#1268) | Party of ten | 6.63 ms | 6.33 ms |
+| | Four casting | 6.06 ms | 5.87 ms |
+| Garden Dash's corners worked out once (#1269) | Garden Dash, top speed | 6.62 ms | 6.42 ms |
+| A frame's places and poses handed over in one call (#1271) | Party of ten | 6.20 ms | 5.80 ms |
+| | Four casting | 5.74 ms | 5.47 ms |
+
+### React draws at most 60 times a second
+
+`useFrame` skips a frame that comes less than 10 ms after the last one drawn, so it draws every frame at 60 or 90 Hz and every
+second one at 120. `useDrawn` isn't held back: monsters, players, the ground and damage numbers move on every frame. A frame is
+never skipped when a monster, player or effect has come or gone, so nothing vanishes a frame before what replaces it.
+Anything placed by the moving camera must use `useEveryFrame` or sit in a layer that slides. Spells used to be placed by the
+camera, and now slide with the ground.
+
+The simulator can't show 120, so the timing page's clock was run at half speed: each frame then moves the fight on by 8.3 ms, as at 120.
+
+| At 120 Hz | JS work a frame, before | After |
+| --- | --- | --- |
+| Party of ten, boss, spells | 5.19 ms | 3.58 ms |
+| Four casting | 5.49 ms | 3.45 ms |
+| One player, 16 monsters, spells | 3.89 ms | 2.57 ms |
+| Walking | 3.22 ms | 1.82 ms |
+
+That is an average. A frame that is drawn costs as much as before (the slowest 5% stay at about 7.7 ms in the party), and the one after it
+costs little.
+
+### Tried and dropped on 30 Dec
+
+- **Monsters, HP bars and skill effects straight to the native view too:** no difference beyond chance on top of the characters
+  (party 6.33 ms with and without).
+- **A skill's big pictures (`GrandFx`) kept still inside a plain view that moves,** so React leaves each `Image` alone: 6.14 against 6.19 ms in the
+  party, 5.69 against 5.72 with four casting. Chance.
+- **Places packed into one block of numbers:** 5.90 and 5.49 ms, against 5.80 and 5.47 for simply sending them in one call.
+- **Only your own fighter's pose at 60 a second:** 30% off a walk but only 2 to 7% off a fight. Holding back all of React's drawing replaced it.
+- **Already done, though earlier notes list them as open:** other players off the screen are skipped, EXP, heal and loot texts move
+  by transform, and six or more others are posed 15 times a second. All three came with #1119.
+- **Snakes and Doubles** reach about 10 ms only on the frame where the snake steps or the tiles move. From the code, between steps JS is nearly idle and
+  the native driver does the moving, so no motion waits for it. Left alone.
 
 ## Tried and dropped
 

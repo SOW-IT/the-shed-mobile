@@ -20,6 +20,8 @@ import {
   optionalUser,
   roleTitlesForYear,
   rolesOf,
+  userByEmail,
+  directoryUserByEmail,
 } from "./model";
 import { hasSignedIn, lastOnlineAt } from "./presence";
 import { canonicalEmailKey } from "../shared/rollcallImport";
@@ -44,14 +46,8 @@ export const get = query({
     // Someone else's profile opens for staff. The screen says so when this is null.
     if (!isMe && (await optionalProfile(ctx)) === null) return null;
 
-    const user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", email))
-      .first();
-    const dirUser = await ctx.db
-      .query("directoryUsers")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
+    const user = await userByEmail(ctx, email);
+    const dirUser = await directoryUserByEmail(ctx, email);
 
     const byEmail = await ctx.db
       .query("staffProfiles")

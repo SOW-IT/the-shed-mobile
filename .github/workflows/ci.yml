@@ -78,7 +78,7 @@ jobs:
   # A PR's next run waits for the one it replaces to end, so this stops with it. Under always() it went on, or waited
   # for a machine first: 90 of 400 PR runs were replaced, and held the next one up 7 min on average (25 Dec 2026).
   checks:
-    name: Lint, types and the other unit tests
+    name: Lint
     needs: [main-gate]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -120,65 +120,13 @@ jobs:
         with:
           path: node_modules
           key: ${{ steps.packages.outputs.key }}
-      # A pull request runs the tests it can change (scripts/lib/ciUnits.mjs):
-      # 48 of 112 PRs changed nothing in convex/ or shared/, and ran all their
-      # tests, 60% of the test time (25 Dec 2026). Without a plan, the steps
-      # below run everything.
-      - name: Plan the unit tests
-        id: units
+      - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-units.mjs plan
-      # Lint (warnings fail), the Expo versions against the SDK,
-      # knip (no unused files, exports or dependencies) and the typecheck run
-      # in the background while the unit tests run (scripts/ci-alongside.mjs):
-      # the runner has four cores, and one after another they made `ci` the
-      # slowest check on small PRs. Their output is printed by the step after
-      # the tests, one group each.
-      - name: Start lint, Expo versions, knip and typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: >-
-          node scripts/ci-alongside.mjs start
-          "node scripts/ci-units.mjs lint"
-          "EXPO_OFFLINE=1 npx expo install --check"
-          "npx knip"
-          "npx tsc --noEmit"
-      # Coverage only measures convex/ and shared/, but V8's counters slow down
-      # every file they run in (Mini Golf's simulations about 4 times), so the
-      # tests in src/ and scripts/ run in a step of their own without it. Each
-      # step names what it leaves out, so a new folder runs in both, not in
-      # neither (24 Dec 2026: the first step went over its 8 minutes on #1050
-      # with every test passing). The games played out whole carry the tag
-      # "simulation" (vitest.config.ts) and run in a third step, without
-      # coverage: every line is covered without them. On a PR that step runs
-      # only the ones that import something the PR changes; they were half the
-      # test time of a PR that touched no game (25 Dec 2026). main runs all.
-      # A suite that outgrows a limit stops CI and gets looked at, as #1041's
-      # nearly did at 12 minutes.
-      - name: Unit tests, without coverage
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-units.mjs test
-        timeout-minutes: 5
-      # Only the files that carry the tag, as loading every other one to find
-      # none takes longer than the games do. A test that reads a file it
-      # doesn't import can't have the tag: `--changed` follows imports. A
-      # changed package.json or vitest.config.ts runs them all, and an import
-      # of a deleted file fails the typecheck.
-      - name: Simulated games, without coverage
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        env:
-          CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
-        run: |
-          files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \["simulation"\]' convex shared src scripts)"
-          # shellcheck disable=SC2086
-          npx vitest run --tagsFilter=simulation $CHANGED $files
-        timeout-minutes: 5
-      - name: Lint, Expo versions, knip and typecheck
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: node scripts/ci-alongside.mjs wait
+        run: node scripts/ci-units.mjs lint
         timeout-minutes: 10
 
-  backend-tests:
-    name: Backend tests, with the coverage thresholds
+  unit-tests:
+    name: Types, unused code and the unit tests without coverage
     needs: [main-gate]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -213,6 +161,80 @@ jobs:
           RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
         run: '[ "$RESTORED" = true ] || npm ci'
         timeout-minutes: 4
+      # The Expo versions against the SDK,
+      # knip (no unused files, exports or dependencies) and the typecheck run
+      # in the background while the unit tests run (scripts/ci-alongside.mjs):
+      # the runner has four cores, and one after another they made `ci` the
+      # slowest check on small PRs. Their output is printed by the step after
+      # the tests, one group each.
+      - name: Start Expo versions, knip and typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: >-
+          node scripts/ci-alongside.mjs start
+          "EXPO_OFFLINE=1 npx expo install --check"
+          "npx knip"
+          "npx tsc --noEmit"
+      # Coverage only measures convex/ and shared/, but V8's counters slow down
+      # every file they run in (Mini Golf's simulations about 4 times), so the
+      # tests in src/ and scripts/ run in a step of their own without it. Each
+      # step names what it leaves out, so a new folder runs in both, not in
+      # neither (24 Dec 2026: the first step went over its 8 minutes on #1050
+      # with every test passing). The games played out whole carry the tag
+      # "simulation" (vitest.config.ts) and run in a third step, without
+      # coverage: every line is covered without them. On a PR that step runs
+      # only the ones that import something the PR changes; they were half the
+      # test time of a PR that touched no game (25 Dec 2026). main runs all.
+      # A suite that outgrows a limit stops CI and gets looked at, as #1041's
+      # nearly did at 12 minutes.
+      - name: Unit tests, without coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-units.mjs test
+        timeout-minutes: 5
+      - name: Expo versions, knip and typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-alongside.mjs wait
+        timeout-minutes: 10
+
+  backend-tests:
+    name: Backend tests with the coverage thresholds, and the simulated games
+    needs: [main-gate]
+    if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The commit before a pull request's merge.
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit before a PR's merge, for the tests it can change.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
+      - id: install
+        name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
+      # A pull request runs the tests it can change (scripts/lib/ciUnits.mjs):
+      # 48 of 112 PRs changed nothing in convex/ or shared/, and ran all their
+      # tests, 60% of the test time (25 Dec 2026). Without a plan, the steps
+      # below run everything.
       - name: Plan the unit tests
         id: units
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -221,20 +243,35 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}
         run: npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'
         timeout-minutes: 8
+      # Only the files that carry the tag, as loading every other one to find
+      # none takes longer than the games do. A test that reads a file it
+      # doesn't import can't have the tag: `--changed` follows imports. A
+      # changed package.json or vitest.config.ts runs them all, and an import
+      # of a deleted file fails the typecheck.
+      - name: Simulated games, without coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
+        run: |
+          files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \["simulation"\]' convex shared src scripts)"
+          # shellcheck disable=SC2086
+          npx vitest run --tagsFilter=simulation $CHANGED $files
+        timeout-minutes: 5
 
   ci:
-    needs: [main-gate, checks, backend-tests]
+    needs: [main-gate, checks, unit-tests, backend-tests]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: The checks and the backend tests passed
+      - name: The checks and the tests passed
         env:
           CHECKS: ${{ needs.checks.result }}
+          UNITS: ${{ needs.unit-tests.result }}
           BACKEND: ${{ needs.backend-tests.result }}
         run: |
-          echo "checks: $CHECKS, backend tests: $BACKEND"
-          [ "$CHECKS" = "success" ] && [ "$BACKEND" = "success" ]
+          echo "checks: $CHECKS, unit tests: $UNITS, backend tests: $BACKEND"
+          [ "$CHECKS" = "success" ] && [ "$UNITS" = "success" ] && [ "$BACKEND" = "success" ]
 
   # What the web jobs below run for this commit, in one job (it was two):
   # the Web sweep's routes and shards (scripts/sweep-plan.mjs) and, on a pull

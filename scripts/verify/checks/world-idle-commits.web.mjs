@@ -26,19 +26,15 @@
 // `--scenes alone,crowd` picks scenes, and `--profile` saves a CPU profile of
 // the walking scene. Run through verify, they're the environment variables
 // WORLD_IDLE_SECONDS, WORLD_IDLE_SCENES and WORLD_IDLE_PROFILE=1.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, arg, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
+import { menu } from "../../lib/worldSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-idle-commits";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-idle-commits");
+const seed = readSeed();
 const SECONDS = Number(arg("seconds") ?? process.env.WORLD_IDLE_SECONDS ?? 10);
 // Walking and mahjong are measured only when asked for: they aren't judged, a game left at Table 1 by an
 // earlier run changes what sitting there opens, and the run has to fit verify's 5 minutes.
@@ -86,7 +82,6 @@ const COUNT_COMMITS = () => {
   }
 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const results = [];
@@ -108,8 +103,7 @@ const person = async (email, name) => {
   }
 };
 const signIn = async (page, context, email, name) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.waitForFunction(() => document.querySelector('[data-testid="world-title"], [data-testid="mahjong-table"], [data-testid="mahjong-lobby"]'));
   const who = { page, name, context };
@@ -138,17 +132,6 @@ const titled = ({ page }, pattern) =>
     () => true,
     () => false
   );
-const menu = async ({ page }, entry) => {
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  const item = page.getByTestId(`world-menu-${entry}`);
-  if ((await item.count()) > 0) {
-    await item.click();
-    return true;
-  }
-  await page.getByTestId("world-menu-close").click();
-  return false;
-};
 const clickMiddle = async ({ page }, locator) => {
   const box = await locator.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

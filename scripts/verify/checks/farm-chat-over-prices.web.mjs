@@ -10,19 +10,13 @@
 // document.elementFromPoint says what is drawn there.
 // The World's accessible targets don't take clicks themselves (the stage
 // above them does), so a click lands at a target's middle, as a finger would.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-farm-chat-over-prices";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-farm-chat-over-prices");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 30_000;
 // How far behind the phone's clock is put as the line is said (it can misjudge the server's by up to a second), and how
@@ -32,7 +26,6 @@ const WATCH_MS = 2_000;
 // A rerun on the same backend says a new line, so an old bubble can't pass it.
 const LINE = `Has anyone seen how much the plots behind me cost these days ${String(Date.now()).slice(-4)}`;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -115,8 +108,7 @@ const overlaps = () =>
   });
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await id("world-title").waitFor();
   await id("world-me").waitFor({ state: "attached" });
@@ -197,6 +189,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Farm: a chat bubble is drawn over the price tags it overlaps, so the line can be read." : `${failures.length} step(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Farm: a chat bubble is drawn over the price tags it overlaps, so the line can be read.");

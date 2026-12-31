@@ -15,6 +15,7 @@ import { BoardOverGame } from "./BoardOverGame";
 import { useBoardPeek } from "./useInGameLeaderboard";
 import { PICKER_WIDTH } from "./GameCharacter";
 import { useForeground } from "./usePlayingNow";
+import { useSpacedOut } from "./useSpacedOut";
 import { needsLeaveConfirm } from "@/lib/games/leave";
 import { NOT_PAUSED, pauseWhenAway } from "@/lib/games/pause";
 import { useNoSwipeBack } from "@/hooks/useNoSwipeBack";
@@ -59,7 +60,7 @@ const WIDE_MIN_WIDTH =
 
 /** Each game's Go back button. Crossing's, Snakes', Doubles' and Stack's colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" || game === "gnome" ? worldColours[game].goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" || game === "harvest" || game === "gnome" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 
@@ -237,16 +238,19 @@ const useStage = () => {
   return [stage, onLayout] as const;
 };
 
+const STAT_REPAINT_MS = 50;
 
 // The score bar's parts are memoized: the game around them redraws every
 // frame, and without it both buttons and both numbers (toLocaleString is
 // slow) were drawn again each time.
-const Stat = memo(function Stat({ label, value, ink }: { label: string; value: number; ink: string }) {
+const Stat = memo(function Stat({ label, value, ink, live = false }: { label: string; value: number; ink: string; live?: boolean }) {
+  const spaced = useSpacedOut(value, STAT_REPAINT_MS);
+  const shown = live ? spaced : value;
   return (
     <View style={styles.stat}>
       <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
       <Text style={[styles.statValue, { color: ink }]} testID={`game-${label.toLowerCase()}`}>
-        {value.toLocaleString()}
+        {shown.toLocaleString()}
       </Text>
     </View>
   );
@@ -514,7 +518,7 @@ export const GameFrame = ({
           </Text>
           {titleExtra}
         </View>
-        <Stat label="Score" value={score} ink={ink} />
+        <Stat label="Score" value={score} ink={ink} live={phase === "playing" && !session.paused} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
         {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" target={barTarget} /> : null}
       </View>

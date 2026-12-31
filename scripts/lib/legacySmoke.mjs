@@ -129,6 +129,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
       "          timeout: 2000",
       '      - tapOn: "Open"',
     ].join("\n");
+  const anyGame = byId(`games-open-(${games.join("|")})`);
   const lines = [
     `appId: ${app.bundleId}`,
     "---",
@@ -171,7 +172,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
     lines.push(
       `# ${game}`,
       link("games"),
-      ...arrive(byId(`games-open-${games[0]}`)),
+      ...arrive(anyGame),
       "- scrollUntilVisible:",
       "    element:",
       `      id: ${yaml(`games-open-${game}`)}`,
@@ -213,7 +214,7 @@ export const smokeFlow = ({ games, secret, missing = {}, profile = "production" 
       '      - tapOn: "Leave game"'
     );
   });
-  lines.push(link("games"), "- waitForAnimationToEnd:", "    timeout: 3000", ...shot(`${String(games.length + 4).padStart(2, "0")}-games`), ...noErrors(byId(`games-open-${games[0]}`)));
+  lines.push(link("games"), "- waitForAnimationToEnd:", "    timeout: 3000", ...shot(`${String(games.length + 4).padStart(2, "0")}-games`), ...noErrors(anyGame));
   return `${lines.join("\n")}\n`;
 };
 

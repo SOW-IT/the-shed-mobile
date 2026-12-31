@@ -1,42 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { clearWay } from "./plainsGround";
 import { WALK_SPEED } from "./world";
-import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecFor, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecFor, moveSpecOf, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type MonsterKind, type PlainsMap } from "./plains";
+import { fieldAt, monster, START } from "../test/plainsField";
 
 // Daniel, 10 Dec: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
 
-const START = 50_000;
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: START + 60_000,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, m: Monster, target: { x: number; z: number }) => {
-  const field = newField(map, START, 3);
-  addFighter(field, newFighter("target", { level: 40, exp: 0 }, target, START));
-  field.monsters = [m];
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
+const fieldWith = fieldAt(40);
 
 const stepTo = (field: Field, until: number, each?: () => void) => {
   while (field.now + STEP_MS <= until) {
@@ -71,7 +41,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
     expect(moveSpecFor("hawk", { kind: "charge", flyers: true })).toBe(MONSTERS.hawk.move);
     // The room marks every move a flier starts.
     const m = monster("eagle", { x: 3.2, z: 4.2 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
-    const field = fieldWith("mountains2", m, { x: 0, z: 4.2 });
+    const field = fieldWith("mountains2", [{ id: "target", at: { x: 0, z: 4.2 } }], m);
     stepTo(field, START + STEP_MS);
     expect(m.move).toMatchObject({ kind: "dive", flyers: true });
   });
@@ -115,7 +85,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
   test("the bat zig-zags: each leg carries it well round whoever it circles before it turns back, nearer and further off by turns", () => {
     const bat = dive("bat");
     const m = monster("bat", { x: ORBIT_RADIUS, z: -2 }, "target", { aloftSince: START - 2000, nextMoveAt: START + 60_000 });
-    const field = fieldWith("ruins1", m, { x: 0, z: -2 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: -2 } }], m);
     const target = field.fighters.target;
     let last = Math.atan2(m.x - target.x, m.z - target.z);
     let way = 0;
@@ -149,7 +119,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
   test("the bat darts back out once it takes off after a dive, faster than it chases; the hawk climbs away at its usual pace", () => {
     const flown = (kind: MonsterKind) => {
       const m = monster(kind, { x: 0.4, z: -2 }, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 60_000 });
-      const field = fieldWith("ruins1", m, { x: 0, z: -2 });
+      const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: -2 } }], m);
       stepTo(field, START + 100 + TAKEOFF_MS + STEP_MS);
       let path = 0;
       let from = { x: m.x, z: m.z };
@@ -167,7 +137,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
 describe("flight paths in room steps", () => {
   test("a bat banks by at most 18 degrees per 50 ms step, including the turn onto its mark", () => {
     const m = monster("bat", { x: ORBIT_RADIUS, z: -2 }, "target", { heading: Math.PI - 0.01, aloftSince: START - 2000, nextMoveAt: START + 6000 });
-    const field = fieldWith("ruins1", m, { x: 0, z: -2 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: -2 } }], m);
     let last = { ...m };
     let peak = 0;
     const checkTurn = () => {
@@ -212,7 +182,7 @@ describe("flight paths in room steps", () => {
   test("only the eagle circles: the hawk hangs off to one side, the bat zig-zags back and forth, the vulture glides over in passes", () => {
     const swept = (kind: MonsterKind, map: PlainsMap, at: { x: number; z: number }, off: number) => {
       const m = monster(kind, { x: at.x + off, z: at.z }, "target", { aloftSince: START - 2000, nextMoveAt: START + 60_000 });
-      const field = fieldWith(map, m, at);
+      const field = fieldWith(map, [{ id: "target", at: at }], m);
       let last = Math.atan2(m.x - at.x, m.z - at.z);
       let net = 0;
       stepTo(field, START + 8000, () => {
@@ -241,7 +211,7 @@ describe("flight paths in room steps", () => {
     const spec = dive(kind);
     const { map, at, off } = GROUND[kind];
     const m = monster(kind, { x: at.x + off, z: at.z }, "target", { aloftSince: START - 2000, nextMoveAt: START, hp: 100 });
-    const field = fieldWith(map, m, at);
+    const field = fieldWith(map, [{ id: "target", at: at }], m);
     const f = field.fighters.target;
     f.hp = 100_000;
     const points = [{ x: m.x, z: m.z }];
@@ -306,7 +276,7 @@ describe("flight paths in room steps", () => {
   ] as const)("the $kind stays within $furthest units between its attacks, and attacks no more often than before", ({ kind, furthest, every }) => {
     const { map, at } = GROUND[kind];
     const m = monster(kind, { x: at.x + 1, z: at.z }, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 100, restUntil: 0 });
-    const field = fieldWith(map, m, at);
+    const field = fieldWith(map, [{ id: "target", at: at }], m);
     const f = field.fighters.target;
     const begun: number[] = [];
     let far = 0;
@@ -328,7 +298,7 @@ describe("flight paths in room steps", () => {
     const spec = dive("eagle");
     const at = GROUND.eagle.at;
     const m = monster("eagle", { x: at.x + 3.2, z: at.z }, "target", { aloftSince: START - 2000, nextMoveAt: START });
-    const field = fieldWith("mountains2", m, at);
+    const field = fieldWith("mountains2", [{ id: "target", at: at }], m);
     addFighter(field, newFighter("beside", { level: 40, exp: 0 }, { x: at.x - spec.radius - 0.05, z: at.z }, START));
     const hp = field.fighters.beside.hp;
     const hurt: string[] = [];
@@ -359,7 +329,7 @@ describe("flight paths in room steps", () => {
     if (!spec) throw new Error("expected dust");
     const at = metroSpot(4.5);
     const m = monster("lamp-moth", { x: at.x + 4.5, z: at.z }, "target", { nextMoveAt: START, restUntil: 0 });
-    const field = fieldWith("metro2", m, at);
+    const field = fieldWith("metro2", [{ id: "target", at: at }], m);
     const f = field.fighters.target;
     f.hp = 100_000;
     advance(field, START + STEP_MS);
@@ -379,7 +349,7 @@ describe("flight paths in room steps", () => {
   test("chasing, the lamp moth jinks off its line every 260 ms, an erratic zig-zag, and still closes in", () => {
     const at = metroSpot(9);
     const m = monster("lamp-moth", { x: at.x + 9, z: at.z }, "target", { nextMoveAt: START + 60_000, restUntil: 0 });
-    const field = fieldWith("metro2", m, at);
+    const field = fieldWith("metro2", [{ id: "target", at: at }], m);
     const headings: number[] = [];
     stepTo(field, START + 2600, () => {
       if (m.moving) headings.push(m.heading);

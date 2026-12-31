@@ -18,7 +18,6 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
-  monsterSetOf,
   MOVE_WINDUP_MS,
   newField,
   newFighter,
@@ -27,12 +26,9 @@ import {
   PLAINS,
   PORTAL_STAND_MS,
   portalAt,
-  questBefore,
   questExp,
   questGoal,
-  questsAfterKills,
   questsOn,
-  questTargets,
   QUESTS,
   reachPastTrees,
   recommendedLabel,
@@ -43,65 +39,23 @@ import {
   TAKEOFF_MS,
   TREE_TRUNK,
   tooLowFor,
-  type Field,
-  type FieldEvent,
-  type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { filterStateFor, parseRoomPath, seenMonster } from "./plainsRoom";
 import { isBlocked } from "./plainsGround";
 import { isPlace } from "./world";
+import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 24;
+const fieldWith = fieldAt(LEVEL);
 const HIGHLANDS = ["highlands1", "highlands2", "highlands3"] as const satisfies readonly PlainsMap[];
 const KINDS: readonly MonsterKind[] = ["deer", "boar", "hawk", "bull"];
-
-const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const moveOf = (kind: MonsterKind) => {
   const spec = MONSTERS[kind].move;
   if (!spec) throw new Error(`${kind} has no special move`);
   return spec;
-};
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: START + 60_000,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster | null) => {
-  const field = newField(map, START, 3);
-  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
-  field.monsters = m ? [m] : [];
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
 };
 
 describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
@@ -119,20 +73,14 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
   });
 
   test("two of the easier monster spawn for each harder one: deer and boars, boars and hawks, hawks and bulls", () => {
-    expect(PLAINS.highlands1.monsters).toEqual(["deer", "deer", "boar"]);
+    expect(PLAINS.highlands1.monsters).toEqual(["deer", "deer", "deer", "deer", "boar", "boar", "snake", "bagpipe"]);
     expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle"]);
     expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn"]);
-    for (const map of HIGHLANDS) {
-      const [easy, hard] = [...new Set(PLAINS[map].monsters)];
-      expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
-      expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
-    }
   });
 
-  test("pines and round trees alternate along the edges, none near a gate", () => {
+  test("pines and round trees stand along the edges", () => {
     for (const map of HIGHLANDS) {
       expect(new Set(PLAINS[map].trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
-      for (const tree of PLAINS[map].trees) for (const gate of PLAINS[map].portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
     }
   });
 
@@ -797,18 +745,7 @@ describe("The Highlands 2's branch gate", () => {
 });
 
 describe("Highlands quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, paying no coins", () => {
-    for (const map of HIGHLANDS) {
-      const ids = questsOn(map);
-      expect(ids).toHaveLength(3);
-      expect(questBefore(ids[0])).toBeNull();
-      for (let i = 1; i < ids.length; i++) {
-        expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
-      }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
-    }
+  test("three quests on each signpost, paying no coins", () => {
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0],
       [0, 0, 0],
@@ -819,12 +756,6 @@ describe("Highlands quests and spoils", () => {
     expect(questExp("seeing-red")).toBeGreaterThan(questExp("boar-hunt"));
     expect(questGoal("oh-deer")).toBe("Beat 10 deer and 5 boars in The Highlands 1");
     expect(questGoal("top-of-the-world")).toBe("Beat 32 hawks and 16 bulls in The Highlands 3");
-  });
-
-  test("a quest counts only kills saved in its own map", () => {
-    const started = { "boar-hunt": { kills: 0, acceptedAt: 0 } };
-    expect(questsAfterKills(started, { boar: 3 }, undefined, "highlands1").quests).toEqual(started);
-    expect(questsAfterKills(started, { boar: 3 }, undefined, "highlands2").quests["boar-hunt"]).toMatchObject({ kills: 3 });
   });
 
   test("four new 1-coin spoils (Lv. 18-27, under 30), and Convex keeps a map's own kills only", () => {

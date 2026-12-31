@@ -66,6 +66,7 @@ import {
   resolveStaffIdentity,
   rolesOf,
   takeStandInOffHold,
+  userByEmail,
 } from "./model";
 import { staffSearchText, yearSearchContext } from "./orgSearch";
 import { hasSignedIn } from "./presence";
@@ -512,7 +513,7 @@ const assertNotPureRoleReduction = (
     currentRoles.some((r) => !submittedRoles.includes(r));
   if (isPureReduction) {
     throw new ConvexError(
-      "Roles can only be removed from people who are a Head of Department or Head of Division.",
+      "Roles can only be removed from people who are Head of Department or Head of Division.",
     );
   }
 };
@@ -908,10 +909,7 @@ export const listLeavers = query({
     const leavers: { email: string; name: string | null }[] = [];
     for (const row of rows) {
       if (await getProfile(ctx, row.email, args.year)) continue;
-      const user = await ctx.db
-        .query("users")
-        .withIndex("email", (q) => q.eq("email", row.email))
-        .first();
+      const user = await userByEmail(ctx, row.email);
       leavers.push({
         email: row.email,
         name: user?.name ?? directoryNameByEmail.get(row.email) ?? null,
@@ -2276,7 +2274,7 @@ const prefillNextStaffYearHandler = async (ctx: MutationCtx) => {
     `  Budget manager: ${counts.budgetManagers === 1 ? "yes" : "none"}`,
     `  Director threshold: ${counts.directorThresholds === 1 ? "yes" : "none"}`,
     "",
-    `${to} is now ready to configure in The SHED as next staff year after ${from}.`,
+    `${to} is now ready to configure in The SHED as the next staff year after ${from}.`,
     "",
     `Deployment: ${siteUrl}`,
   ].join("\n");

@@ -31,6 +31,7 @@ import {
   optionalEmail,
   optionalProfile,
   requireAdmin,
+  directoryUserByEmail,
 } from "./model";
 import { appUrl } from "./requests";
 import { DAY_MS } from "../shared/datetime";
@@ -67,10 +68,7 @@ type Recipient = { email: string; name: string | null };
 /** A profile's name, else the Google directory's, else the email. */
 async function nameOf(ctx: Ctx, recipient: Recipient): Promise<string> {
   if (recipient.name) return recipient.name;
-  const user = await ctx.db
-    .query("directoryUsers")
-    .withIndex("by_email", (q) => q.eq("email", recipient.email))
-    .first();
+  const user = await directoryUserByEmail(ctx, recipient.email);
   return user?.name?.trim() || recipient.email;
 }
 

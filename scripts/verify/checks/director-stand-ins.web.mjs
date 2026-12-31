@@ -5,19 +5,14 @@
 // confirms it. One who can't be kept is named after the save, and removing one
 // that changed while the question was open says nothing was removed.
 // The check takes its person and their stand-in away at the end.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, finish, outFolder, readSeed } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-director-stand-ins";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-director-stand-ins");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const ON_HOLD = "On hold until an admin confirms it.";
 // Someone only this check knows, so no other check's people change role.
@@ -25,7 +20,6 @@ const PERSON = "stand-ins-check@sow.org.au";
 // Set as a stand-in, then taken off staff.
 const LEAVER = "stand-ins-leaver@sow.org.au";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -183,10 +177,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "A new Director's stand-ins: the admin keeps or removes them before saving, and undecided ones wait in Finance settings."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "A new Director's stand-ins: the admin keeps or removes them before saving, and undecided ones wait in Finance settings.");

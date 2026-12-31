@@ -3,21 +3,15 @@
 // a Lv. 55 player; The Caverns 3 dark with its four crystals, its pale newts, crystal crabs and boulder bug, and a
 // crab's shell taking a hit (a grey number with a shield); The Caverns 2 with its three crystals and a mole under ground
 // as its mound; and The Caverns 2's way up to The Desert 2's sinkhole and back down.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, panInto, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { CAVERNS_DEEP_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-caverns-deep";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-caverns-deep");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 const SMALL_PHONE = { width: 667, height: 375 };
@@ -40,7 +34,7 @@ const MOLE_STAND = 2;
 const SETTLE_MS = 1_500;
 const DRINK_BELOW_HP = 400;
 const POTION_KEY = "1";
-const CAVERNS_2 = { kinds: ["glow-worm", "mole", "pale-newt", "glowcap"], crystals: 3 };
+const CAVERNS_2 = { kinds: ["glow-worm", "mole", "pale-newt", "glowcap", "sand-worm"], crystals: 3 };
 const CAVERNS_3 = { kinds: ["pale-newt", "crystal-crab", "boulder-bug", "quartz-tortoise"], crystals: 4 };
 /**
  * The Caverns 2's way from its start, in the east chamber, to the sinkhole in the middle one's roof, as spots from its
@@ -53,7 +47,6 @@ const TO_SINKHOLE = [
   { x: 16.5, z: 4 },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const email = person(CAVERNS_DEEP_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -87,12 +80,7 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => ({ ...window.seen, hits: window.seen.hits.size, shells: window.seen.shells.size }));
 
@@ -205,8 +193,7 @@ try {
   await context.addInitScript(() => localStorage.setItem("worldPlainsAutoLock", "off"));
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await toGarden(page);
 
@@ -243,7 +230,7 @@ try {
   // The Caverns 2: three crystals, its three kinds, and a mole under ground drawn as its mound.
   await teleport(page, "caverns2", "The Caverns 2");
   const second = await cave(page);
-  await expect(page, `The Caverns 2 has only glow-worms, moles, pale newts and glowcaps, and its mini boss (${second.kinds.join(", ")})`, second.kinds.every((kind) => kind === "big-pale-newt" || CAVERNS_2.kinds.includes(kind)));
+  await expect(page, `The Caverns 2 has only glow-worms, moles, pale newts, glowcaps and sand worms, and its mini boss (${second.kinds.join(", ")})`, second.kinds.every((kind) => kind === "big-pale-newt" || CAVERNS_2.kinds.includes(kind)));
   await expect(page, `The Caverns 2 has three crystals, each on the minimap (${second.crystals}, ${second.marks})`, second.crystals === CAVERNS_2.crystals && second.marks === CAVERNS_2.crystals);
 
   // Up through the sinkhole to The Desert 2, and back down.
@@ -280,6 +267,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains caverns deep: The Caverns 2 and 3 sit in the World map's inset, open at Lv. 55; The Caverns 3 has its four crystals and three kinds and a crab's shell takes a hit; The Caverns 2 has its three crystals and a mole's mound; its sinkhole joins The Desert 2 both ways." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains caverns deep: The Caverns 2 and 3 sit in the World map's inset, open at Lv. 55; The Caverns 3 has its four crystals and three kinds and a crab's shell takes a hit; The Caverns 2 has its three crystals and a mole's mound; its sinkhole joins The Desert 2 both ways.");

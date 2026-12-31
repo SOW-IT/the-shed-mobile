@@ -9,19 +9,13 @@
 // It takes its screenshots of the Leaderboard and the arcade before it checks
 // anything, so a run against the base (verify --before) leaves the same
 // pictures of how they looked.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-leaderboard-hub";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-leaderboard-hub");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 
 const SIZES = [
@@ -29,13 +23,11 @@ const SIZES = [
   { name: "pro-max", viewport: { width: 440, height: 956 } },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
 const signIn = async (page) => {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 };
 
 // Ready for a screenshot: the fonts are in and what just changed has been drawn.
@@ -112,6 +104,24 @@ for (const size of SIZES) {
     };
     await expect("the panel with the hub fits the screen", fits());
     await expect("no sideways scroll with the hub open", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await id("leaderboard-hub-golf").scrollIntoViewIfNeeded();
+    await settle();
+    await shot("golf-row");
+    await id("leaderboard-hub-golf").click();
+    await expect("Mini Golf's row opens its boards in the panel", seen("golf-results-day"));
+    await expect("today's hole says how to win it", seen("golf-prize"));
+    await settle();
+    await shot("golf-today");
+    await expect("with the title in the panel", text("leaderboard-title").then((t) => t === "Mini Golf"));
+    await expect("and Play for it", id("leaderboard-play").getAttribute("aria-label").then((name) => name === "Play Mini Golf"));
+    await page.getByText("18 Holes", { exact: true }).first().click();
+    await expect("each course has its board", id("golf-results-day").waitFor({ state: "hidden", timeout: 5_000 }).then(() => true, () => false));
+    await expect("the panel with golf's boards fits the screen", fits());
+    await expect("golf's empty board says so", page.getByTestId("world-arcade-leaderboard").getByText("No scores yet").last().waitFor({ timeout: 10_000 }).then(() => true, () => false));
+    await settle();
+    await shot("golf-board");
+    await id("world-arcade-leaderboard").waitFor();
+    await page.getByRole("button", { name: "Back to the leaderboard" }).first().click();
     // A board in the panel, then back to the hub and back to the games.
     await id("leaderboard-hub-runner").click();
     await expect("a hub row in the panel opens that game's board there", seen("leaderboard-podium", 30_000));
@@ -261,10 +271,4 @@ for (const size of SIZES) {
 }
 await browser.close();
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Leaderboard hub, at iPhone SE and Pro Max sizes: the hub's rows (leader, your place, coins waiting), a row to its board, swipes and steps between games, back to the hub; the same inside the World's arcade panel, which fits the screen with the World behind; and signed out."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Leaderboard hub, at iPhone SE and Pro Max sizes: the hub's rows (leader, your place, coins waiting), a row to its board, swipes and steps between games, back to the hub; the same inside the World's arcade panel, which fits the screen with the World behind; and signed out.");

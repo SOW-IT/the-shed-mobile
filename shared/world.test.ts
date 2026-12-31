@@ -20,13 +20,11 @@ import {
   HEIGHT_SCALES,
   withHeight,
   BUCKETS,
-  canHear,
   cleanLine,
   clampTarget,
   fullBucket,
   halfWidthAt,
   hash,
-  HEAR_RADIUS,
   EMOTE_IDS,
   EMOTE_TRAY,
   isEmote,
@@ -140,11 +138,6 @@ describe("posAt", () => {
     expect(posAt({ fromX: 1, fromZ: 1, toX: 1, toZ: 1, startedAt: 0, heading: west }, 5).heading).toBe(west);
     expect(posAt({ fromX: 1, fromZ: 1, toX: 1, toZ: 1, startedAt: 0, path: [{ x: 1, z: 1 }], heading: west }, 5).heading).toBe(west);
   });
-});
-
-test("canHear stops at the hearing radius", () => {
-  expect(canHear({ x: 0, z: 0 }, { x: HEAR_RADIUS, z: 0 })).toBe(true);
-  expect(canHear({ x: 0, z: 0 }, { x: HEAR_RADIUS + 0.01, z: 0 })).toBe(false);
 });
 
 describe("clampTarget", () => {
@@ -463,7 +456,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4", "Cloudtop", "Sunken Temple", "Café Cellar", "Dark Quarry", "Terraces 1", "Terraces 2", "Terraces 3", "Terraces 4"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4", "Cloudtop 1", "Sunken Temple", "Café Cellar", "Dark Quarry", "Terraces 1", "Terraces 2", "Terraces 3", "Terraces 4", "Cloudtop 2", "Cloudtop 3"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -512,7 +505,7 @@ describe("places and the pads between them", () => {
       ruins1: ["highlands2", "ruins2"],
       ruins2: ["outpost", "ruins1", "ruins3"],
       ruins3: ["ruins2"],
-      mountains1: ["cloudtop", "mountains2", "outpost"],
+      mountains1: ["mountains2", "outpost"],
       mountains2: ["mountains1", "mountains3", "terraces4"],
       mountains3: ["caverns1", "desert1", "mountains2"],
       desert1: ["desert2", "mountains3"],
@@ -526,9 +519,9 @@ describe("places and the pads between them", () => {
       cavecamp: ["caverns1", "caverns2"],
       metro1: ["desert3", "metro2"],
       metro2: ["metro1", "metro3"],
-      metro3: ["metro2", "metro4"],
+      metro3: ["cloudtop", "metro2", "metro4"],
       metro4: ["metro3"],
-      cloudtop: ["mountains1"],
+      cloudtop: ["cloudtop2", "metro3"],
       temple: ["outpost"],
       cellar: ["cafe"],
       quarry: ["cavecamp"],
@@ -536,6 +529,8 @@ describe("places and the pads between them", () => {
       terraces2: ["terraces1", "terraces3"],
       terraces3: ["terraces2", "terraces4"],
       terraces4: ["mountains2", "terraces3"],
+      cloudtop2: ["cloudtop", "cloudtop3"],
+      cloudtop3: ["cloudtop2"],
     });
     for (const place of PLACES.filter((p) => p !== "beach" && !isDungeonPlace(p))) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -584,7 +579,7 @@ describe("places and the pads between them", () => {
         const byPad = PORTALS[from].some((pad) => pad.to === to);
         const fromGarden = from === "garden" || (FIELD_PLACES as readonly string[]).includes(from);
         const gardenPad = PORTALS.garden.some((pad) => pad.to === to);
-        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3") || (from === "highlands3" && to === "desert1") || (from === "desert1" && to === "highlands3") || (from === "caverns1" && to === "caverns2") || (from === "caverns2" && to === "caverns1");
+        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3") || (from === "highlands3" && to === "desert1") || (from === "desert1" && to === "highlands3") || (from === "caverns1" && to === "caverns2") || (from === "caverns2" && to === "caverns1") || (from === "mountains1" && to === "cloudtop") || (from === "cloudtop" && to === "mountains1");
         const expected = from === to || to === "garden" || to === HOME || byPad || oldGate || (fromGarden && (to === "beach" || gardenPad));
         expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(expected);
       }
@@ -652,7 +647,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(86);
+    expect(pairs).toBe(90);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

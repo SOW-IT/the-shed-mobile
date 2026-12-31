@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { isMasteryId, MASTERIES, MASTERY_IDS, masteryCooldown, masteryOver, type Mastered, type MasteryId } from "./plainsMasteries";
+import { isMasteryId, MASTERIES, MASTERY_IDS, masteriesOver, masteryCooldown, type Mastered, type MasteryId } from "./plainsMasteries";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
@@ -92,7 +92,7 @@ type JobSkillRow = {
   splash?: Scale;
   /** How many times it lands, for a skill that pulses: Warp's wormhole, Sanctuary's circle, Falling Star's one arrow, and the most volleys of an Arrow Storm. */
   pulses?: number;
-  /** How far a pulse drags a monster toward its middle (Warp), in units. */
+  /** How far a pulse drags a monster towards its middle (Warp), in units. */
   pull?: number;
   /** What it soaks up on each fighter it covers (Guardian Light), in HP, and for how long. */
   shield?: Scale;
@@ -170,6 +170,8 @@ type JobSkillRow = {
   /** A monster a burst kills bursts again, once, at this share (Chain Reaction). */
   chain?: number;
   heal?: Scale;
+  steal?: number;
+  stealCap?: number;
   radius?: Scale;
   reach?: Scale;
   distance?: Scale;
@@ -251,12 +253,12 @@ export const JOB_SKILL_TABLE = {
   tripleclaw: { job: "mage", name: "Triple Claw", blurb: "Three quick claw swipes at your locked or closest monster in reach.", from: "twinclaw", charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 800, hitsAtMs: [200, 420, 640], damage: [1.1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   fireball: { job: "mage", name: "Fireball", blurb: "A ball of fire at your locked or closest monster in reach. It bursts on the monster it hits, and the monsters around that one take a smaller hit.", from: "twinclaw", charge: false, cooldownMs: [4200, 0], lastsMs: 800, hitsAtMs: [550], damage: [3.1, 0.1111], splash: [1.2, 0.1556], radius: [1.5, 0.0556], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
   // Blink's and Group Heal's upgrades keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 10500 shows 13.65 s.
-  warp: { job: "mage", name: "Warp", blurb: "Blink further and leave a wormhole where you stood. It drags the monsters on it toward its middle and hurts them a little each pulse.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 50, damage: [0.1, 0.01111], radius: [1.6, 0.0667], distance: blinkDistance(5, 0.0556), moveMs: 50, pulses: 6, pull: 0.6, stunMs: RANGED_STUN_MS },
+  warp: { job: "mage", name: "Warp", blurb: "Blink further and leave a wormhole where you stood. It drags the monsters on it towards its middle and hurts them a little each pulse.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 50, damage: [0.1, 0.01111], radius: [1.6, 0.0667], distance: blinkDistance(5, 0.0556), moveMs: 50, pulses: 6, pull: 0.6, stunMs: RANGED_STUN_MS },
   novastep: { job: "mage", name: "Nova Step", blurb: "Blink further and burst where you land, hitting every monster around you. Nothing can touch you for a moment.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [1.5, 0.1], radius: [1.5, 0.0556], distance: blinkDistance(5, 0.0556), safeMs: [400, 33.3333], moveMs: 50, knockback: 0.6 },
   sanctuary: { job: "mage", name: "Sanctuary", blurb: "Hold and aim with the stick, let go to lay a healing circle there. It stays 6 seconds and heals you, and everyone else in it twice as much, each second.", from: "groupheal", set: 2, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [12, 1.3333], radius: [3.4, 0.0667], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6 },
-  guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
+  guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal yourself, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face, past a wall if there is ground beyond it. The walls of The Ruins 3, The Mountains 3, The Caverns 4, The Metro 4 and party dungeons stop it.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: blinkDistance(3.5, 0.15), moveMs: 50 },
-  groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal yourself, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   // The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the sixth round: one under each upgrade, opened at
   // its upgrade's rank 5. Rank 1 to 5 is old rank 2 to 10, so each scale is [rank 1 - step, step] with step = (rank 5 - rank 1) / 8.
   // Claw Barrage's cooldown falls from 5.1 s to 4.9 s (3923.1 to 3769.2 before `longerCooldown`); the rest keep their upgrade's.
@@ -313,21 +315,21 @@ export const JOB_SKILL_TABLE = {
   // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
   // before `longerCooldown`; the rest keep their upgrade's at rank 5. Twin Shadows' "+130% to +160%" is what each primed
   // stab adds to a critical hit's multiplier, as Shadow Step's `primed`.
-  flurry: { job: "rogue", name: "Flurry", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it five times.", from: "triplestab", set: 8, charge: true, cooldownMs: [4711.54, -19.231], lastsMs: 800, hitsAtMs: [140, 280, 420, 560], damage: [0.99125, 0.00875], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.15, stunMs: FLURRY_STUN_MS },
+  flurry: { job: "rogue", name: "Flurry", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it five times. The stabs heal you for a share of the damage they deal.", from: "triplestab", steal: 0.12, stealCap: 0.04, set: 8, charge: true, cooldownMs: [4711.54, -19.231], lastsMs: 800, hitsAtMs: [140, 280, 420, 560], damage: [0.99125, 0.00875], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.15, stunMs: FLURRY_STUN_MS },
   assassinate: { job: "rogue", name: "Assassinate", blurb: "Vanish and reappear behind your locked or closest monster in reach for one deadly stab, most likely a critical hit. If it kills, Assassinate is ready again at once.", from: "backstab", set: 8, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [3.25625, 0.04375], critChance: [0.7375, 0.0125], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
   twinshadows: { job: "rogue", name: "Twin Shadows", blurb: "A quick sidestep that nothing can touch for a moment. Your next two stabs within a few seconds are sure critical hits, and hit harder still.", from: "shadowstep", set: 8, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [687.5, 12.5], moveMs: 150, primeMs: [2150, 50], primed: [0.3875, 0.0125], primes: 2 },
   smokescreen: { job: "rogue", name: "Smoke Screen", blurb: "A quick sidestep into a big cloud of smoke that stays. Every player inside it is lost to the monsters chasing them. A boss is never fooled.", from: "smokebomb", set: 8, charge: false, cooldownMs: [6346.15, -192.31], lastsMs: 150, distance: [1.8, 0], safeMs: [700, 0], moveMs: 150, radius: [2.875, 0.125], cloudMs: [3750, 250] },
   cyclone: { job: "rogue", name: "Cyclone", blurb: "Spin with your knives out and keep moving, hitting every monster all around you five times.", from: "bladestorm", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 1200, hitsAtMs: [150, 400, 650, 900, 1150], damage: [0.6225, 0.0175], radius: [3.8, 0], knockback: 0.1, pace: 0.6, stunMs: CYCLONE_STUN_MS },
-  barbedvolley: { job: "rogue", name: "Barbed Volley", blurb: "Throw a fan of barbed daggers far ahead of you. The next hit on each monster it struck, from anyone, tears the barb out for more.", from: "daggervolley", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.2625, 0.0375], reach: [5.5, 0], halfAngle: 0.6, knockback: 0.4, barb: [0.2, 0.05], barbMs: 5000 },
+  barbedvolley: { job: "rogue", name: "Barbed Volley", blurb: "Throw a fan of barbed daggers far ahead of you. The next hit on each monster it struck, from anyone, tears the barb out for more damage.", from: "daggervolley", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.2625, 0.0375], reach: [5.5, 0], halfAngle: 0.6, knockback: 0.4, barb: [0.2, 0.05], barbMs: 5000 },
   // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
   // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown starts at Dodge's rank 5 (2.6 s) and falls to Dodge's rank 10 (2 s), and its primed window grows from 1.2 s to 2 s.
-  triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times.", from: "twinstab", set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
-  backstab: { job: "rogue", name: "Backstab", blurb: "Vanish and reappear behind your locked or closest monster in reach for one giant stab, far more likely than a stab to land as a critical hit.", from: "twinstab", set: 4, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.8, 0.038889], critChance: [0.4, 0.033333], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
+  triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times. The stabs heal you for a share of the damage they deal.", from: "twinstab", steal: 0.1, stealCap: 0.035, set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
+  backstab: { job: "rogue", name: "Backstab", blurb: "Vanish and reappear behind your locked or closest monster in reach for one giant stab, far more likely than a normal stab to land as a critical hit.", from: "twinstab", set: 4, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.8, 0.038889], critChance: [0.4, 0.033333], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
   shadowstep: { job: "rogue", name: "Shadow Step", blurb: "A quick sidestep that nothing can touch for a moment. Your next stab within a second or two is a sure critical hit, and hits harder still.", from: "dodge", set: 4, charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, primeMs: [1200, 88.8889], primed: [0.5, 0.077778] },
   smokebomb: { job: "rogue", name: "Smoke Bomb", blurb: "A quick sidestep in a burst of smoke that nothing can touch for a moment. The monsters chasing you lose you until the smoke clears or you hit them. A boss is never fooled.", from: "dodge", set: 4, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, lostMs: [1500, 166.6667] },
   bladestorm: { job: "rogue", name: "Blade Storm", blurb: "Spin with your knives out, hitting every monster all around you three times.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 700, hitsAtMs: [150, 330, 510], damage: [0.6, 0.038889], radius: [3.1, 0.055556], knockback: 0.3, stunMs: MELEE_STUN_MS },
   daggervolley: { job: "rogue", name: "Dagger Volley", blurb: "Throw a fan of daggers far ahead of you, hitting every monster in it.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [1.4, 0.088889], reach: [4.5, 0.11111], halfAngle: 0.6, knockback: 0.4 },
-  twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
+  twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice. The stabs heal you for a share of the damage they deal.", charge: true, steal: 0.08, stealCap: 0.03, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
   // Dodge (Daniel, 9 Dec 2026: "dodge should start with more cooldown") stores 2307.6923 falling 85.4701 a rank: 3 s at rank 1, 0.11 s less a rank, 2 s at rank 10.
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2307.6923, -85.4701], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
@@ -365,6 +367,9 @@ export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
 export const JOB_SKILL_IDS = Object.keys(JOB_SKILL_TABLE) as JobSkillId[];
 export const isJobSkillId = (id: unknown): id is JobSkillId => typeof id === "string" && Object.hasOwn(JOB_SKILL_TABLE, id);
 export const jobSkillRow = (id: JobSkillId): JobSkillRow => JOB_SKILL_TABLE[id];
+export const stealOf = (skill: CastSkill | undefined) => (skill !== undefined && isJobSkillId(skill) ? (jobSkillRow(skill).steal ?? 0) : 0);
+export const stealCapOf = (skill: CastSkill | undefined) => (skill !== undefined && isJobSkillId(skill) ? (jobSkillRow(skill).stealCap ?? 0) : 0);
+export const capPercent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 
 /** The class skill an upgrade comes from, or undefined for a class skill itself. */
 export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
@@ -390,7 +395,7 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
  * upgrades and layer 3s; round 11 the Archer's, Hawk Companion; round 12 the Rogue's, Shadow Clone.
  */
-export const UPGRADE_SET = 14;
+export const UPGRADE_SET = 15;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -1054,7 +1059,13 @@ export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Jo
   if (Array.isArray(rawRanks)) {
     const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES, ...JOB_MASTERIES });
     const kept = withUpgrades(all.filter((entry) => isJobSkillId(entry.id) && !isUpgradeEntry(entry)), all.filter(isUpgradeEntry), JOB_SKILL_MAX);
-    return [...kept, ...all.filter(({ id }) => isMasteryId(id) && jobSkillLevel(kept, MASTERIES[id].from) >= JOB_SKILL_MAX)];
+    const chosen = new Set<JobSkillId>();
+    const masteries = all.filter(({ id }) => {
+      if (!isMasteryId(id) || chosen.has(MASTERIES[id].from) || jobSkillLevel(kept, MASTERIES[id].from) < JOB_SKILL_MAX) return false;
+      chosen.add(MASTERIES[id].from);
+      return true;
+    });
+    return [...kept, ...masteries];
   }
   return fromOldRanks(rawSkills, rawUpgrades, job).map(({ id, level }) => ({ id, level: Math.min(JOB_SKILL_MAX, level) }));
 };
@@ -1166,10 +1177,12 @@ export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): Upgrade
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
 };
 
+export const masteryTaken = (learned: LearnedJobSkills, from: JobSkillId): MasteryId | undefined => masteriesOver(from).find((id) => jobSkillLevel(learned, id) > 0);
 export const masteryState = (learned: LearnedJobSkills, id: MasteryId): UpgradeState => {
   const { from } = MASTERIES[id];
   if (upgradeState(learned, from) === "closed") return "closed";
-  if (jobSkillLevel(learned, id) > 0) return "taken";
+  const taken = masteryTaken(learned, from);
+  if (taken !== undefined) return taken === id ? "taken" : "closed";
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
 };
 export const canRaiseMastery = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: MasteryId) => {
@@ -1201,7 +1214,7 @@ const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => 
 /** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
 const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
   const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
-  const mastery = masteryOver(id);
+  const mastery = masteryTaken(learned, id) ?? masteriesOver(id)[0];
   const above = mastery === undefined ? 0 : JOB_SKILL_MAX - jobSkillLevel(learned, mastery);
   return JOB_SKILL_MAX - jobSkillLevel(learned, id) + above + (next === undefined ? 0 : ranksLeftBelow(learned, next));
 };
@@ -1216,7 +1229,7 @@ export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSki
  */
 export const pathReset = (learned: LearnedJobSkills, id: TreeId): { learned: LearnedJobSkills; coins: number; points: number; gone: TreeId[] } | null => {
   if ((!isMasteryId(id) && upgradeFrom(id) === undefined) || jobSkillLevel(learned, id) === 0) return null;
-  const under = isMasteryId(id) ? [] : [id, ...upgradesOf(id)].flatMap((one) => masteryOver(one) ?? []);
+  const under = isMasteryId(id) ? [] : [id, ...upgradesOf(id)].flatMap(masteriesOver);
   const gone = [id, ...(isMasteryId(id) ? [] : upgradesOf(id)), ...under].filter((one) => jobSkillLevel(learned, one) > 0);
   const points = gone.reduce((sum, one) => sum + jobSkillLevel(learned, one), 0);
   return { learned: learned.filter((entry) => !gone.some((one) => one === entry.id)), coins: PATH_RESET_COINS * gone.length, points, gone };
@@ -1251,8 +1264,9 @@ export const basicNumbers = (job: Job) => {
 };
 
 export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
-  const cooldown = `${jobCooldownOf(id, rank) / 1000} s cooldown`;
   const percent = (share: number) => `${Math.round(share * 100)}%`;
+  const steals = stealOf(id) > 0 ? `heals you ${percent(stealOf(id))} of it, up to ${capPercent(stealCapOf(id))} of your max HP a use, ` : "";
+  const cooldown = `${steals}${jobCooldownOf(id, rank) / 1000} s cooldown`;
   if (id === "groupheal") {
     const full = healCircle(rank, Infinity);
     return `Heals you ${full.amount} HP and others ${full.others} HP in ${full.radius.toFixed(1)} units, ${cooldown}`;

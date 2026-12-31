@@ -1,39 +1,26 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { KIT_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-quest-maps";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-quest-maps");
 const TIMEOUT_MS = 60_000;
 const HERE = "forest1";
-const TOP_DOWN = ["cloudtop", "metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const TOP_DOWN = ["cloudtop3", "cloudtop2", "cloudtop", "metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const intoForest = async (viewport) => {
   const page = await (await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(KIT_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(KIT_PERSON).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
@@ -71,10 +58,19 @@ const fits = (page, id) =>
     });
     return title !== null && title.scrollWidth <= title.clientWidth && inside;
   }, id);
-const inView = async (page, testId, viewport) => {
-  const box = await page.getByTestId(testId).boundingBox();
-  return box !== null && box.y >= 0 && box.y + box.height <= viewport.height;
-};
+const SCROLLED_WITHIN_MS = 3000;
+const inView = (page, testId, viewport) =>
+  page
+    .waitForFunction(
+      ({ id, height }) => {
+        const header = document.querySelector(`[data-testid="${id}"]`);
+        const box = header?.getBoundingClientRect();
+        return box !== undefined && header.checkVisibility({ visibilityProperty: true }) && box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= height;
+      },
+      { id: testId, height: viewport.height },
+      { timeout: SCROLLED_WITHIN_MS },
+    )
+    .then(() => true, () => false);
 
 try {
   const page = await intoForest(PORTRAIT);
@@ -143,6 +139,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Quests tab: maps from the highest down, the map you're on open and in view, done counts, a ready badge, claimed quests' kills, and maps that open and close." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Quests tab: maps from the highest down, the map you're on open and in view, done counts, a ready badge, claimed quests' kills, and maps that open and close.");

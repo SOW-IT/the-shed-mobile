@@ -56,8 +56,8 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { LEECH_EVERY_MS, masteryLeech, masteryMend, masteryPower, MEND_EVERY_MS, MEND_RADIUS, type Mastered } from "./plainsMasteries";
-import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { BESIDE, BLESS_EVERY_MS, BLESS_MS, BLESS_RADIUS, EMBER_EVERY_MS, EMBER_TICKS, EXPOSE_MS, LEECH_EVERY_MS, masteryPower, perkOf, type Mastered } from "./plainsMasteries";
+import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf, stealCapOf, stealOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -70,9 +70,10 @@ import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop2", "cloudtop3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
+export const isCloudtop = (map: PlainsMap) => areaOf(map) === "cloudtop";
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
 export { FENCE_Z, FIELD_TOP };
@@ -201,9 +202,9 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
+type ListedKind = "bagpipe" | "canopic-jar" | "jackal" | "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
-type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "blossom-hare" | "lantern-keeper" | "drum-panda";
+type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "sky-ray" | "thunderhead" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
 export type MonsterKind = ListedKind | MiniKind;
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -275,8 +276,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind";
+export type SpoilId = "pipe-reed" | "painted-shard" | "gold-collar" | "scarab-shell" | "stone-horn" | "asp-fang" | "grey-feather" | "mop-head" | "jelly-tendril" | "dry-twig" | "glow-spores" | "cactus-fruit" | "amethyst" | "desert-glass" | "cave-pearl" | "thistle-burr" | "oatcake" | "mossy-pebble" | "oiled-paper" | "rice-dumpling" | "frozen-fish" | "carrot-nose" | "pine-nut" | "lily-pad" | "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust" | "tumble" | "spring" | "twirl" | "pogo" | "slide" | "heave" | "bristle" | "lollop" | "totter" | "drift" | "bob" | "plod" | "trundle" | "whirl" | "creep" | "strut" | "slosh" | "pulse" | "skitter" | "flap" | "sidewind" | "wheeze" | "rattle" | "lope";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -1935,6 +1936,45 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     gait: "sidewind",
     move: { kind: "lunge", windupMs: 850, flightMs: 300, gapMs: { min: 5000, max: 8000 }, triggerRange: 3, reach: 3, radius: 0.7, damage: { min: 82, max: 93 }, knockback: 1.2, recoverMs: 700 },
   },
+  bagpipe: {
+    name: "Bagpipe",
+    plural: "bagpipes",
+    level: 20,
+    hp: 510,
+    touch: { min: 46, max: 53 },
+    exp: monsterExp(20),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.55,
+    spoil: { id: "pipe-reed", chance: 0.025 },
+    gait: "wheeze",
+    move: { kind: "breath", windupMs: 850, flightMs: 150, gapMs: { min: 8000, max: 12000 }, triggerRange: 2.6, reach: 2.8, radius: 2.8, cone: 0.5, damage: { min: 54, max: 61 }, knockback: 0.4 },
+  },
+  "canopic-jar": {
+    name: "Canopic jar",
+    plural: "canopic jars",
+    level: 28,
+    hp: 1055,
+    touch: { min: 61, max: 70 },
+    exp: monsterExp(28),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.42,
+    spoil: { id: "painted-shard", chance: 0.025 },
+    gait: "rattle",
+    move: { kind: "star", windupMs: 1000, flightMs: 350, gapMs: { min: 6000, max: 9000 }, triggerRange: 3, reach: 3, radius: 0.65, damage: { min: 28, max: 32 }, knockback: 0.6, rays: { count: 4, at: [1.4, 2.6] } },
+  },
+  jackal: {
+    name: "Jackal",
+    plural: "jackals",
+    level: 32,
+    hp: 1240,
+    touch: { min: 68, max: 78 },
+    exp: monsterExp(32),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "gold-collar", chance: 0.025 },
+    gait: "lope",
+    move: { kind: "charge", windupMs: 900, flightMs: 400, gapMs: { min: 6000, max: 9000 }, triggerRange: 4.5, minRange: 2, reach: 4.5, past: 1, radius: 0.7, damage: { min: 78, max: 88 }, knockback: 1, recoverMs: 700 },
+  },
   "tile-gecko": {
     name: "Tile gecko",
     plural: "tile geckos",
@@ -2066,6 +2106,14 @@ export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
   "lamp-moth": { map: "metro2", name: "Big Lamp Moth", times: 2.25, pays: 2 },
   "track-cricket": { map: "metro3", name: "Big Track Cricket", times: 2.25, pays: 2.1 },
   "cloud-lamb": { map: "cloudtop", name: "Big Cloud Lamb", times: 2.25, pays: 2.1 },
+  "sky-ray": { map: "cloudtop2", name: "Big Sky Ray", times: 2.25, pays: 2.1 },
+  thunderhead: {
+    map: "cloudtop3",
+    name: "Big Thunderhead",
+    times: 2.25,
+    pays: 2.1,
+    move: { kind: "star", windupMs: 1350, flightMs: 350, gapMs: { min: 5000, max: 7500 }, triggerRange: 4.25, reach: 4.4, radius: 0.9, damage: { min: 216, max: 239 }, knockback: 1.3, rays: { count: 6, at: [2.6, 4.4] } },
+  },
 };
 const MINI_OF = Object.keys(MINI_BOSSES) as MiniOf[];
 const PLAIN_OF = new Map<MonsterKind, MiniOf>(MINI_OF.map((of) => [`big-${of}`, of]));
@@ -2228,8 +2276,8 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
 };
 
 /** The monsters a phone can't draw: those newer than its version, and the bosses and mini bosses it didn't say it knows in its hello. */
-export const MONSTER_SET = 7;
-const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7 };
+export const MONSTER_SET = 8;
+const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1, pinecone: 2, "tree-frog": 2, "snow-penguin": 3, snowman: 3, "paper-parasol": 3, dango: 3, thistle: 4, haggis: 4, cairn: 4, tumbleweed: 5, glowcap: 5, "prickly-pear": 5, "quartz-tortoise": 5, "dust-devil": 5, stalagmite: 5, pigeon: 6, "mop-bucket": 6, "sky-jelly": 6, scarab: 7, gargoyle: 7, asp: 7, bagpipe: 8, "canopic-jar": 8, jackal: 8 };
 export const SET_KINDS = Object.keys(MONSTER_SETS) as MonsterKind[];
 export const monsterSetOf = (kind: MonsterKind) => MONSTER_SETS[kind] ?? 0;
 export const unseenBy = (version: string | undefined, saysBosses = false, saysMinis = false, monsterSet = 0): MonsterKind[] =>
@@ -2404,6 +2452,21 @@ const FLAP_LEAN = 9;
 const SIDEWIND_MS = 1400;
 const SIDEWIND_SURGE = 0.6;
 const SIDEWIND_SWAY = 6;
+const WHEEZE_MS = 1500;
+const WHEEZE_SURGE = 0.3;
+const WHEEZE_SWAY = 6;
+const WHEEZE_PUFF = 0.08;
+const RATTLE_MS = 1700;
+const RATTLE_STEPS: readonly (readonly [number, number])[] = [[0, 0.2], [0.28, 0.48]];
+const RATTLE_ON = RATTLE_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
+const RATTLE_LIFT = 0.22;
+const RATTLE_LEAN = 6;
+const RATTLE_SHAKE = { from: 0.55, to: 0.85, tilt: 4, shakes: 5 };
+const LOPE_MS = 1300;
+const LOPE_STEPS: readonly (readonly [number, number])[] = [[0, 0.16], [0.2, 0.36], [0.4, 0.56]];
+const LOPE_ON = LOPE_STEPS.reduce((sum, [from, to]) => sum + to - from, 0);
+const LOPE_LIFT = 0.2;
+const LOPE_LEAN = 8;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 const stepAt = (steps: readonly (readonly [number, number])[], phase: number) => {
@@ -2465,6 +2528,9 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "skitter") return stepAt(SKITTER_STEPS, gaitPhase(SKITTER_MS, id, now)) ? 1 / SKITTER_ON : 0;
   if (gait === "flap") return stepAt(FLAP_STEPS, gaitPhase(FLAP_MS, id, now)) ? 1 / FLAP_ON : 0;
   if (gait === "sidewind") return 1 + SIDEWIND_SURGE * Math.sin(4 * Math.PI * gaitPhase(SIDEWIND_MS, id, now));
+  if (gait === "wheeze") return 1 + WHEEZE_SURGE * Math.sin(4 * Math.PI * gaitPhase(WHEEZE_MS, id, now));
+  if (gait === "rattle") return stepAt(RATTLE_STEPS, gaitPhase(RATTLE_MS, id, now)) ? 1 / RATTLE_ON : 0;
+  if (gait === "lope") return stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now)) ? 1 / LOPE_ON : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -2574,6 +2640,15 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "flap") {
     const step = stepAt(FLAP_STEPS, gaitPhase(FLAP_MS, id, now));
     return step ? FLAP_LIFT * Math.sin(Math.PI * step.through) : 0;
+  }
+  if (gait === "wheeze") return WHEEZE_PUFF * Math.abs(Math.sin(2 * Math.PI * gaitPhase(WHEEZE_MS, id, now)));
+  if (gait === "rattle") {
+    const step = stepAt(RATTLE_STEPS, gaitPhase(RATTLE_MS, id, now));
+    return step ? RATTLE_LIFT * Math.sin(Math.PI * step.through) : 0;
+  }
+  if (gait === "lope") {
+    const step = stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now));
+    return step ? LOPE_LIFT * Math.sin(Math.PI * step.through) : 0;
   }
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
@@ -2698,6 +2773,18 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     return step ? FLAP_LEAN * Math.sin(2 * Math.PI * step.through) : 0;
   }
   if (gait === "sidewind") return SIDEWIND_SWAY * Math.sin(2 * Math.PI * gaitPhase(SIDEWIND_MS, id, now));
+  if (gait === "wheeze") return WHEEZE_SWAY * Math.sin(2 * Math.PI * gaitPhase(WHEEZE_MS, id, now));
+  if (gait === "rattle") {
+    const phase = gaitPhase(RATTLE_MS, id, now);
+    const step = stepAt(RATTLE_STEPS, phase);
+    if (step) return (step.index === 0 ? 1 : -1) * RATTLE_LEAN * Math.sin(Math.PI * step.through);
+    const shake = (phase - RATTLE_SHAKE.from) / (RATTLE_SHAKE.to - RATTLE_SHAKE.from);
+    return shake >= 0 && shake < 1 ? RATTLE_SHAKE.tilt * Math.sin(2 * Math.PI * RATTLE_SHAKE.shakes * shake) * (1 - shake) : 0;
+  }
+  if (gait === "lope") {
+    const step = stepAt(LOPE_STEPS, gaitPhase(LOPE_MS, id, now));
+    return step ? LOPE_LEAN * Math.sin(Math.PI * step.through) : 0;
+  }
   if (gait === "sway") {
     const phase = gaitPhase(SWAY_MS, id, now);
     return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
@@ -2717,7 +2804,7 @@ export const pulseRise = (lift: number) => {
 };
 export const tiltsForward = (gait: string) => {
   "worklet";
-  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap";
+  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod" || gait === "strut" || gait === "slosh" || gait === "pulse" || gait === "skitter" || gait === "flap" || gait === "lope";
 };
 
 export const SPOILS: Record<SpoilId, { name: string }> = {
@@ -2764,6 +2851,9 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "scarab-shell": { name: "Scarab shell" },
   "stone-horn": { name: "Stone horn" },
   "asp-fang": { name: "Asp fang" },
+  "pipe-reed": { name: "Pipe reed" },
+  "painted-shard": { name: "Painted shard" },
+  "gold-collar": { name: "Gold collar" },
   "goat-horn": { name: "Goat horn" },
   "wolf-pelt": { name: "Wolf pelt" },
   "eagle-talon": { name: "Eagle talon" },
@@ -2807,8 +2897,8 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && map !== "cloudtop" && !isDungeon(map);
-export const hasFence = (map: PlainsMap) => map !== "cloudtop" && !isDungeon(map);
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => !isCloudtop(map) && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
 export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
 /**
@@ -2826,6 +2916,7 @@ const DRAIN_KIND: MonsterKind = "drain-eel";
  * so an eel's fin and EXP count like the rest (Fable on #975).
  */
 const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?.length ? [...PLAINS[map].monsters, DRAIN_KIND] : PLAINS[map].monsters);
+export const firstKinds = (map: PlainsMap): readonly MonsterKind[] => PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0 && !PLAINS[map].guests?.includes(kind));
 /**
  * `kindsOn` and the map's boss: every kind a kill there can be. A claim's kills by kind and spoil prices read this, so a
  * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
@@ -2876,6 +2967,7 @@ type MapSpec = {
   trees: readonly FieldTree[];
   firstQuestExp?: number;
   alone?: number;
+  guests?: readonly MonsterKind[];
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
@@ -3133,6 +3225,8 @@ const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
 const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
+const CLOUD_RING = drawnLayout({ round: 1, w: 32, d: 20, crowd: 1.5, ovals: [[16, 10, 6.6, 4.4], [0, 10, 3.8, 2.8], [32, 10, 3.8, 2.8], [0, 0, 3.6, 2], [32, 0, 3.6, 2], [0, 20, 3.6, 2], [32, 20, 3.6, 2]] });
+const STORM_STEPS = drawnLayout({ round: 1, w: 30, d: 22, crowd: 1.4, ovals: [[8, 14.8, 2.7, 2.2], [22, 14.8, 2.7, 2.2], [15, 7.3, 2.9, 2.2], [0, 0, 4.6, 3.4], [30, 0, 4.6, 3.4], [0, 22, 3.4, 2.4], [30, 22, 3.4, 2.4]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
 const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
@@ -3209,7 +3303,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 1",
     layout: FIRST_LAYOUT,
     recommended: [1, 3],
-    monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout"],
+    monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout", "blue-snail"],
+    guests: ["blue-snail"],
     start: { x: -9.4, z: 6.4 },
     portals: [
       { to: "garden", ...NEAR_GATE, title: "The Garden" },
@@ -3224,7 +3319,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LONG_MEADOW.layout,
     recommended: [3, 6],
     monsters: ["blue-snail", "blue-snail", "blue-snail", "blue-snail", "ladybug", "red-snail", "red-snail", "hedgehog"],
-    alone: 7,
     start: { x: -12.5, z: -1.5 },
     portals: [
       { to: "plains1", ...LONG_MEADOW.at(0.8, 6.5), side: "W", title: "The Plains 1" },
@@ -3238,7 +3332,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 3",
     layout: SNAIL_HOLLOW.layout,
     recommended: [6, 9],
-    monsters: ["red-snail", "red-snail", "stump", "stump", "stump", "stump", "leaf-pile"],
+    monsters: ["red-snail", "red-snail", "stump", "stump", "stump", "stump", "leaf-pile", "hedgehog", "mushroom"],
+    guests: ["hedgehog", "mushroom"],
     start: { x: -10.5, z: -2 },
     portals: [
       { to: "plains2", ...SNAIL_HOLLOW.at(0.8, 6), side: "W", title: "The Plains 2" },
@@ -3254,7 +3349,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: THREE_CLEARINGS.layout,
     // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
     recommended: [9, 12],
-    monsters: ["mushroom", "mushroom", "mushroom", "mushroom", "slime", "slime", "pinecone"],
+    monsters: ["mushroom", "mushroom", "mushroom", "mushroom", "slime", "slime", "pinecone", "horned-mushroom"],
+    guests: ["horned-mushroom"],
     start: THREE_CLEARINGS.at(2.5, 5.6),
     portals: [
       { to: "plains3", ...THREE_CLEARINGS.at(0.8, 5.5), side: "W", title: "The Plains 3" },
@@ -3269,7 +3365,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Forest 2",
     layout: WINDING_WOOD.layout,
     recommended: [12, 15],
-    monsters: ["horned-mushroom", "horned-mushroom", "blue-slime"],
+    monsters: ["horned-mushroom", "horned-mushroom", "horned-mushroom", "horned-mushroom", "blue-slime", "blue-slime", "ribboned-pig"],
+    guests: ["ribboned-pig"],
     start: WINDING_WOOD.at(2.5, 4.1),
     portals: [
       { to: "forest1", ...WINDING_WOOD.at(0.8, 4), side: "W", title: "The Forest 1" },
@@ -3283,7 +3380,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Forest 3",
     layout: GREAT_TREE.layout,
     recommended: [15, 18],
-    monsters: ["monkey", "monkey", "monkey", "monkey", "snake", "snake", "tree-frog"],
+    monsters: ["monkey", "monkey", "monkey", "monkey", "snake", "snake", "tree-frog", "ribboned-pig"],
+    guests: ["ribboned-pig"],
     start: GREAT_TREE.at(13, 17.4),
     portals: [
       { to: "forest2", ...GREAT_TREE.at(13, 19.2), side: "S", title: "The Forest 2" },
@@ -3323,7 +3421,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Highlands 1",
     layout: STAIR.layout,
     recommended: [18, 21],
-    monsters: ["deer", "deer", "boar"],
+    monsters: ["deer", "deer", "deer", "deer", "boar", "boar", "snake", "bagpipe"],
+    guests: ["snake"],
     start: STAIR.at(27.5, 4),
     portals: [
       { to: "forest3", ...STAIR.at(29.2, 4), side: "E", title: "The Forest 3" },
@@ -3338,7 +3437,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CROSSROADS.layout,
     recommended: [21, 24],
     monsters: ["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle"],
-    alone: 6,
     start: CROSSROADS.at(25.5, 10),
     portals: [
       { to: "highlands1", ...CROSSROADS.at(27.2, 10), side: "E", title: "The Highlands 1" },
@@ -3354,7 +3452,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: BULLS_CORNER.layout,
     recommended: [24, 27],
     monsters: ["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn"],
-    alone: 7,
     start: BULLS_CORNER.at(24, 17.5),
     portals: [
       { to: "highlands2", ...BULLS_CORNER.at(24, 19.2), side: "S", title: "The Highlands 2" },
@@ -3371,7 +3468,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 1",
     layout: GATEHOUSE.layout,
     recommended: [23, 27],
-    monsters: ["bat", "bat", "skeleton"],
+    monsters: ["bat", "bat", "bat", "bat", "skeleton", "skeleton", "cairn"],
+    guests: ["cairn"],
     start: GATEHOUSE.at(23.2, 3.6),
     portals: [
       { to: "highlands2", ...GATEHOUSE.at(22, 0.6), side: "N", title: "The Highlands 2" },
@@ -3385,8 +3483,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 2",
     layout: FOUR_COURTS.layout,
     recommended: [27, 31],
-    monsters: ["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle"],
-    alone: 8,
+    monsters: ["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle", "cairn", "canopic-jar"],
+    guests: ["cairn"],
     // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
     start: FOUR_COURTS.at(21.4, 15.6),
     portals: [
@@ -3402,8 +3500,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 3",
     layout: THRONE_HALL.layout,
     recommended: [31, 35],
-    monsters: ["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp"],
-    alone: 6,
+    monsters: ["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp", "gargoyle", "jackal"],
+    guests: ["gargoyle"],
     start: THRONE_HALL.at(5.6, 4.2),
     // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
     portals: [{ to: "ruins2", ...THRONE_HALL.at(7, 0.6), side: "N", title: "The Ruins 2" }],
@@ -3422,7 +3520,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "outpost", ...PASS_ROAD.at(0.8, 2.8), side: "W", title: "The Outpost" },
       { to: "mountains2", ...PASS_ROAD.at(21, 19.2), side: "S", title: "The Mountains 2" },
-      { to: "cloudtop", ...PASS_ROAD.at(18, 0.6), side: "N", title: "The Cloudtop" },
     ],
     signpost: { ...PASS_ROAD.at(3.6, 4.5), quests: "mountains1" },
     trees: [],
@@ -3435,7 +3532,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Mountains 2",
     layout: HORSESHOE.layout,
     recommended: [39, 43],
-    monsters: ["wolf", "wolf", "eagle"],
+    monsters: ["wolf", "wolf", "wolf", "wolf", "eagle", "eagle", "snow-penguin"],
+    guests: ["snow-penguin"],
     start: HORSESHOE.at(4.4, 3.4),
     portals: [
       { to: "mountains1", ...HORSESHOE.at(4, 0.6), side: "N", title: "The Mountains 1" },
@@ -3474,8 +3572,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Desert 1",
     layout: OASIS.layout,
     recommended: [47, 52],
-    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed"],
-    alone: 9,
+    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole"],
+    guests: ["mole"],
     start: OASIS.at(29.2, 13.6),
     portals: [
       { to: "mountains3", ...OASIS.at(30, 17.2), side: "S", title: "The Mountains 3" },
@@ -3505,8 +3603,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Desert 3",
     layout: SINK.layout,
     recommended: [57, 62],
-    monsters: ["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil"],
-    alone: 7,
+    monsters: ["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil", "boulder-bug", "quartz-tortoise"],
+    guests: ["boulder-bug", "quartz-tortoise"],
     start: SINK.at(5.6, 10.6),
     portals: [
       { to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" },
@@ -3564,8 +3662,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_2.layout,
     recommended: [50, 55],
     // Three of the easiest, two of the middle, one of the hardest: half the map is the kind met on the map before.
-    monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap"],
-    alone: 8,
+    monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap", "sand-worm"],
+    guests: ["sand-worm"],
     start: CAVERNS_2.at(30.6, 6),
     portals: [
       { to: "cavecamp", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Lantern Camp" },
@@ -3613,7 +3711,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_4.layout,
     recommended: [60, 65],
     monsters: ["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling", "stalagmite"],
-    alone: 8,
     start: CAVERNS_4.at(30.6, 10),
     portals: [{ to: "caverns3", ...CAVERNS_4.at(33.2, 10), side: "E", title: "The Caverns 3" }],
     signpost: { ...CAVERNS_4.at(30.4, 6.6), quests: "caverns4" },
@@ -3654,8 +3751,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 1",
     layout: METRO_1.layout,
     recommended: [65, 67],
-    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon"],
-    alone: 7,
+    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon", "stalagmite"],
+    guests: ["stalagmite"],
+    alone: 8,
     start: METRO_1.at(9, 13.6),
     // The stairs up to The Desert 3, and the way on east from the north platform to The Metro 2.
     portals: [
@@ -3671,7 +3769,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 2",
     layout: METRO_2.layout,
     recommended: [67, 70],
-    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth", "mop-bucket"],
+    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth", "mop-bucket", "pigeon"],
+    guests: ["pigeon"],
     start: METRO_2.at(2.6, 6),
     // Back west to The Metro 1, and on east to The Metro 3 from the north-east platform.
     portals: [
@@ -3698,6 +3797,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" },
       { to: "metro4", ...METRO_3.at(33.2, 17.5), side: "E", title: "The Metro 4" },
+      { to: "cloudtop", ...METRO_3.at(16.5, 19.2), side: "S", title: "The Cloudtop 1" },
     ],
     signpost: { ...METRO_3.at(5, 3.2), quests: "metro3" },
     trees: [],
@@ -3723,12 +3823,15 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(15.5, 4.75), prize: ENGINEERS_PLATE_PRIZE },
   },
   cloudtop: {
-    title: "The Cloudtop",
+    title: "The Cloudtop 1",
     layout: CLOUDTOP.layout,
-    recommended: [70, 75],
-    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray", "thunderhead", "sky-jelly"],
+    recommended: [70, 72],
+    monsters: ["cloud-lamb", "cloud-lamb", "sky-jelly"],
     start: CLOUDTOP.at(17, 16.5),
-    portals: [{ to: "mountains1", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Mountains 1" }],
+    portals: [
+      { to: "metro3", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Metro 3" },
+      { to: "cloudtop2", ...CLOUDTOP.at(24.5, 0.6), side: "N", title: "The Cloudtop 2" },
+    ],
     signpost: { ...CLOUDTOP.at(20.4, 16.6), quests: "cloudtop" },
     trees: [],
     snow: snowPatches([[0, -5.2, 3.2, 1.2], [-15.2, 1.6, 1.4, 2], [15.2, 1.6, 1.4, 2]]),
@@ -3766,6 +3869,33 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: [],
     maxKillsPerMinute: 60,
     dungeon: QUARRY_GROUND,
+  },
+  cloudtop2: {
+    title: "The Cloudtop 2",
+    layout: CLOUD_RING.layout,
+    recommended: [71, 73],
+    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray"],
+    start: CLOUD_RING.at(16, 16.6),
+    portals: [
+      { to: "cloudtop", ...CLOUD_RING.at(16, 19.2), side: "S", title: "The Cloudtop 1" },
+      { to: "cloudtop3", ...CLOUD_RING.at(16, 0.6), side: "N", title: "The Cloudtop 3" },
+    ],
+    signpost: { ...CLOUD_RING.at(19.4, 16.8), quests: "cloudtop2" },
+    trees: [],
+    snow: snowPatches([[-8.8, -5, 1.8, 1], [8.8, 9, 1.8, 1]]),
+    maxKillsPerMinute: 20,
+  },
+  cloudtop3: {
+    title: "The Cloudtop 3",
+    layout: STORM_STEPS.layout,
+    recommended: [73, 75],
+    monsters: ["sky-ray", "sky-ray", "thunderhead"],
+    start: STORM_STEPS.at(15, 18.5),
+    portals: [{ to: "cloudtop2", ...STORM_STEPS.at(15, 21.2), side: "S", title: "The Cloudtop 2" }],
+    signpost: { ...STORM_STEPS.at(18.4, 18.6), quests: "cloudtop3" },
+    trees: [],
+    snow: snowPatches([[0, 4.3, 1.9, 1.1], [0, -5.5, 2.4, 0.9]]),
+    maxKillsPerMinute: 20,
   },
   // The Blossom Terraces (docs/plains/plans/new-area.md).
   terraces1: {
@@ -3982,7 +4112,9 @@ export type Fighter = {
   job?: Job;
   jobSkills?: LearnedJobSkills;
   leechedAt?: number;
-  mendedAt?: number;
+  stolen?: { at: number; healed: number };
+  blessedAt?: number;
+  embers?: { monster: number; next: number; left: number; damage: number }[];
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
   /** When this fighter last Blinked or Warped: the cast is gone at once, and a train spares Blink's moment. */
@@ -4163,6 +4295,7 @@ export type Monster = {
   nailed?: { by: string; until: number; more: number };
   /** Scout Hawk's or Eagle Eye's mark: until then it takes `more` more from everyone's hits. */
   spotted?: { by: string; until: number; more: number };
+  exposed?: { until: number; more: number };
   /** Barbed Volley's barb, thrown by `by`: the next hit on it tears it out for `more` of their weapon hit (`tearBarb`). */
   barb?: Barb;
   /** Until when a Suppressing Fire arrow keeps it from starting a move. Never a boss. */
@@ -4822,7 +4955,14 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-const questKinds = (map: PlainsMap) => new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+const questKindsOn = new Map<PlainsMap, ReadonlySet<MonsterKind>>();
+const questKinds = (map: PlainsMap) => {
+  const known = questKindsOn.get(map);
+  if (known) return known;
+  const kinds = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+  questKindsOn.set(map, kinds);
+  return kinds;
+};
 
 /** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
 const LEAST_OF_A_KIND = 2;
@@ -4874,21 +5014,49 @@ const kindsHeld = (field: Field) => {
  * people leaving, or a room from before shares) evens out as kills happen.
  */
 /** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
-export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
+const SPARE_PLACES = 3;
+const leastOn = (map: PlainsMap) => {
+  const asked = questKinds(map);
+  return [...new Set(PLAINS[map].monsters)].reduce((sum, kind) => sum + (asked.has(kind) ? LEAST_OF_A_KIND : 1), 0);
+};
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + SPARE_PLACES, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
-const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, level: number) => {
+const nearestKinds = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, among: (kind: MonsterKind) => boolean = () => true) => {
+  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }) && among(kind));
+  const own = seen.filter((kind) => !PLAINS[map].guests?.includes(kind));
+  const kinds = own.length > 0 ? own : seen.length > 0 ? seen : [...shares.keys()].filter(among);
+  const least = Math.min(...kinds.map((kind) => levelsAway(kind, f)));
+  return kinds.filter((kind) => levelsAway(kind, f) === least);
+};
+const levelsAway = (kind: MonsterKind, f: Fighter) => Math.abs(MONSTERS[kind].level - f.level);
+
+const KEPT_OF_A_SHARE = 0.5;
+const QUEST_KIND_WITHIN = 1;
+const TURNS: readonly ("quest" | "nearest")[] = ["quest", "nearest"];
+
+const turnsFor = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, asked: ReadonlySet<MonsterKind>) => {
+  const nearest = nearestKinds(map, shares, f);
+  if (nearest.some((kind) => asked.has(kind))) return [nearest];
+  const listed = (kind: MonsterKind) => PLAINS[map].monsters.filter((one) => one === kind).length;
+  const near = nearestKinds(map, shares, f, (kind) => asked.has(kind)).filter((kind) => asked.has(kind) && levelsAway(kind, f) <= QUEST_KIND_WITHIN);
+  const most = Math.max(...near.map(listed));
+  const quest = near.filter((kind) => listed(kind) === most);
+  return quest.length > 0 ? TURNS.map((turn) => (turn === "quest" ? quest : nearest)) : [nearest];
+};
+
+const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
+  if (people.length === 0) return shares;
   const asked = questKinds(map);
-  const spare = [...shares.keys()].filter((kind) => !asked.has(kind));
-  if (spare.length < 2) return shares;
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...spare.map(away));
-  const nearest = spare.filter((kind) => away(kind) === least);
-  const places = spare.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
-  const levelled = new Map(shares);
-  for (const kind of spare) levelled.set(kind, 0);
-  for (let place = 0; place < places; place++) {
-    const kind = nearest[place % nearest.length];
+  const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
+  const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
+  const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
+  const wanted = people.map((f) => turnsFor(map, shares, f, asked));
+  for (let place = 0; place < spare; place++) {
+    const turns = wanted[place % people.length];
+    const round = Math.floor(place / people.length);
+    const kinds = turns[round % turns.length];
+    const kind = kinds[Math.floor(round / turns.length) % kinds.length];
     levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
   }
   return levelled;
@@ -4898,53 +5066,13 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   const listed = PLAINS[field.map].monsters;
   const foughtListed = listed.filter(foughtHere(field));
   const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
-  const people = Object.values(field.fighters);
-  return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
+  return levelledFor(field.map, shares, Object.values(field.fighters));
 };
 
-const LEAN = 1.5;
-export type Lean = { level: number; fights: (kind: MonsterKind) => boolean; near: Spot };
-export const nearestKinds = (kinds: readonly MonsterKind[], level: number, fights: (kind: MonsterKind) => boolean = () => true): MonsterKind[] => {
-  const fought = kinds.filter((kind) => fights(kind) && MONSTERS[kind].pack === undefined);
-  if (fought.length === 0) return [];
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...fought.map(away));
-  return fought.filter((kind) => away(kind) === least);
-};
-export const leanedShares = (shares: Map<MonsterKind, number>, level: number, fights: (kind: MonsterKind) => boolean = () => true, lean = LEAN, asked: ReadonlySet<MonsterKind> = new Set()): Map<MonsterKind, number> => {
-  const floorOf = (kind: MonsterKind, places: number) => Math.max(1, Math.ceil(places / 2), asked.has(kind) ? Math.min(places, LEAST_OF_A_KIND) : 0);
-  const near = nearestKinds([...shares.keys()], level, fights);
-  if (near.length === 0 || near.length === shares.size) return shares;
-  const leaned = new Map(shares);
-  const nearNow = () => near.reduce((sum, kind) => sum + (leaned.get(kind) ?? 0), 0);
-  const goal = Math.max(nearNow() + 1, Math.round(Math.max(1, nearNow()) * lean));
-  for (let turn = 0; nearNow() < goal; turn++) {
-    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && MONSTERS[kind].pack === undefined && places > floorOf(kind, shares.get(kind) ?? 0)).sort((x, y) => y[1] - x[1])[0];
-    if (!from) break;
-    leaned.set(from[0], from[1] - 1);
-    const to = near[turn % near.length];
-    leaned.set(to, (leaned.get(to) ?? 0) + 1);
-  }
-  return leaned;
-};
-
-const leanFor = (field: Field, id: string): Lean => {
-  const party = [id, ...matesIn(field, id)].flatMap((one) => field.fighters[one] ?? []);
-  const level = Math.min(...party.map((f) => f.level));
-  const f = field.fighters[id];
-  const here = Object.values(field.fighters);
-  const ours = (kind: MonsterKind) => party.every((one) => fightsWith(one, { kind }));
-  const near = nearestKinds(PLAINS[field.map].monsters, level, ours);
-  const shared = near.every((kind) => here.every((one) => fightsWith(one, { kind })));
-  return { level, fights: (kind) => shared && ours(kind), near: { x: f.x, z: f.z } };
-};
-
-const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: Lean): MonsterKind => {
+const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
   const listed = PLAINS[field.map].monsters;
-  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean.level, lean.fights, LEAN, questKinds(field.map));
+  const shares = sharesHere(field);
   const held = kindsHeld(field);
-  const missing = lean === undefined ? undefined : [...shares].find(([kind, places]) => places > 0 && (held.get(kind) ?? 0) === 0);
-  if (missing) return missing[0];
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
   let best = [...shares.keys()][0] ?? listed[0];
   let bestShort = -Infinity;
@@ -4959,8 +5087,8 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: Lean): 
 };
 
 /** `back`: `owed` itself, on a map still over its count since people left. */
-const spawn = (field: Field, owed?: MonsterKind, back = false, lean?: Lean) => {
-  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed, lean);
+const spawn = (field: Field, owed?: MonsterKind, back = false) => {
+  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
@@ -5112,10 +5240,14 @@ export const newField = (map: PlainsMap, now: number, seed: number, run?: Dungeo
 };
 
 export const addFighter = (field: Field, fighter: Fighter) => {
+  const empty = Object.keys(field.fighters).length === 0;
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
-  fillMonsters(field, leanFor(field, fighter.id));
+  const before = new Set(field.monsters);
+  if (empty && hasMonsters(field.map)) dealFor(field);
+  fillMonsters(field);
+  if (hasMonsters(field.map)) nearestFirst(fighter, empty ? field.monsters : field.monsters.filter((m) => !before.has(m)));
 };
 
 /** `stale`: this message sat in a stalled link, so a press in it is old news and isn't kept (what is held now still counts). */
@@ -5273,26 +5405,32 @@ const regularMonsterCount = (field: Field) => {
   return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
 };
 
-const fillMonsters = (field: Field, lean?: Lean) => {
-  const want = monstersWanted(field);
-  const shares = lean === undefined ? undefined : sharesHere(field);
-  const near = lean === undefined || shares === undefined ? [] : nearestKinds([...shares.keys()], lean.level, lean.fights);
-  const leaning = near.length > 0 && near.length < (shares?.size ?? 0) ? lean : undefined;
-  const before = field.monsters.length;
-  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field, undefined, false, leaning);
-  if (leaning) nearestFirst(field.monsters.slice(before), near, leaning.near);
+const dealFor = (field: Field) => {
+  const shares = sharesHere(field);
+  const hurt = (m: Monster) => m.hp < MONSTERS[m.kind].hp;
+  const kept = new Map<MonsterKind, number>();
+  for (const m of field.monsters) if (listedKind(m.kind) && hurt(m)) kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
+  field.monsters = field.monsters.filter((m) => {
+    if (!listedKind(m.kind) || hurt(m)) return true;
+    kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
+    return (kept.get(m.kind) ?? 0) <= (shares.get(m.kind) ?? 0);
+  });
 };
 
-const nearestFirst = (born: Monster[], near: readonly MonsterKind[], at: Spot) => {
-  const movable = born.filter((m) => MONSTERS[m.kind].pack === undefined && !isBossKind(m.kind));
-  const ours = movable.filter((m) => near.includes(m.kind)).map((m) => m.kind);
-  const others = movable.filter((m) => !near.includes(m.kind)).map((m) => m.kind);
-  const byGap = [...movable].sort((x, y) => Math.hypot(x.x - at.x, x.z - at.z) - Math.hypot(y.x - at.x, y.z - at.z));
-  byGap.forEach((m, n) => {
-    const kind = n < ours.length ? ours[n] : others[n - ours.length];
-    m.kind = kind;
-    m.hp = MONSTERS[kind].hp;
+const nearestFirst = (f: Fighter, theirs: readonly Monster[]) => {
+  const free = theirs.filter((m) => listedKind(m.kind) && MONSTERS[m.kind].pack === undefined && m.hp >= MONSTERS[m.kind].hp && m.chasing === null);
+  const rank = (kind: MonsterKind) => (fightsWith(f, { kind }) ? levelsAway(kind, f) : Infinity);
+  const kinds = free.map((m) => m.kind).sort((a, b) => rank(a) - rank(b));
+  const away = (m: Monster) => Math.hypot(m.x - f.x, m.z - f.z);
+  [...free].sort((a, b) => away(a) - away(b)).forEach((m, n) => {
+    m.kind = kinds[n];
+    m.hp = MONSTERS[kinds[n]].hp;
   });
+};
+
+const fillMonsters = (field: Field) => {
+  const want = monstersWanted(field);
+  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field);
 };
 
 const stopChasing = (m: Monster) => {
@@ -5682,35 +5820,94 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
-const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEvent[]) => {
-  const share = masteryLeech(mastered);
-  if (share <= 0 || f.dead || field.now < (f.leechedAt ?? -Infinity) + LEECH_EVERY_MS) return;
+const healShare = (f: Fighter, share: number, events: FieldEvent[]) => {
   const top = maxHp(f.level, f.job);
-  const healed = Math.min(Math.round(top * share), top - f.hp);
+  const healed = f.dead ? 0 : Math.min(Math.round(top * share), top - f.hp);
+  if (healed <= 0) return false;
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
+  return true;
+};
+
+const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEvent[]) => {
+  if (field.now < (f.leechedAt ?? -Infinity) + LEECH_EVERY_MS) return;
+  if (healShare(f, perkOf(mastered, "leech"), events)) f.leechedAt = field.now;
+};
+
+const monstersBeside = (field: Field, target: Monster) => field.monsters.filter((m) => m !== target && m.hp > 0 && !spawning(field, m) && Math.hypot(m.x - target.x, m.z - target.z) <= BESIDE);
+
+const lightEmber = (field: Field, f: Fighter, target: Monster, total: number) => {
+  const was = f.embers?.find(({ monster }) => monster === target.id);
+  const damage = (total + (was ? was.damage * was.left : 0)) / EMBER_TICKS;
+  f.embers = [...(f.embers ?? []).filter((ember) => ember !== was), { monster: target.id, next: field.now + EMBER_EVERY_MS, left: EMBER_TICKS, damage }];
+};
+
+const burnEmbers = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  if (!f.embers) return;
+  for (const ember of f.embers) {
+    const target = field.monsters.find((m) => m.id === ember.monster && m.hp > 0);
+    if (!target) ember.left = 0;
+    else if (field.now >= ember.next) {
+      ember.next += EMBER_EVERY_MS;
+      ember.left -= 1;
+      if (hittable(field, f, target)) strike(field, f, target, Math.max(1, Math.round(ember.damage)), STILL, events, undefined, false, undefined, field.now, true);
+    }
+  }
+  f.embers = f.embers.filter(({ left }) => left > 0);
+};
+
+const exposedMore = (m: Monster, now: number) => (m.exposed && now < m.exposed.until ? m.exposed.more : 0);
+
+const masteredHit = (field: Field, f: Fighter, target: Monster, mastered: Mastered, own: number, events: FieldEvent[]) => {
+  leechHit(field, f, mastered, events);
+  const burn = perkOf(mastered, "burn");
+  if (burn > 0 && target.hp > 0) lightEmber(field, f, target, own * burn);
+  const expose = perkOf(mastered, "expose");
+  if (expose > 0) target.exposed = { until: field.now + EXPOSE_MS, more: Math.max(expose, exposedMore(target, field.now)) };
+  const splash = perkOf(mastered, "splash");
+  if (splash > 0)
+    for (const m of monstersBeside(field, target)) if (hittable(field, f, m)) strike(field, f, m, Math.max(1, Math.round(own * splash)), STILL, events, undefined, false, undefined, field.now, true);
+};
+
+const stealHit = (f: Fighter, skill: CastSkill | undefined, dealt: number, events: FieldEvent[]) => {
+  const share = stealOf(skill);
+  const cast = f.cast;
+  if (share <= 0 || f.dead || cast === null) return;
+  const top = maxHp(f.level, f.job);
+  const spent = f.stolen?.at === cast.at ? f.stolen.healed : 0;
+  const healed = Math.min(Math.round(dealt * share), Math.round(top * stealCapOf(skill)) - spent, top - f.hp);
   if (healed <= 0) return;
-  f.leechedAt = field.now;
+  f.stolen = { at: cast.at, healed: spent + healed };
   f.hp += healed;
   events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
 };
 
-const mendAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered | null, events: FieldEvent[]) => {
-  const share = mastered ? masteryMend(mastered) : 0;
-  if (share <= 0 || field.now < (f.mendedAt ?? -Infinity) + MEND_EVERY_MS) return;
-  f.mendedAt = field.now;
-  const amount = Math.round(maxHp(f.level, f.job) * share);
-  healAround(field, f, middle, { radius: MEND_RADIUS, amount, others: amount }, events);
+const blessAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered | null, events: FieldEvent[]) => {
+  if (!mastered || field.now < (f.blessedAt ?? -Infinity) + BLESS_EVERY_MS) return;
+  const top = maxHp(f.level, f.job);
+  const [mend, shield, cut] = [Math.round(top * perkOf(mastered, "mend")), Math.round(top * perkOf(mastered, "shield")), perkOf(mastered, "guard")];
+  if (mend + shield + cut === 0) return;
+  f.blessedAt = field.now;
+  if (mend > 0) healAround(field, f, middle, { radius: BLESS_RADIUS, amount: mend, others: mend }, events);
+  const until = field.now + BLESS_MS;
+  for (const other of Object.values(field.fighters)) {
+    if (other.dead || Math.hypot(other.x - middle.x, other.z - middle.z) > BLESS_RADIUS) continue;
+    if (shield > shieldLeft(other, field.now)) other.shield = { until, left: shield };
+    if (cut > 0 && !(other.wall && field.now < other.wall.until && other.wall.cut >= cut)) other.wall = { until, cut };
+  }
 };
 
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
+  const echo = burn && skill === undefined;
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
-  const nail = target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
+  const nail = !echo && target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
   const mastered = masteredOf(f.jobSkills, skill);
-  const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind) }))) : struck;
+  const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind), beside: monstersBeside(field, target).length }))) : struck;
   const nailedHit = nail > 0 ? Math.max(1, Math.round(own * (1 + nail))) : own;
   // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
-  const spot = target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0;
+  const spot = echo ? 0 : (target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0) + exposedMore(target, field.now);
   const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
   const shelled = shell ? Math.max(1, Math.round(spottedHit * (1 - SHELL_TAKES))) : spottedHit;
   // The Runaway Engine running takes a quarter, standing all, dazed at a buffer twice (`engineTakes`); drawn as a shell's while it runs.
@@ -5722,7 +5919,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
   // What the hit took off, after the shell and no more than it had left: Awakening's lifesteal heals from this.
   const dealt = Math.min(damage, Math.max(0, target.hp));
-  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
+  if (!echo && (skill === undefined || !isUltimateId(skill))) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!burn) target.struck = { by: f.id, at: field.now };
@@ -5761,7 +5958,8 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     if (starts) rallyPack(field, target, f.id);
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
-  if (mastered && !burn && !torn) leechHit(field, f, mastered, events);
+  if (mastered && !burn && !torn) masteredHit(field, f, target, mastered, own, events);
+  if (!burn && !torn) stealHit(f, skill, dealt, events);
   if (target.hp > 0) {
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
@@ -5769,7 +5967,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     // A shadow's copy doesn't tear it: with shadows out, the copy of the very hit that planted it would (Fable on #1028).
     // The barb it had when hit: one this hit's volley then plants in its place stays in for the next, and the old
     // one's tear doesn't tear that.
-    if (target.barb && !torn && !isCloneSkill(skill)) (field.tears ??= []).push({ target, barb: target.barb });
+    if (target.barb && !torn && !echo && !isCloneSkill(skill)) (field.tears ??= []).push({ target, barb: target.barb });
     // Not a burn's tick or a torn barb either: struck as the Rogue's own hit, a copy of a tear would turn the monster on
     // them and find them in the smoke, as the tear itself doesn't (Fable on #1028).
     if (!peck && !burn && !torn && f.shadows && field.now < f.shadows.until) {
@@ -5785,6 +5983,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     return dealt;
   }
   slay(field, target, f.id, push, events);
+  if (mastered) healShare(f, perkOf(mastered, "feast"), events);
   return dealt;
 };
 
@@ -6635,7 +6834,7 @@ const landLeap = (field: Field, f: Fighter, cast: Cast, skill: LeapSkill, prefix
   const leap = leapOf(cast.level, skill);
   const middle = cast.spot ?? { x: f.x, z: f.z };
   lightCrystalsInArea(field, f, cast, skill, middle);
-  mendAround(field, f, middle, masteredOf(f.jobSkills, skill), events);
+  blessAround(field, f, middle, masteredOf(f.jobSkills, skill), events);
   const knock = jobSkillRow(skill).knockback ?? HIT_KNOCKBACK;
   // Aftershock's landing holds what it stuns where it is, so its second ring finds them; the ring knocks them back.
   leapRing(field, f, skill, middle, leap.radius, leap.share, leap.dazeMs, leap.ring ? 0 : knock, prefix, events);
@@ -6696,7 +6895,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     f.push = null;
     f.shoved = false;
   } else if (motion.push) f.push = motion.push;
-  if (!isLeapSkill(skill)) mendAround(field, f, skill === "smokescreen" ? from : (aimed ?? f), masteredOf(f.jobSkills, skill), events);
+  if (!isLeapSkill(skill)) blessAround(field, f, skill === "smokescreen" ? from : (aimed ?? f), masteredOf(f.jobSkills, skill), events);
   // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
   if (isDodgeSkill(skill) || isBackstab(skill)) f.safe = { from: at, until: at + jobSafeMs(skill, level) };
   if (isPrimeSkill(skill)) {
@@ -7693,6 +7892,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   aftershock(field, f, events);
   orbRoll(field, f, events);
   hawkFly(field, f, events);
+  burnEmbers(field, f, events);
   shelter(field, f, events);
   burnOn(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
@@ -7975,6 +8175,7 @@ const fallDown = (f: Fighter, now: number) => {
   f.meteor = null;
   f.haven = null;
   f.burning = null;
+  delete f.embers;
   f.ward = null;
   f.asks = [];
   f.ult = 0;
@@ -9527,6 +9728,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       aftershock(field, f, events);
       // A hawk already called stays its time, pecking what its Archer hit last.
       hawkFly(field, f, events);
+      burnEmbers(field, f, events);
       shelter(field, f, events);
       burnOn(field, f, events);
       ultimateTick(field, f, events);
@@ -9824,11 +10026,15 @@ export const QUESTS = {
   "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, coins: 4 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 4, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 4, after: "blown-fuse" },
-  "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 2 },
-  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop", goal: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, coins: 2, after: "counting-sheep" },
-  "silver-lining": { title: "Silver lining", map: "cloudtop", goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, coins: 2, after: "head-in-the-clouds" },
-  "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop", goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, coins: 2, after: "silver-lining" },
-  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop", goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, coins: 2, after: "storm-in-a-teacup" },
+  "counting-sheep": { title: "Counting sheep", map: "cloudtop2", goal: { "cloud-lamb": 10, "sky-ray": 6 }, coins: 1 },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 18, "sky-ray": 12 }, coins: 1, after: "counting-sheep" },
+  "silver-lining": { title: "Silver lining", map: "cloudtop2", goal: { "cloud-lamb": 24, "sky-ray": 16 }, coins: 1, after: "head-in-the-clouds" },
+  "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop3", goal: { "sky-ray": 18, thunderhead: 9 }, coins: 1 },
+  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop3", goal: { "sky-ray": 22, thunderhead: 11 }, coins: 1, after: "storm-in-a-teacup" },
+  "eye-of-the-storm": { title: "Eye of the storm", map: "cloudtop3", goal: { "sky-ray": 32, thunderhead: 16 }, coins: 1, after: "steal-their-thunder" },
+  "jelly-legs": { title: "Jelly legs", map: "cloudtop", goal: { "sky-jelly": 5, "cloud-lamb": 10 }, coins: 1 },
+  "walking-on-air": { title: "Walking on air", map: "cloudtop", goal: { "sky-jelly": 10, "cloud-lamb": 20 }, coins: 1, after: "jelly-legs" },
+  "cloud-nine": { title: "Cloud nine", map: "cloudtop", goal: { "sky-jelly": 16, "cloud-lamb": 32 }, coins: 1, after: "walking-on-air" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 1 },
@@ -9923,7 +10129,7 @@ const QUEST_MOST_KILLS = 52;
 export const QUEST_PAID_FLOOR = 0.35;
 /** By the monsters' EXP from before 23 Dec 2026, whose cut (`killExpShare`) leaves the quests as they were. */
 export const questKillExp = (map: PlainsMap) => {
-  const before = PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0);
+  const before = firstKinds(map);
   return before.reduce((sum, kind) => sum + MONSTERS_BEFORE[kind].exp, 0) / before.length;
 };
 const firstQuestOf = (map: PlainsMap) => {

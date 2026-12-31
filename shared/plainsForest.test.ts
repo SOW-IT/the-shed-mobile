@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import {
-  addFighter,
   FIELD_TOP,
   advance,
   gapAfter,
@@ -13,18 +12,16 @@ import {
   TOUCH_RANGE,
   TREE_TRUNK,
   MOVE_WINDUP_MS,
-  newField,
-  newFighter,
   PLAINS,
   QUESTS,
   questsOn,
   STEP_MS,
-  type FieldEvent,
   type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { seenMonster } from "./plainsRoom";
+import { fieldAt, monster as resting, ofKind, START } from "../test/plainsField";
 
 /**
  * Where the moves are tried: open ground round (0, 0) with a tree to one side. The Forest 3's middle is the Great Tree
@@ -38,46 +35,14 @@ const sideTree = () => {
   return tree;
 };
 
-const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
-
-const START = 50_000;
-
 const moveOf = (kind: MonsterKind) => {
   const spec = MONSTERS[kind].move;
   if (!spec) throw new Error(`${kind} has no special move`);
   return spec;
 };
 
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: 0,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster) => {
-  const field = newField(map, START, 3);
-  for (const f of fighters) addFighter(field, newFighter(f.id, { level: 16, exp: 0 }, f.at, START));
-  field.monsters = [m];
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
+const fieldWith = fieldAt(16);
+const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}) => resting(kind, at, chasing, { restUntil: 0, ...extra });
 
 describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
   test("the forest runs on, Lv. 9-12, 12-15 and 15-18, each map leading to the next and back", () => {
@@ -89,8 +54,8 @@ describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
       [12, 15],
       [15, 18],
     ]);
-    expect(new Set(PLAINS.forest2.monsters)).toEqual(new Set(["horned-mushroom", "blue-slime"]));
-    expect(new Set(PLAINS.forest3.monsters)).toEqual(new Set(["monkey", "snake", "tree-frog"]));
+    expect(new Set(PLAINS.forest2.monsters)).toEqual(new Set(["horned-mushroom", "blue-slime", "ribboned-pig"]));
+    expect(new Set(PLAINS.forest3.monsters)).toEqual(new Set(["monkey", "snake", "tree-frog", "ribboned-pig"]));
     expect([PLAINS.forest2.signpost?.quests, PLAINS.forest3.signpost?.quests]).toEqual(["forest2", "forest3"]);
   });
 

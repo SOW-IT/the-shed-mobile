@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { artOf, mapMonsterKinds, MONSTERS, PLAINS, type PlainsMap } from "../../../shared/plains";
+import { mapMonsterKinds, MONSTERS, PLAINS, type PlainsMap } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hazeAt, leftAfter, lightNow, lightsOn, litBy, moodLights, mostCut, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { leftAfter, lightNow, moodLights, mostCut, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, type MoodLight, type Pace } from "./moodLight";
 import { inPlainRed } from "./plainRed";
 import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
@@ -65,32 +65,10 @@ describe("the pools", () => {
   });
 });
 
-describe("the light on someone", () => {
-  it("comes from the side the light is on, and from the brightest there", () => {
-    expect(litBy([lamp(2)], { x: 0, z: 0 })).toMatchObject({ side: 1, tint: "ember" });
-    expect(litBy([lamp(-2)], { x: 0, z: 0 })?.side).toBe(-1);
-    expect(litBy([lamp(3), lamp(-1, { tint: "frost" })], { x: 0, z: 0 })?.tint).toBe("frost");
-  });
-
-  it("doesn't reach someone far off", () => {
-    expect(litBy([lamp(9)], { x: 0, z: 0 })).toBeNull();
-    expect(litBy([], { x: 0, z: 0 })).toBeNull();
-  });
-
-  it("falls on the other side of a picture drawn mirrored", () => {
-    expect(pictureSide(-1, false)).toBe("left");
-    expect(pictureSide(-1, true)).toBe("right");
-    expect(pictureSide(1, true)).toBe("left");
-  });
-});
-
-describe("the haze", () => {
-  it("is thickest at the back and gone nearer than that", () => {
-    const art = artOf(MAP);
-    expect(hazeAt(art.minZ, art, 0.5)).toBe(0.5);
-    expect(hazeAt(art.minZ + 1, art, 0.5)).toBeLessThan(0.5);
-    expect(hazeAt(art.minZ + 0.6 * (art.maxZ - art.minZ), art, 0.5)).toBe(0);
-  });
+it("keeps the sun on the same side of a monster drawn mirrored", () => {
+  expect(pictureSide(-1, false)).toBe("left");
+  expect(pictureSide(-1, true)).toBe("right");
+  expect(pictureSide(1, true)).toBe("left");
 });
 
 describe("a phone falling behind", () => {
@@ -171,7 +149,7 @@ describe("what must be read on a lit map", () => {
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
 
-  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = groundOf(map);
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
@@ -184,7 +162,7 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
@@ -236,32 +214,6 @@ describe("what must be read on a lit map", () => {
     const [r, g, b, a] = (colours.moodPlate.match(/[\d.]+/g) ?? []).map(Number);
     for (const under of [0, 128, 255]) expect(against(lightness(hex(hud.card)), lightness([r, g, b].map((c) => c * a + under * (1 - a))))).toBeGreaterThan(4.5);
   });
-});
-
-it("an edge keeps its light through a flicker, and lets it go when the light is gone", () => {
-  const steady = steadyEdge();
-  const fire = (glow: number) => ({ side: 1 as const, tint: "ember" as const, glow });
-  expect(steady(fire(0.3), 0)).toBeNull();
-  const lit = steady(fire(0.6), 100);
-  expect(lit).toEqual({ side: 1, tint: "ember" });
-  expect(steady(fire(0.3), 700)).toBe(lit);
-  expect(steady(null, 1200)).toBeNull();
-});
-
-it("an edge between two lights holds one for a while before it takes the other", () => {
-  const steady = steadyEdge();
-  steady({ side: 1, tint: "ember", glow: 0.6 }, 0);
-  const frost = { side: -1 as const, tint: "frost" as const, glow: 0.7 };
-  expect(steady(frost, 200)).toMatchObject({ tint: "ember" });
-  expect(steady(frost, 500)).toEqual({ side: -1, tint: "frost" });
-});
-
-it("lights the Great Yeti by a Fireball that bursts right on it, and not by its own crown", () => {
-  const boss = { ...quiet.monsters[0], ...{ id: 77, kind: "great-yeti" as const, x: 2, z: 1, stompAt: undefined } };
-  const burst: Effect = { id: 1, kind: "shot", shot: "fireball", from: { x: 0, z: 0 }, to: { x: 2, z: 1 }, at: quiet.now - FIREBALL_FLIGHT_MS, by: "me" };
-  const falls = (effects: Effect[]) => litBy(lightsOn(moodLights(MAP, { ...quiet, monsters: [boss], effects }, false), boss), boss);
-  expect(falls([burst])?.tint).toBe("ember");
-  expect(falls([])).toBeNull();
 });
 
 it("says why the light is reduced, and promises it back only while the phone is being timed", () => {

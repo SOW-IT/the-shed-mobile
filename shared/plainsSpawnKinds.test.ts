@@ -31,36 +31,19 @@ import {
 
 const T0 = 1_000_000;
 
+const fieldOn = (map: PlainsMap, people = 1, seed = 7, level = 30) => {
+  const field = newField(map, T0, seed);
+  // Only the ordinary ones: a mini boss takes no place of theirs (shared/plainsMinis.test.ts).
+  field.miniAt = null;
+  for (let i = 0; i < people; i++) addFighter(field, newFighter(i === 0 ? "me" : `p${i}`, { level, exp: 0 }, { x: 0, z: 0 }, T0));
+  return field;
+};
+
 const counts = (field: Field) => {
   const held = new Map<MonsterKind, number>();
   for (const m of field.monsters) if (!isBossKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
   return held;
 };
-const listedCounts = (field: Field) => new Map([...counts(field)].filter(([kind]) => PLAINS[field.map].monsters.includes(kind)));
-const atShares = (field: Field) => {
-  const shares = new Map([...sharesHere(field)].filter(([, places]) => places > 0));
-  for (let n = 0; n < 200; n++) {
-    const held = listedCounts(field);
-    const over = field.monsters.find((m) => PLAINS[field.map].monsters.includes(m.kind) && (held.get(m.kind) ?? 0) > (shares.get(m.kind) ?? 0));
-    if (!over) break;
-    field.monsters = field.monsters.filter((m) => m !== over);
-    field.owed.push(over.kind);
-    field.respawns.push(field.now);
-    advance(field, field.now + STEP_MS);
-  }
-  return field;
-};
-
-const fieldOn = (map: PlainsMap, people = 1, seed = 7, settle = true) => {
-  const field = newField(map, T0, seed);
-  // Only the ordinary ones: a mini boss takes no place of theirs (shared/plainsMinis.test.ts).
-  field.miniAt = null;
-  for (let i = 0; i < people; i++) addFighter(field, newFighter(i === 0 ? "me" : `p${i}`, { level: 30, exp: 0 }, { x: 0, z: 0 }, T0));
-  return settle ? atShares(field) : field;
-};
-
-/** By people, by how much of the map is ground (The Caverns 1 is 88% of a first-layout map) and by its `crowd`. */
-const sharesFor = (field: Field) => monsterShares(field.map, monstersFor(field.map, Object.keys(field.fighters).length));
 
 const kills = (events: FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill");
 
@@ -98,14 +81,23 @@ const picker = (seed: number) => {
 const THREE_KINDS: readonly MonsterKind[] = ["red-snail", "stump", "mushroom"];
 const TWO_KINDS: readonly MonsterKind[] = ["blue-snail", "blue-snail", "red-snail"];
 const listed = PLAINS.plains3.monsters;
+const aloneThird = PLAINS.plains3.alone;
 const listedSecond = PLAINS.plains2.monsters;
 const aloneSecond = PLAINS.plains2.alone;
 const twoKinds = () => {
   PLAINS.plains2.monsters = TWO_KINDS;
   PLAINS.plains2.alone = undefined;
 };
+const thirdGuests = PLAINS.plains3.guests;
+const thirdListing = (monsters: readonly MonsterKind[]) => {
+  PLAINS.plains3.monsters = monsters;
+  PLAINS.plains3.alone = undefined;
+  PLAINS.plains3.guests = undefined;
+};
 afterEach(() => {
   PLAINS.plains3.monsters = listed;
+  PLAINS.plains3.alone = aloneThird;
+  PLAINS.plains3.guests = thirdGuests;
   PLAINS.plains2.monsters = listedSecond;
   PLAINS.plains2.alone = aloneSecond;
 });
@@ -120,9 +112,9 @@ describe("monster shares", () => {
         expect(new Set(shares.keys())).toEqual(new Set(PLAINS[map].monsters));
       }
     }
-    expect(Object.fromEntries(monsterShares("plains1", 8))).toEqual({ "green-snail": 6, sprout: 2 });
+    expect(Object.fromEntries(monsterShares("plains1", 8))).toEqual({ "green-snail": 5, sprout: 2, "blue-snail": 1 });
     expect(Object.fromEntries(monsterShares("plains2", 8))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 2, hedgehog: 1 });
-    expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 2, stump: 5, "leaf-pile": 1 });
+    expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 2, stump: 3, "leaf-pile": 1, hedgehog: 1, mushroom: 1 });
     twoKinds();
     // Two of one kind to one of the other: 8 is 5 and 3, 10 is 7 and 3, 12 is 8 and 4, 20 is 13 and 7.
     expect(Object.fromEntries(monsterShares("plains2", 8))).toEqual({ "blue-snail": 5, "red-snail": 3 });
@@ -130,24 +122,23 @@ describe("monster shares", () => {
     expect(Object.fromEntries(monsterShares("plains2", 12))).toEqual({ "blue-snail": 8, "red-snail": 4 });
     expect(Object.fromEntries(monsterShares("plains2", 20))).toEqual({ "blue-snail": 13, "red-snail": 7 });
     // An even three-way split gives the odd one to the kind listed first.
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     expect(Object.fromEntries(monsterShares("plains3", 8))).toEqual({ "red-snail": 3, stump: 3, mushroom: 2 });
   });
 
-  test("a room's first fill has the map's number and every kind it holds, leaning to the newcomer's level, and comes to the shares as monsters fall", () => {
+  test("a room's first fill has every kind, each at its share", () => {
     for (const map of PLAINS_MAPS) {
       for (const people of [1, 3]) {
-        const field = fieldOn(map, people, 7, false);
+        const field = fieldOn(map, people);
         const held = counts(field);
-        expect([...held.values()].reduce((a, b) => a + b, 0), map).toBe(HUNTING_MAPS.includes(map) ? monstersFor(map, people) : 0);
         const filledAloneFirst = PLAINS[map].alone !== undefined && people > 1;
-        for (const [kind, places] of sharesHere(field)) if (places > 0) expect(held.get(kind) ?? 0, `${map} ${kind}`).toBeGreaterThan(0);
-        if (!filledAloneFirst) expect(listedCounts(atShares(field)), map).toEqual(new Map([...sharesHere(field)].filter(([, places]) => places > 0)));
+        if (filledAloneFirst) expect([...held.values()].reduce((a, b) => a + b, 0)).toBe(monstersFor(map, people));
+        else expect(held).toEqual(new Map([...sharesHere(field)].filter(([, places]) => places > 0)));
       }
     }
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     const field = fieldOn("plains3");
-    expect(Object.fromEntries(counts(field))).toEqual({ "red-snail": 2, stump: 2, mushroom: 1 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "red-snail": 2, stump: 2, mushroom: 4 });
   });
 
   test("however few people, every map has every kind it lists, so each quest's monster is there", () => {
@@ -162,15 +153,16 @@ describe("monster shares", () => {
         for (const kind of PLAINS[map].monsters) expect(shares.get(kind), `${map}, ${people}: ${kind}`).toBeGreaterThanOrEqual(asked.has(kind) && room ? 2 : 1);
       }
     }
-    expect([1, 2, 3].map((people) => Object.fromEntries(monsterShares("plains1", monstersFor("plains1", people))))).toEqual([{ "green-snail": 4, sprout: 1 }, { "green-snail": 6, sprout: 2 }, { "green-snail": 9, sprout: 2 }]);
-    expect([0, 1, 2].map((people) => monstersFor("plains2", people))).toEqual([7, 7, 8]);
-    expect(Object.fromEntries(monsterShares("plains2", monstersFor("plains2", 1)))).toEqual({ "blue-snail": 3, ladybug: 1, "red-snail": 2, hedgehog: 1 });
-    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ "red-snail": 2, stump: 2, "leaf-pile": 1 });
-    // More kinds than the 5 one person gets: one of each.
+    expect([1, 2, 3].map((people) => Object.fromEntries(monsterShares("plains1", monstersFor("plains1", people))))).toEqual([{ "green-snail": 5, sprout: 1, "blue-snail": 1 }, { "green-snail": 5, sprout: 2, "blue-snail": 1 }, { "green-snail": 7, sprout: 2, "blue-snail": 2 }]);
+    expect([0, 1, 2].map((people) => monstersFor("plains2", people))).toEqual([9, 9, 9]);
+    expect(Object.fromEntries(monsterShares("plains2", monstersFor("plains2", 1)))).toEqual({ "blue-snail": 5, ladybug: 1, "red-snail": 2, hedgehog: 1 });
+    expect(Object.fromEntries(monsterShares("plains3", monstersFor("plains3", 1)))).toEqual({ "red-snail": 2, stump: 5, "leaf-pile": 1, hedgehog: 1, mushroom: 1 });
+    // As many places as kinds: one of each.
     PLAINS.plains3.monsters = ["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"];
-    expect([...monsterShares("plains3", monstersFor("plains3", 1)).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect([...monsterShares("plains3", 7).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(monstersFor("plains3", 1)).toBe(12);
     // Few places for a list that names one kind more than another: one each, then two each, the rest by the list.
-    PLAINS.plains3.monsters = ["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"];
+    thirdListing(["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"]);
     expect([3, 6, 7, 12].map((want) => [...monsterShares("plains3", want).values()])).toEqual([[1, 1, 1], [3, 2, 1], [4, 2, 1], [6, 4, 2]]);
     const metro = PLAINS.metro4.monsters;
     PLAINS.metro4.monsters = ["rust-centipede", "rust-centipede", "rust-centipede", "clockwork-porter", "clockwork-porter", "fuse-sprite"];
@@ -181,15 +173,13 @@ describe("monster shares", () => {
     }
   });
 
-  test("alone on The Plains 2, the places no quest needs go to the new monster nearest your level, and the snails stay", () => {
+  test("alone on The Plains 2, two blue snails, two red, a ladybug and a hedgehog, and three more of the kind nearest your level, shared with a quest's kind a level away: more of that kind than before at every level of the map", () => {
     const hunt = (level: number) => {
       const field = newField("plains2", T0, 5);
       field.miniAt = null;
       addFighter(field, newFighter("me", { level, exp: 0 }, PLAINS.plains2.start, T0));
-      const entered = counts(field);
-      const usual = sharesHere(field);
-      expect([...entered.values()].reduce((a, b) => a + b, 0)).toBe([...usual.values()].reduce((a, b) => a + b, 0));
-      for (const [kind, places] of usual) if (places > 0) expect(entered.get(kind) ?? 0, `Lv. ${level} ${kind}`).toBeGreaterThan(0);
+      const entered = Object.fromEntries(counts(field));
+      expect(entered).toEqual(Object.fromEntries([...sharesHere(field)].filter(([, places]) => places > 0)));
       for (let i = 0; i < 40; i++) {
         const next = field.monsters[i % field.monsters.length];
         Object.assign(field.fighters.me, { level, exp: 0 });
@@ -199,36 +189,170 @@ describe("monster shares", () => {
       return field;
     };
     const mix = (level: number) => Object.fromEntries([...counts(hunt(level))].sort(([a], [b]) => a.localeCompare(b)));
-    for (const level of [1, 3, 4]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 3, ladybug: 2, "red-snail": 2 });
-    expect(mix(5)).toEqual({ "blue-snail": 3, hedgehog: 1, ladybug: 1, "red-snail": 2 });
-    for (const level of [6, 9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 3, hedgehog: 2, "red-snail": 2 });
+    for (const level of [1, 3]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 5, hedgehog: 1, ladybug: 1, "red-snail": 2 });
+    expect(mix(4)).toEqual({ "blue-snail": 4, hedgehog: 1, ladybug: 2, "red-snail": 2 });
+    expect(mix(5)).toEqual({ "blue-snail": 2, hedgehog: 1, ladybug: 1, "red-snail": 5 });
+    expect(mix(6)).toEqual({ "blue-snail": 2, hedgehog: 2, ladybug: 1, "red-snail": 4 });
+    for (const level of [9, 40]) expect(mix(level), `Lv. ${level}`).toEqual({ "blue-snail": 2, hedgehog: 4, ladybug: 1, "red-snail": 2 });
     const joined = hunt(3);
     addFighter(joined, newFighter("p1", { level: 6, exp: 0 }, PLAINS.plains2.start, joined.now));
-    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 2, hedgehog: 1 });
+    expect(Object.fromEntries(sharesHere(joined))).toEqual({ "blue-snail": 4, ladybug: 1, "red-snail": 3, hedgehog: 1 });
   });
 
   test("someone joining fills the new places by share, and after they leave kills bring the field back to the smaller shares", () => {
     twoKinds();
-    const field = fieldOn("plains2");
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    const level = MONSTERS["blue-snail"].level;
+    const field = fieldOn("plains2", 1, 7, level);
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 2 });
     // At once, not a respawn later.
-    addFighter(field, newFighter("p1", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0));
-    expect([...counts(field).values()].reduce((a, b) => a + b, 0)).toBe(8);
-    expect(Object.fromEntries(counts(atShares(field)))).toEqual({ "blue-snail": 5, "red-snail": 3 });
+    addFighter(field, newFighter("p1", { level, exp: 0 }, { x: 0, z: 0 }, T0));
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 6, "red-snail": 2 });
     removeFighter(field, "p1");
     // Nobody left behind sees one vanish: the same 8 are there until they are beaten.
     const there = field.monsters.map((m) => m.id);
     advance(field, field.now + 3 * RESPAWN_MS);
     expect(field.monsters.map((m) => m.id)).toEqual(there);
-    // 5 and 3 is over the 3 and 2 one person gets: three kills aren't replaced, and the next one is.
-    for (const kind of ["blue-snail", "red-snail", "blue-snail"] as const) {
-      kill(field, firstOf(field, kind));
-      advance(field, field.now + RESPAWN_MS + STEP_MS);
-    }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    // 6 and 2 is over the 5 and 2 one person gets: one kill isn't replaced, and the next one is.
     kill(field, firstOf(field, "blue-snail"));
     advance(field, field.now + RESPAWN_MS + STEP_MS);
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 2 });
+    kill(field, firstOf(field, "blue-snail"));
+    advance(field, field.now + RESPAWN_MS + STEP_MS);
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 2 });
+  });
+});
+
+describe("more of the kinds near the levels of the people there (Daniel, 31 Dec 2026: \"spawn more of the ones when you enter an area that is closer to your level\")", () => {
+  const enter = (map: PlainsMap, levels: readonly number[]) => {
+    const field = newField(map, T0, 3);
+    field.miniAt = null;
+    field.bossAt = null;
+    levels.forEach((level, i) => addFighter(field, newFighter(i === 0 ? "me" : `p${i}`, { level, exp: 0 }, PLAINS[map].start, T0)));
+    return field;
+  };
+  const sharesAt = (map: PlainsMap, levels: readonly number[]) => sharesHere(enter(map, levels));
+  const levelsOf = (map: PlainsMap) => [...new Set(PLAINS[map].monsters)].map((kind) => MONSTERS[kind].level);
+  const held = (field: Field) => new Map([...sharesHere(field)].filter(([, places]) => places > 0));
+
+  test("on every map, for one to eight people at any level, the count is the map's, every kind keeps a place, each quest's kind two where there is room, and every kind at least half its share", () => {
+    for (const map of HUNTING_MAPS) {
+      const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+      for (const people of [1, 2, 3, 5, 8]) {
+        const base = monsterShares(map, monstersFor(map, people));
+        const unasked = [...base.keys()].filter((kind) => !asked.has(kind)).length;
+        const room = unasked + 2 * (base.size - unasked) <= monstersFor(map, people);
+        for (const level of [1, ...levelsOf(map), 75]) {
+          const shares = sharesAt(map, Array.from({ length: people }, (_, i) => level + i));
+          expect([...shares.values()].reduce((a, b) => a + b, 0), `${map}, ${people} at Lv. ${level}`).toBe(monstersFor(map, people));
+          for (const [kind, places] of base) {
+            expect(shares.get(kind), `${map}, ${people} at Lv. ${level}: ${kind}`).toBeGreaterThanOrEqual(Math.max(asked.has(kind) && room ? 2 : 1, Math.floor(places / 2)));
+          }
+        }
+      }
+    }
+  });
+
+  test("alone, the kind nearest your level never has fewer places than its share, and far below or above the map its lowest or highest kind has at least what it has at its own level", () => {
+    for (const map of HUNTING_MAPS) {
+      const base = monsterShares(map, monstersFor(map, 1));
+      for (const kind of base.keys()) expect(sharesAt(map, [MONSTERS[kind].level]).get(kind), `${map}: ${kind}`).toBeGreaterThanOrEqual(base.get(kind) ?? 0);
+      const own = [...base.keys()].filter((kind) => !PLAINS[map].guests?.includes(kind));
+      for (const [far, end] of [[1, Math.min], [75, Math.max]] as const) {
+        const kind = own.find((one) => MONSTERS[one].level === end(...own.map((other) => MONSTERS[other].level))) ?? own[0];
+        expect(sharesAt(map, [far]).get(kind), `${map} at Lv. ${far}: ${kind}`).toBeGreaterThanOrEqual(sharesAt(map, [MONSTERS[kind].level]).get(kind) ?? 0);
+      }
+    }
+  });
+
+  test("alone at the bottom and top of every map's band, the map's own kind nearest your level has at least 3 and no fewer than any other kind, or 2 when it shares with a quest's kind a level away, which gets more; a guest keeps its one", () => {
+    let shared = 0;
+    for (const map of HUNTING_MAPS) {
+      const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+      const [low, high] = PLAINS[map].recommended;
+      for (const level of [low, high ?? low]) {
+        const shares = sharesAt(map, [level]);
+        const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
+        const own = [...shares].filter(([kind]) => !PLAINS[map].guests?.includes(kind));
+        const least = Math.min(...own.map(([kind]) => away(kind)));
+        const nearKinds = own.filter(([kind]) => away(kind) === least);
+        const nearest = Math.max(...nearKinds.map(([, places]) => places));
+        const sharing = !nearKinds.some(([kind]) => asked.has(kind)) && own.some(([kind]) => asked.has(kind) && away(kind) <= 1);
+        for (const guest of PLAINS[map].guests ?? []) expect(shares.get(guest), `${map} at Lv. ${level}: ${guest}`).toBe(1);
+        expect(nearest, `${map} at Lv. ${level}`).toBeGreaterThanOrEqual(sharing ? 2 : 3);
+        if (sharing) {
+          shared++;
+          const questNear = Math.max(...own.filter(([kind]) => asked.has(kind) && away(kind) <= 1).map(([, places]) => places));
+          expect(questNear, `${map} at Lv. ${level}: the quest's kind`).toBeGreaterThan(nearest);
+        } else expect(nearest, `${map} at Lv. ${level}`).toBe(Math.max(...shares.values()));
+      }
+    }
+    expect(shared).toBeGreaterThan(0);
+  });
+
+  test("two people at either end of a map split the places that move between their two kinds, within one", () => {
+    let split = 0;
+    for (const map of HUNTING_MAPS) {
+      const own = [...new Set(PLAINS[map].monsters)].filter((kind) => !PLAINS[map].guests?.includes(kind));
+      const [low, high] = [Math.min(...own.map((kind) => MONSTERS[kind].level)), Math.max(...own.map((kind) => MONSTERS[kind].level))];
+      const lowKinds = own.filter((kind) => MONSTERS[kind].level === low);
+      const highKinds = own.filter((kind) => MONSTERS[kind].level === high);
+      const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+      const sharesWithQuest = (kind: MonsterKind) => !asked.has(kind) && own.some((other) => asked.has(other) && Math.abs(MONSTERS[other].level - MONSTERS[kind].level) <= 1);
+      if (low === high || lowKinds.length > 1 || highKinds.length > 1 || sharesWithQuest(lowKinds[0]) || sharesWithQuest(highKinds[0])) continue;
+      const [atLow, atHigh, both] = [sharesAt(map, [low, low]), sharesAt(map, [high, high]), sharesAt(map, [low, high])];
+      const lowGain = (both.get(lowKinds[0]) ?? 0) - (atHigh.get(lowKinds[0]) ?? 0);
+      const highGain = (both.get(highKinds[0]) ?? 0) - (atLow.get(highKinds[0]) ?? 0);
+      expect(lowGain + highGain, map).toBe((atLow.get(lowKinds[0]) ?? 0) - (atHigh.get(lowKinds[0]) ?? 0));
+      expect(Math.abs(lowGain - highGain), map).toBeLessThanOrEqual(1);
+      if (lowGain + highGain > 1) split++;
+    }
+    expect(split).toBeGreaterThan(10);
+  });
+
+  test("walking onto a map nobody is on fills it for your level at once, and a hurt monster stays", () => {
+    const map: PlainsMap = "desert1";
+    const [low, high] = [Math.min(...levelsOf(map)), Math.max(...levelsOf(map))];
+    const field = enter(map, [low]);
+    removeFighter(field, "me");
+    advance(field, field.now + 1000);
+    addFighter(field, newFighter("me", { level: high, exp: 0 }, PLAINS[map].start, field.now));
+    expect(counts(field)).toEqual(held(field));
+    removeFighter(field, "me");
+    const hurt = field.monsters[0];
+    hurt.hp -= 1;
+    addFighter(field, newFighter("me", { level: low, exp: 0 }, PLAINS[map].start, field.now));
+    expect(field.monsters).toContain(hurt);
+    expect(field.monsters.length).toBe(monstersFor(map, 1));
+  });
+
+  test("a hurt monster that stays counts toward its kind: walking in, you get no more of its kind than your share", () => {
+    const map: PlainsMap = "desert1";
+    const [low, high] = [Math.min(...levelsOf(map)), Math.max(...levelsOf(map))];
+    const field = enter(map, [low]);
+    removeFighter(field, "me");
+    const lowKind = [...new Set(PLAINS[map].monsters)].find((kind) => MONSTERS[kind].level === low) ?? PLAINS[map].monsters[0];
+    const hurt = field.monsters.find((m) => m.kind === lowKind);
+    if (!hurt) throw new Error(`no ${lowKind} on the field`);
+    hurt.hp -= 1;
+    addFighter(field, newFighter("me", { level: high, exp: 0 }, PLAINS[map].start, field.now));
+    expect(field.monsters).toContain(hurt);
+    expect(counts(field).get(lowKind)).toBe(held(field).get(lowKind));
+    expect(field.monsters.length).toBe(monstersFor(map, 1));
+  });
+
+  test("joining someone there takes no monster away: the new places come at once, and respawns bring the rest round to the new shares", () => {
+    const map: PlainsMap = "desert3";
+    const field = enter(map, [Math.max(...levelsOf(map))]);
+    const there = field.monsters.map((m) => m.id);
+    addFighter(field, newFighter("p1", { level: Math.min(...levelsOf(map)), exp: 0 }, PLAINS[map].start, field.now));
+    expect(field.monsters.map((m) => m.id).slice(0, there.length)).toEqual(there);
+    expect(field.monsters.length).toBe(monstersFor(map, 2));
+    expect(counts(field)).not.toEqual(held(field));
+    for (let i = 0; i < 40; i++) {
+      kill(field, field.monsters[i % field.monsters.length].id, PLAINS[map].start);
+      advance(field, field.now + RESPAWN_MS + STEP_MS);
+    }
+    expect(counts(field)).toEqual(held(field));
   });
 });
 
@@ -269,7 +393,7 @@ describe("after people leave, a kind beaten to its last one comes back", () => {
 describe("a kill brings back its own kind", () => {
   const longRun = (map: PlainsMap, people: number, seed: number) => {
     const field = fieldOn(map, people, seed);
-    const shares = sharesFor(field);
+    const shares = sharesHere(field);
     const pick = picker(seed);
     const killed: MonsterKind[] = [];
     const born: MonsterKind[] = [];
@@ -303,7 +427,7 @@ describe("a kill brings back its own kind", () => {
   });
 
   test("300 kills on a three-kind map keep all three at their shares", () => {
-    PLAINS.plains3.monsters = THREE_KINDS;
+    thirdListing(THREE_KINDS);
     longRun("plains3", 1, 21);
     longRun("plains3", 4, 22);
   });
@@ -317,7 +441,7 @@ describe("a kill brings back its own kind", () => {
       advance(field, field.now + RESPAWN_MS + STEP_MS);
       expect(field.monsters.filter((m) => !before.has(m.id)).map((m) => m.kind)).toEqual(["red-snail"]);
     }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 2, "red-snail": 5 });
   });
 
   test("a field left all one kind (a room from before shares) evens out as kills happen", () => {
@@ -325,11 +449,11 @@ describe("a kill brings back its own kind", () => {
     const field = fieldOn("plains2");
     for (const m of field.monsters) Object.assign(m, { kind: "blue-snail", hp: MONSTERS["blue-snail"].hp });
     field.owed = [];
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5 });
-    for (let i = 0; i < 2; i++) {
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 7 });
+    for (let i = 0; i < 5; i++) {
       kill(field, firstOf(field, "blue-snail"));
       advance(field, field.now + RESPAWN_MS + STEP_MS);
     }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 2, "red-snail": 5 });
   });
 });

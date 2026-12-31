@@ -523,11 +523,11 @@ describe("minimum store build", () => {
   test("iOS needs the version the build shipped with, and it must agree with the known builds", async () => {
     const t = await seeded();
     expect(await setBuild(t, { minimumBuild: 65 })).toMatchObject({ minimumBuild: 65, minimumBuildVersion: "2.14.90" });
-    await expect(setBuild(t, { minimumBuild: 66 })).rejects.toThrow(/pass minimumBuildVersion/);
+    await expect(setBuild(t, { minimumBuild: 67 })).rejects.toThrow(/pass minimumBuildVersion/);
     await expect(setBuild(t, { minimumBuild: 65, minimumBuildVersion: "2.14.91" })).rejects.toThrow(/shipped with 2.14.90/);
-    await expect(setBuild(t, { minimumBuild: 66, minimumBuildVersion: "soon" })).rejects.toThrow(/isn't an app version/);
-    expect(await setBuild(t, { minimumBuild: 66, minimumBuildVersion: "2.15.0" })).toMatchObject({
-      minimumBuild: 66,
+    await expect(setBuild(t, { minimumBuild: 67, minimumBuildVersion: "soon" })).rejects.toThrow(/isn't an app version/);
+    expect(await setBuild(t, { minimumBuild: 67, minimumBuildVersion: "2.15.0" })).toMatchObject({
+      minimumBuild: 67,
       minimumBuildVersion: "2.15.0",
     });
   });
@@ -536,7 +536,7 @@ describe("minimum store build", () => {
     const t = await seeded();
     const android = (args: Record<string, unknown>) =>
       t.mutation(internal.appInstalls.setUpdatePolicy, { platform: "android", ...args });
-    await expect(android({ minimumBuild: 60 })).rejects.toThrow(/can't recognise Android builds after 59/);
+    await expect(android({ minimumBuild: 61 })).rejects.toThrow(/can't recognise Android builds after 60/);
     await expect(android({ minimumBuild: 59, minimumBuildVersion: "2.14.104" })).rejects.toThrow(/leave minimumBuildVersion out/);
     expect(await android({ minimumBuild: 59 })).toMatchObject({ minimumBuild: 59, minimumBuildVersion: null });
   });

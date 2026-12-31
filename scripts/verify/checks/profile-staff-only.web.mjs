@@ -4,21 +4,16 @@
 // a name in them opens nothing, and a person's own address says "Staff only", with no Sign in; staff see the person. Your own
 // profile opens without a role.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, SECRET, arg, finish, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-profile-staff-only";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-profile-staff-only");
 const TIMEOUT_MS = 60_000;
 const STAFF = "sweep.staff@sow.org.au";
 const ADMIN = "sweep.admin@sow.org.au";
@@ -48,7 +43,6 @@ const emptyChurches = () => {
   }
 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
@@ -68,7 +62,7 @@ const run = async (label, email, steps) => {
     for (const text of [PROMPT, STAFF_ONLY, HISTORY]) {
       expect(`${where}: ${text === expected ? "shows" : "doesn't show"} "${text}"`, ((await words(text).count()) > 0) === (text === expected));
     }
-    const signIn = await page.getByRole("button", { name: "Sign in with your SOW account" }).filter({ visible: true }).count();
+    const signIn = await page.getByRole("button", { name: "Sign in with Google" }).filter({ visible: true }).count();
     expect(`${where}: the sign-in button is there only with the prompt`, signIn > 0 === (expected === PROMPT));
   };
   /** Waits until nothing around the text is still fading in. */
@@ -167,10 +161,4 @@ try {
   failures.push(`cleanup: ${failureLine(error)}`);
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open, no name in them opens a person, and a person's address says \"Staff only\"; staff see the person; your own profile opens without a role."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Signed out, Churches and a person ask you to sign in; without a staff role both lists open, no name in them opens a person, and a person's address says \"Staff only\"; staff see the person; your own profile opens without a role.");

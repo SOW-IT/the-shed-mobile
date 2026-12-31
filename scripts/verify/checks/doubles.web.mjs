@@ -1,19 +1,13 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, pause, stepExpect, until } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-doubles";
+const OUT = outFolder("check-doubles");
 const TIMEOUT_MS = 60_000;
 const SAVED_KEY = "games.doubles.run";
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
@@ -32,23 +26,9 @@ const run = async (label, viewport, steps, options = {}) => {
   }
 };
 
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const id = (page, testId) => page.getByTestId(testId).first();
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const until = async (ok, ms = 8000) => {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    if (await ok()) return true;
-    await pause(50);
-  }
-  return ok();
-};
 const seen = (locator, timeout = 8000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const ready = (page) => page.getByText(/press an arrow, to start/).first().waitFor({ timeout: 120_000 });
 const score = async (page) => Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
@@ -83,6 +63,7 @@ const savedMoves = (page) =>
     const saved = localStorage.getItem(key);
     return saved ? JSON.parse(saved).moves : null;
   }, SAVED_KEY);
+const savedScore = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).score, SAVED_KEY);
 const forget = (page) => page.evaluate((key) => localStorage.removeItem(key), SAVED_KEY);
 const blur = (page) => page.evaluate(() => document.activeElement?.blur());
 
@@ -237,7 +218,8 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   }
   const moves = await savedMoves(page);
   const board = await cells(page);
-  const points = await score(page);
+  const points = await savedScore(page);
+  await expect(page, `the bar shows the saved score (${points})`, until(async () => (await score(page)) === points, 1500));
 
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving a saved run doesn't ask", seen(id(page, "games-open-doubles"), 10_000));
@@ -296,10 +278,4 @@ for (const viewport of [{ width: 900, height: 700 }, { width: 667, height: 375 }
 
 await browser.close();
 for (const error of pageErrors) failures.push(`page error: ${error}`);
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Doubles: an arrow key and a swipe each merging a pair once, the merged cell never empty during a merge (with motion and with Reduce Motion), the moving tile sliding in and the new tile popping, one new tile a move, a no-op key, the 2048 question and playing on, the last move ending a run with Go back, a run that comes back after leaving and after a reload, ending a run by hand, and the board at 900x700 and 667x375."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Doubles: an arrow key and a swipe each merging a pair once, the merged cell never empty during a merge (with motion and with Reduce Motion), the moving tile sliding in and the new tile popping, one new tile a move, a no-op key, the 2048 question and playing on, the last move ending a run with Go back, a run that comes back after leaving and after a reload, ending a run by hand, and the board at 900x700 and 667x375.");

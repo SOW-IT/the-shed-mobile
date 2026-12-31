@@ -6,21 +6,17 @@
 //  - the form shows: the Warrior is drawn bigger, in the aura, and the Ultimate button reads "Awakening, active";
 //  - swinging into the pack, the lifesteal heals the Warrior: a heal number comes up over them.
 // Casting spends the meter, so each run signs in as the next of AWAKENING_PEOPLE.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { AWAKENING_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-awakening";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-awakening");
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // The greatsword's arc reaches 2 units (JOB_BASICS.warrior): line up well inside it.
@@ -36,7 +32,6 @@ const SWING_BURSTS = 6;
 // Short of the Warrior's 425 HP by more than a Mega potion's 150, so a drink leaves the form something to heal.
 const DRINK_BELOW = 200;
 
-mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-awakening-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
@@ -46,12 +41,7 @@ if (run >= AWAKENING_PEOPLE.length) {
 }
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Warrior and the monsters stand, the heal numbers over the Warrior, and whether
 // the form and its aura were ever drawn.
@@ -72,8 +62,7 @@ const signIn = async () => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(AWAKENING_PEOPLE[run]).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(AWAKENING_PEOPLE[run]).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
@@ -88,11 +77,6 @@ const intoRuins2 = async (page) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
-};
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 
 try {
@@ -132,6 +116,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Awakening: the Warrior's stronger form, the button active, and the lifesteal healing them in a fight." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Awakening: the Warrior's stronger form, the button active, and the lifesteal healing them in a fight.");

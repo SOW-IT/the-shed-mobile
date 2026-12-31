@@ -1,12 +1,15 @@
 import { memo, type ReactNode } from "react";
-import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { LitBody, MonsterLight, moodArtOf, useDusk, useMood } from "./Mood";
+import { HurtFlush, LitBody, moodArtOf, useDusk, useMood } from "./Mood";
+import { showsPain } from "./hurtLook";
 import { warned } from "./warned";
-import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
+import { useFootShade } from "./FootShade";
+import { MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
+import { isCell, PART_STYLES } from "./litSheets";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { StompBand } from "./StompBand";
@@ -19,7 +22,7 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; acting?: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
@@ -27,7 +30,7 @@ type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit:
  */
 export type MonsterState = "buried" | "curled" | "back" | "asleep" | "sealed";
 
-const HIT_OPACITY = 0.55;
+const FLINCH = { lean: 7, wider: 0.09, lower: 0.12 };
 const INCH_STRETCH = 0.2;
 const INCH_SQUASH = 0.12;
 const TWIRL_NARROW = 0.5;
@@ -56,7 +59,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const raised = motion.high * k;
   const gaitLiftNow = posing ? 0 : motion.lift;
   const inching = gait === "inch" && !posing;
-  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "lollop" || gait === "drift" || gait === "plod" || gait === "flap" ? 0.45 : 0.16) * k;
+  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "lollop" || gait === "drift" || gait === "plod" || gait === "flap" || gait === "rattle" || gait === "lope" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = (moveKind === "dive" || moveKind === "charge") && flown !== null && flown > 0 && flown < 1;
@@ -65,9 +68,10 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.
   const twirling = gait === "twirl" ? 1 - TWIRL_NARROW * gaitLiftNow : 1;
   const squeeze = gait === "pulse" && !posing && gaitLiftNow > 0 ? PULSE_SQUEEZE * pulseRise(gaitLiftNow) : 0;
-  const sx = (1 + bounce) * twirling * (1 - squeeze) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
-  const sy = (1 - bounce) * (1 + squeeze) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
-  const angle = (posing ? 0 : tiltsForward(gait) ? face * motion.tilt : motion.tilt) + face * move.lean;
+  const flinch = hit && !posing ? 1 : 0;
+  const sx = (1 + FLINCH.wider * flinch) * (1 + bounce) * twirling * (1 - squeeze) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
+  const sy = (1 - FLINCH.lower * flinch) * (1 - bounce) * (1 + squeeze) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
+  const angle = (posing ? 0 : tiltsForward(gait) ? face * motion.tilt : motion.tilt) + face * (move.lean - FLINCH.lean * flinch);
   const rad = (angle * Math.PI) / 180;
   const pivotX = (height / 2) * sy * Math.sin(rad);
   const pivotY = (height / 2) * (1 - sy * Math.cos(rad));
@@ -77,7 +81,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const { seen, named } = motion;
   const bodyShape = [{ translateX: face * move.shiftX * k + centred + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }];
   return {
-    body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: bodyShape },
+    body: { ...(seen === undefined ? null : { opacity: seen }), transform: bodyShape },
     seen,
     named,
     shadowSize: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare),
@@ -126,7 +130,7 @@ const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number;
   );
 };
 
-export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, id, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; /** Whose light to draw on it, on a map with a mood. */ id?: number; motion: { readonly value: MonsterMotion } }) {
+export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
   const moveKind = posedMove(still);
@@ -150,7 +154,7 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const label = useAnimatedStyle(() => labelStyle(labelLift.value, named.value));
   return (
     <>
-      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, frame: body, shadow, label }} id={id} />
+      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, frame: body, shadow, label }}/>
       {/* Under ground a mole has no eyes to see, only its mound. */}
       {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
@@ -184,17 +188,19 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
+const MonsterBody = ({ k, kind, level, right, hit, acting = false, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const dusk = useDusk();
+  const shade = useFootShade();
   const posed = stateArt(kind, state);
-  const lit = moodArtOf(mood, kind);
   const upright = posed === art.source;
-  const litArt = upright || state === "back" || !lit?.body ? lit : undefined;
+  const lit = upright || state === "back" ? moodArtOf(mood, kind) : undefined;
+  const pained = hit && !acting && lit !== undefined && upright && !winged && showsPain(kind);
   const picture = winged ? (art.flying ?? art.source) : posed;
+  const seen = { right, flying: winged, dying: pained || state === "back" };
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
@@ -236,14 +242,27 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
         </View>
       ) : null}
       {target}
-      <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      {mood && litArt ? (
-        <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
-          <LitBody art={litArt} own={picture} right={right} flying={winged} dying={state === "back"} />
-          {id === undefined || !upright ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
+      <Reanimated.Image testID="plains-monster-shadow" source={shade.source} resizeMode="stretch" style={[shade.under(width), pose.shadow]} />
+      {lit ? (
+        <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height }, pose.frame]}>
+          <LitBody art={lit} {...seen} />
+          {hit ? <HurtFlush source={picture} lit={lit} {...seen} /> : null}
         </Reanimated.View>
       ) : (
-        <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+        <>
+          {isCell(picture) ? (
+            <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, overflow: "hidden" }, pose.frame]}>
+              <Image source={picture.sheet} style={PART_STYLES[picture.part]} resizeMode="stretch" />
+            </Reanimated.View>
+          ) : (
+            <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height }, pose.body]} />
+          )}
+          {hit ? (
+            <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height }, pose.frame]}>
+              <HurtFlush source={picture} lit={undefined} {...seen} />
+            </Reanimated.View>
+          ) : null}
+        </>
       )}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
@@ -281,7 +300,6 @@ const styles = StyleSheet.create({
   // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
   // which on web is no wider than its parent, and that has no width.
   bossLevel: { width: 200, fontSize: 11 },
-  shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },
   eye: { position: "absolute", backgroundColor: colours.darkEyes },

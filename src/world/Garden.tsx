@@ -41,6 +41,7 @@ import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { FOCUS } from "./groundFrame";
+import { GardenTrees } from "./GardenTrees";
 import { PaintedGround, preloadFloors } from "./PaintedGround";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
@@ -1379,6 +1380,7 @@ export const Garden = ({
         <PaintedGround place={place} cam={cam} />
         <Layer prims={scene.ground} />
         {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
+        {scene.trees ? <GardenTrees trees={scene.trees} /> : null}
         <Layer prims={scene.backdrop} />
         {cam
           ? PORTALS[place]

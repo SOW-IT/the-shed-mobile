@@ -6,24 +6,17 @@
 // the iOS run and the other checks on this backend see the seeded look. It
 // shoots whatever tiles there are, so the base's run shows the shapes from
 // before.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-eye-shapes";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-eye-shapes");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // The server ignores a second save of a look within this (LOOK_SAVE_GAP_MS).
 const SAVE_GAP_MS = 3_000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -34,6 +27,7 @@ const tile = (i) => page.getByTestId(`world-editor-eyes-${i}`);
 // isn't in the DOM. The picked tile is the one with the tick, an icon glyph
 // and the only text inside a tile.
 const picked = async (i) => (await tile(i).innerText()).trim().length > 0;
+const becomesPicked = (i) => tile(i).filter({ hasText: /\S/ }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
 const openEyes = async () => {
   await page.getByTestId("world-editor").waitFor();
   await page.getByTestId("world-editor-tab-eyes").click();
@@ -57,12 +51,11 @@ const restore = async () => {
   await save();
   await page.goto(`${BASE}/world?sheet=character`);
   await openEyes();
-  if (!(await picked(original))) throw new Error(`tile ${original} wasn't picked when the editor opened again`);
+  if (!(await becomesPicked(original))) throw new Error(`tile ${original} wasn't picked when the editor opened again`);
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world?sheet=character`);
   await openEyes();
   const count = await page.locator('[data-testid^="world-editor-eyes-"]').count();
@@ -83,7 +76,7 @@ try {
   await page.goto(`${BASE}/world?sheet=character`);
   await openEyes();
   await tile(last).scrollIntoViewIfNeeded();
-  if (!(await picked(last))) failures.push(`the saved shape (tile ${last}) wasn't picked when the editor opened again`);
+  if (!(await becomesPicked(last))) failures.push(`the saved shape (tile ${last}) wasn't picked when the editor opened again`);
   await page.screenshot({ path: `${OUT}/eyes-saved-reopened.png` });
   console.log(`${count} eye shapes shot.`);
 } catch (error) {

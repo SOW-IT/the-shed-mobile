@@ -11,6 +11,7 @@ import {
   incomingStaffYear as incomingStaffYearForDate,
   staffYearForDate,
 } from "../shared/flow";
+import { accountName } from "../shared/names";
 import { staffEmailCandidates } from "../shared/rollcallImport";
 import { Doc, Id } from "./_generated/dataModel";
 import { MutationCtx, QueryCtx } from "./_generated/server";
@@ -49,6 +50,18 @@ export const accountsWith = async (ctx: Ctx, email: string): Promise<number> =>
       .withIndex("email", (q) => q.eq("email", email))
       .take(2)
   ).length;
+
+export const userByEmail = (ctx: Ctx, email: string) =>
+  ctx.db
+    .query("users")
+    .withIndex("email", (q) => q.eq("email", email))
+    .first();
+
+export const directoryUserByEmail = (ctx: Ctx, email: string) =>
+  ctx.db
+    .query("directoryUsers")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .first();
 
 /** Whether anyone is signed in, with or without an email on their account. */
 export const isSignedIn = async (ctx: Ctx): Promise<boolean> => (await ctx.auth.getUserIdentity()) !== null;
@@ -126,15 +139,9 @@ export async function staffLinkId(
   ctx: Ctx,
   email: string
 ): Promise<Id<"users"> | Id<"directoryUsers"> | Id<"staffProfiles"> | null> {
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
+  const user = await userByEmail(ctx, email);
   if (user) return user._id;
-  const dirUser = await ctx.db
-    .query("directoryUsers")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .first();
+  const dirUser = await directoryUserByEmail(ctx, email);
   if (dirUser) return dirUser._id;
   const profile = await ctx.db
     .query("staffProfiles")
@@ -189,10 +196,7 @@ export async function resolveName(
     if (profile?.name) return profile.name;
   }
   for (const candidate of candidates.length > 0 ? candidates : [email]) {
-    const dirUser = await ctx.db
-      .query("directoryUsers")
-      .withIndex("by_email", (q) => q.eq("email", candidate))
-      .first();
+    const dirUser = await directoryUserByEmail(ctx, candidate);
     if (dirUser?.name) return dirUser.name;
   }
   return null;
@@ -205,6 +209,13 @@ export async function displayName(
 ): Promise<string> {
   return (await resolveName(ctx, email, year)) ?? email;
 }
+
+export const nameFor = async (ctx: Ctx, email: string): Promise<string> => {
+  const resolved = await resolveName(ctx, email, currentStaffYear());
+  if (resolved) return resolved;
+  const user = await userByEmail(ctx, email);
+  return accountName(user?.name, email);
+};
 
 export const nameOf = (ctx: Ctx, email: string | undefined, year = currentStaffYear()) =>
   email ? displayName(ctx, email, year) : Promise.resolve(null);
@@ -362,10 +373,7 @@ export async function resolveStaffIdentity(
 
   let user: Doc<"users"> | null = null;
   for (const candidate of candidates) {
-    user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", candidate))
-      .first();
+    user = await userByEmail(ctx, candidate);
     if (user) break;
   }
 
@@ -384,10 +392,7 @@ export async function resolveStaffIdentity(
   let name = profiles.find((p) => p.name)?.name;
   if (!name) {
     for (const candidate of candidates) {
-      const dirUser = await ctx.db
-        .query("directoryUsers")
-        .withIndex("by_email", (q) => q.eq("email", candidate))
-        .first();
+      const dirUser = await directoryUserByEmail(ctx, candidate);
       if (dirUser?.name) {
         name = dirUser.name;
         break;
@@ -568,12 +573,14 @@ export async function financeApprovers(ctx: Ctx, year: number): Promise<Approver
   return await getApprovers(ctx, year, (await teamsFor(ctx, year)).finance);
 }
 
-export async function getApprovers(
-  ctx: Ctx,
-  year: number,
-  departmentName: string
-): Promise<Approvers> {
-  const department = await getDepartment(ctx, year, departmentName);
+export type ApproverYear = {
+  financeDepartment: string;
+  financeHeadEmail?: string;
+  budgetManagerEmail?: string;
+  directorEmail?: string;
+};
+
+export async function approverYear(ctx: Ctx, year: number): Promise<ApproverYear> {
   const financeDepartment = (await teamsFor(ctx, year)).finance;
   const finance = await getDepartment(ctx, year, financeDepartment);
   const settings = await getYearSettings(ctx, year);
@@ -593,11 +600,34 @@ export async function getApprovers(
   }
   return {
     financeDepartment,
-    hodEmail: department?.headEmail,
-    budgetManagerEmail: settings?.budgetManagerEmail,
     financeHeadEmail: finance?.headEmail,
+    budgetManagerEmail: settings?.budgetManagerEmail,
     directorEmail,
   };
+}
+
+export async function approversIn(
+  ctx: Ctx,
+  year: number,
+  departmentName: string,
+  yearApprovers: ApproverYear
+): Promise<Approvers> {
+  const department = await getDepartment(ctx, year, departmentName);
+  return {
+    financeDepartment: yearApprovers.financeDepartment,
+    hodEmail: department?.headEmail,
+    budgetManagerEmail: yearApprovers.budgetManagerEmail,
+    financeHeadEmail: yearApprovers.financeHeadEmail,
+    directorEmail: yearApprovers.directorEmail,
+  };
+}
+
+export async function getApprovers(
+  ctx: Ctx,
+  year: number,
+  departmentName: string
+): Promise<Approvers> {
+  return await approversIn(ctx, year, departmentName, await approverYear(ctx, year));
 }
 
 export async function departmentsHeadedBy(
@@ -607,7 +637,7 @@ export async function departmentsHeadedBy(
 ): Promise<Doc<"departments">[]> {
   const departments = await ctx.db
     .query("departments")
-    .withIndex("by_year_and_name", (q) => q.eq("year", year))
+    .withIndex("by_year_and_headEmail", (q) => q.eq("year", year).eq("headEmail", email))
     .take(200);
-  return departments.filter((d) => d.headEmail === email);
+  return departments.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

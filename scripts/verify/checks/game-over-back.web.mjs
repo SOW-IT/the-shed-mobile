@@ -6,19 +6,13 @@
 // Garden Dash left alone runs into something, Crossing left standing
 // is moved on by Josh, Slicer left alone lets three pieces fall, and the
 // snake in Snakes left alone runs into the hedge.
-import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-game-over-back";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-game-over-back");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 // How long a run left alone may take to end.
 const RUN_MS = 120_000;
@@ -47,11 +41,11 @@ const GAMES = [
   // Left alone, Stack's bale slides for ever: this run stacks itself to 10
   // and then misses.
   { game: "stack", start: "?autoplay=10" },
+  { game: "harvest", start: "?drill=over" },
   { game: "beat", start: "?autoplay=200", ready: /to start/, tapOn: "beat-song-garden" },
   { game: "gnome", start: "?autoplay=10", ready: /to start/ },
 ];
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
@@ -66,8 +60,7 @@ const expect = async (what, ok) => {
 };
 
 try {
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
 
   for (const { game, start, ready, tapAt = 0.5, tapOn } of GAMES) {
     try {
@@ -116,10 +109,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes, Stack, Beat and Whack-a-Gnome each end, show a Go back button on the card, and come back to the Games list."
-    : `${failures.length} check(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes, Stack, Beat and Whack-a-Gnome each end, show a Go back button on the card, and come back to the Games list.");

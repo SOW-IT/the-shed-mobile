@@ -377,9 +377,5 @@ export const chooseToVerse = (pick: PassagePick, verse: number | null): PassageP
 export const versesInChapter = (pick: PassagePick): number =>
   pick.chapter === null ? 0 : (pick.book.chapters[pick.chapter - 1] ?? 0);
 
-/**
- * Whether the pick's "To" box ends a run of chapters rather than a verse
- * range: a chapter is chosen, no start verse is, and later chapters exist.
- */
-export const toEndsChapters = (pick: PassagePick): boolean =>
-  pick.fromVerse === null && pick.chapter !== null && pick.chapter < pick.book.chapters.length;
+export const bibleGatewayUrl = (reference: string): string =>
+  `https://www.biblegateway.com/passage/?search=${encodeURIComponent(reference)}&version=ESV`;
