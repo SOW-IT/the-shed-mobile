@@ -1104,7 +1104,7 @@ export class PlainsRoom<Conn> {
       exp: claim.exp,
       kills: claim.kills,
       ...(claim.kills > 0 ? { killsBy: claim.killsBy, killedAt } : {}),
-      ...(claim.kills > 0 && unseenHere.length > 0 ? { unseen: unseenHere } : {}),
+      ...(claim.kills > 0 ? { unseen: unseenHere } : {}),
       spoils: claim.spoils,
       ...(run === undefined ? {} : { run }),
       died: claim.died,

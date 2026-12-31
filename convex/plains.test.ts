@@ -50,7 +50,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number>; ult?: number } };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; unseen?: string[]; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number>; ult?: number } };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -1443,14 +1443,14 @@ describe("quests", () => {
     expect(await anna.mutation(api.world.travel, { to: "plains2" })).toMatchObject({ ok: true, place: "plains2" });
     await anna.mutation(api.plains.acceptQuest, { quest: "feeling-blue" });
     later(60_000);
-    await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, hedgehog: 1 }, spoils: {}, died: false });
+    await save({ map: "plains2", batch: 1, exp: 23, kills: 4, killsBy: { "blue-snail": 3, hedgehog: 1 }, unseen: [], spoils: {}, died: false });
     expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
   });
 
   test.each<{ quest: QuestId; map: PlainsMap; level: number; counted: Claim["killsBy"]; other: Claim["killsBy"]; pays: number }>([
     { quest: "oh-deer", map: "highlands1", level: 18, counted: { snake: 9, deer: 3, bagpipe: 3 }, other: { hawk: 1 }, pays: 2880 },
-    { quest: "bats-in-the-belfry", map: "ruins1", level: 23, counted: { bat: 9, skeleton: 3, cairn: 3 }, other: { mummy: 1 }, pays: 4815 },
-    { quest: "old-goats", map: "mountains1", level: 35, counted: { "mountain-goat": 9, wolf: 3, marmot: 3 }, other: { eagle: 1 }, pays: 11245 },
+    { quest: "bats-in-the-belfry", map: "ruins1", level: 23, counted: { bat: 9, skeleton: 3, cairn: 3 }, other: { mummy: 1 }, pays: 4695 },
+    { quest: "old-goats", map: "mountains1", level: 35, counted: { "mountain-goat": 9, wolf: 3, marmot: 3 }, other: { eagle: 1 }, pays: 10970 },
     { quest: "pinch-and-oink", map: "beach1", level: 13, counted: { crab: 10, pig: 5 }, other: { lobster: 1 }, pays: 1595 },
   ])("$quest in $map counts its own monsters, not another, and pays $pays EXP and no coins at the signpost", async ({ quest, map, level, counted, other, pays }) => {
     const { t, anna, userId, save } = await inThePlains();

@@ -4696,8 +4696,10 @@ increments".
   keep the quests' kinds in reach: The Desert 1, The Ruins 2 and The Caverns 2 and 4 hold 14 alone.
 - **Quests climb**: each chain's first asks for the map's lowest two or three kinds, the last for its highest, two or
   three kinds a quest, every kind at least once. Each quest keeps its total (15, 30, 48, then 54 and 66), its coins and,
-  where its map's kinds pay the same, its EXP; `questKillExp` averages the map's own list now, so The Highlands 3 and
-  The Ruins 2 and 3 pay up to 8% more, their monsters being higher. A quest's counts follow the shares a lone player at
+  its EXP but on The Highlands 3 and The Ruins 2 and 3, which pay up to 8% more, their monsters being higher:
+  `questKillExp` averages the map's own list, and `QUEST_KILL_EXP_BEFORE` keeps the old figure for the seven maps
+  whose lists moved it a little (The Forest 1, The Highlands 2, The Ruins 1, The Mountains 1 and 2, The Terraces 3 and
+  4). A quest's counts follow the shares a lone player at
   its level meets, so it takes no more than 14% longer than today's at the level it is for (most are quicker). The
   Beach, The Terraces 1 and 2 and The Cloudtop 2 and 3 keep their quests. Titles that no longer fit were renamed, in the
   same voice (Pebble dash, Pot luck, Whistle-stop, Crab walk and so on); every id stays.
@@ -4707,8 +4709,15 @@ increments".
   `killsBy` as an older app reads them, by the old goal and in step with the new, full only once the new goal is met: an
   older app shows its own goal, fills it as the new one fills, and claims when Convex will pay.
 - **Older apps that can't see a kind**: the room sends with each save the map's kinds that phone can't see
-  (`Claim.unseen`); a quest asking for one counts that save's other kills on the map toward it, after the kinds the
-  phone can see. Claimed quests show what was beaten by the goal they were claimed under (`questDefeated`).
+  (`Claim.unseen`, sent even when empty); a quest asking for one counts that save's other kills on the map toward it,
+  after the kinds the phone can see. A save from a room older than this one has no `unseen` at all, so any kill on the
+  quest's map fills what the new goal still needs: no phone stalls while Convex is new and the room old, or if the
+  room's deploy fails.
+- **Shares keep every kill**: a converted or mirrored count rounds each kind down and hands the rest out by the largest
+  remainders, so the total is never under the share earned (and never full until the goal is met).
+- **Who used to live here** (`LIVED_HERE`): for a room older than the move, the twelve stay kinds of their old map in a
+  claim: their kills count (for EXP, and toward the quest by the same share as saved progress), and their gear stays
+  eligible. It can go in the first release after this one, once no room from before it is running. Claimed quests show what was beaten by the goal they were claimed under (`questDefeated`).
 - **Pace**: hours a band within 0.1 of before (3.8 for Lv. 30 to 40, 8.7 for Lv. 60 to 70). Lv. 31 is 11% quicker than
   Lv. 30 (was 6%): The Ruins 3 holds more. Lv. 60's weapon no longer quickens a level on The Desert 3 (0.6% slower than
   Lv. 59): its quick Lv. 52 sand worms left. The Forest 1 and 2 minis drop less (`drops` 0.85 and 0.7), so hunting them

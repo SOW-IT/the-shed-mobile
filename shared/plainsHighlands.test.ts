@@ -767,7 +767,7 @@ describe("Highlands quests and spoils", () => {
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: 24, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    const after = acceptClaim("highlands3", saved, { batch: 1, exp: 400, kills: 5, killsBy: { haggis: 3, bull: 1, hawk: 1 }, spoils: { "bull-horn": 1 }, died: false }, START);
+    const after = acceptClaim("highlands3", saved, { batch: 1, exp: 400, kills: 5, killsBy: { haggis: 3, bull: 1, deer: 1 }, spoils: { "bull-horn": 1 }, died: false }, START);
     expect(after.killsBy).toEqual({ haggis: 3, bull: 1 });
     // The map's best kill is its boss's, the Giant Bull, as The Plains 3's is the Giant Snail's: its EXP before 10 Dec
     // (960), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).

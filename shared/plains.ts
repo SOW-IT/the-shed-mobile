@@ -3085,6 +3085,21 @@ const DRAIN_KIND: MonsterKind = "drain-eel";
  * so an eel's fin and EXP count like the rest (Fable on #975).
  */
 const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?.length ? [...PLAINS[map].monsters, DRAIN_KIND] : PLAINS[map].monsters);
+const LIVED_HERE: Partial<Record<PlainsMap, readonly MonsterKind[]>> = {
+  plains3: ["red-snail"],
+  highlands3: ["hawk"],
+  ruins2: ["skeleton"],
+  ruins3: ["mummy"],
+  mountains2: ["wolf"],
+  mountains3: ["eagle"],
+  desert3: ["sand-worm"],
+  caverns2: ["glow-worm"],
+  caverns3: ["pale-newt"],
+  caverns4: ["boulder-bug"],
+  metro2: ["tunnel-rat"],
+  metro4: ["rust-centipede"],
+};
+const livedHere = (map: PlainsMap): readonly MonsterKind[] => LIVED_HERE[map] ?? [];
 /**
  * `kindsOn` and the map's boss: every kind a kill there can be. A claim's kills by kind and spoil prices read this, so a
  * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
@@ -9981,7 +9996,7 @@ export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOw
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
   // A mini boss is claimed as its monster (`pendingAfter`), so a map of one kind still is one: an old claim without kinds counts.
-  const lives = new Set<string>(mapMonsterKinds(map).map(plainKind));
+  const lives = new Set<string>([...mapMonsterKinds(map).map(plainKind), ...livedHere(map)]);
   if (claim.killsBy === undefined) return lives.size === 1 && kills > 0 ? { [PLAINS[map].monsters[0]]: kills } : {};
   const entries = Object.entries(claim.killsBy).sort(([a], [b]) => Number(isMonsterKind(b) && isBossKind(b)) - Number(isMonsterKind(a) && isBossKind(a)));
   const counted: Kills = {};
@@ -10007,7 +10022,7 @@ const DROP_JOBS: readonly (Job | undefined)[] = [undefined, ...JOB_IDS];
 const EVERY_DROP: readonly GearId[] = Array.from({ length: MAX_LEVEL }, (_, n) => n + 1).flatMap((level) => DROP_JOBS.flatMap((job) => gearDropsAt(level, job)));
 const dungeonPrize = (map: PlainsMap) => (isDungeonPlace(map) ? DUNGEON_SPECS[map].prize?.item : undefined);
 const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> => isDungeonPlace(map) ? new Set([...EVERY_DROP, dungeonPrize(map) ?? []].flat()) :
-  new Set([...kindsOn(map).flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : [])]);
+  new Set([...kindsOn(map), ...livedHere(map)].flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))).concat(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : []));
 
 export const dungeonWins = (map: DungeonPlace, killsBy: Kills) => lastBossKinds(map).reduce((wins, kind) => wins + (killsBy[kind] ?? 0), 0);
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
@@ -10378,9 +10393,10 @@ const QUEST_MOST_KILLS = 52;
  */
 export const QUEST_PAID_FLOOR = 0.35;
 /** By the monsters' EXP from before 23 Dec 2026, whose cut (`killExpShare`) leaves the quests as they were. */
+const QUEST_KILL_EXP_BEFORE: Partial<Record<PlainsMap, number>> = { forest1: 68 / 3, highlands2: 220 / 3, ruins1: 271 / 3, mountains1: 211, mountains2: 769 / 3, terraces3: 728 / 3, terraces4: 880 / 3 };
 export const questKillExp = (map: PlainsMap) => {
   const listed = PLAINS[map].monsters;
-  return listed.reduce((sum, kind) => sum + MONSTERS_BEFORE[kind].exp, 0) / listed.length;
+  return QUEST_KILL_EXP_BEFORE[map] ?? listed.reduce((sum, kind) => sum + MONSTERS_BEFORE[kind].exp, 0) / listed.length;
 };
 const firstQuestOf = (map: PlainsMap) => {
   const level = questLevel(map);
@@ -10437,7 +10453,21 @@ const shareOf = (targets: readonly (readonly [MonsterKind, number])[], had: Kill
   const need = targets.reduce((sum, [, count]) => sum + count, 0);
   return need === 0 ? 1 : Math.min(1, targets.reduce((sum, [kind, count]) => sum + Math.min(count, had[kind] ?? 0), 0) / need);
 };
-const asShare = (targets: readonly (readonly [MonsterKind, number])[], share: number): Kills => Object.fromEntries(targets.map(([kind, count]) => [kind, share >= 1 ? count : Math.floor(share * count)]));
+const asShare = (targets: readonly (readonly [MonsterKind, number])[], share: number): Kills => {
+  if (share >= 1) return Object.fromEntries(targets);
+  const total = targets.reduce((sum, [, count]) => sum + count, 0);
+  const want = Math.min(total - 1, Math.ceil(share * total - 1e-9));
+  const shown: Kills = Object.fromEntries(targets.map(([kind, count]) => [kind, Math.floor(share * count)]));
+  const byRest = targets.map(([kind, count], i) => ({ kind, rest: share * count - Math.floor(share * count), room: count - Math.floor(share * count), i })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  let left = want - progressTotal(shown);
+  for (const { kind, room } of byRest) {
+    if (left <= 0) break;
+    const add = Math.min(left, room);
+    shown[kind] = (shown[kind] ?? 0) + add;
+    left -= add;
+  }
+  return shown;
+};
 const questKillsOf = (id: QuestId, quest: Pick<QuestState, "kills" | "killsBy" | "progress">): Kills => {
   if (quest.progress) return quest.progress;
   const before = QUEST_GOALS_BEFORE[id];
@@ -10472,7 +10502,7 @@ export const questProgressText = (id: QuestId, progress: Kills) =>
  * (rooms since #764), only those after the quest was accepted count, so kills
  * waiting in the room's batch when you accept don't finish it (Greptile on #764).
  */
-export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes, map?: PlainsMap, unseen: readonly string[] = []) => {
+export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: KillTimes, map?: PlainsMap, unseen?: readonly string[]) => {
   const next: Quests = { ...quests };
   const ready: QuestId[] = [];
   for (const id of QUEST_IDS) {
@@ -10488,12 +10518,25 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: Kill
     const had = questKillsOf(id, quest);
     const progress: Kills = {};
     for (const [kind, count] of targets) progress[kind] = Math.min(count, (had[kind] ?? 0) + counts(kind));
-    const hidden = targets.filter(([kind]) => unseen.includes(kind));
-    let spare = Object.keys(killsBy).filter(isMonsterKind).reduce((sum, kind) => sum + counts(kind), 0) - targets.reduce((sum, [kind]) => sum + Math.min(counts(kind), Math.max(0, (progress[kind] ?? 0) - (had[kind] ?? 0))), 0);
-    for (const [kind, count] of hidden) {
-      const more = Math.min(spare, count - (progress[kind] ?? 0));
-      progress[kind] = (progress[kind] ?? 0) + more;
-      spare -= more;
+    const fill = (kinds: readonly (readonly [MonsterKind, number])[], more: number) => {
+      let left = more;
+      for (const [kind, count] of kinds) {
+        const add = Math.max(0, Math.min(left, count - (progress[kind] ?? 0)));
+        progress[kind] = (progress[kind] ?? 0) + add;
+        left -= add;
+      }
+      return left;
+    };
+    const onMap = new Set<string>([...mapMonsterKinds(QUESTS[id].map).map(plainKind), ...livedHere(QUESTS[id].map)]);
+    const spare = Object.keys(killsBy).filter((kind) => isMonsterKind(kind) && onMap.has(kind)).reduce((sum, kind) => sum + counts(kind as MonsterKind), 0) - targets.reduce((sum, [kind]) => sum + Math.max(0, (progress[kind] ?? 0) - (had[kind] ?? 0)), 0);
+    if (unseen === undefined) fill(targets, spare);
+    else {
+      const before = QUEST_GOALS_BEFORE[id];
+      const movedKinds = before ? goalTargets(before).filter(([kind]) => !targets.some(([target]) => target === kind)) : [];
+      const moved = movedKinds.reduce((sum, [kind]) => sum + counts(kind), 0);
+      const oldTotal = before ? goalTargets(before).reduce((sum, [, count]) => sum + count, 0) : 1;
+      fill(targets, Math.floor((moved * questCount(id)) / oldTotal));
+      fill(targets.filter(([kind]) => unseen.includes(kind)), spare - moved);
     }
     if (targets.every(([kind]) => (progress[kind] ?? 0) === (had[kind] ?? 0))) continue;
     const done = targets.every(([kind, count]) => (progress[kind] ?? 0) >= count);
