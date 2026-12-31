@@ -192,11 +192,15 @@ describe("Devotionals and People", () => {
     expect(drawerItems(navViewer(true, { ...noRole, isAdmin: true }))).toContain("reap");
   });
 
-  test("someone in a REAP group sees REAP without being a leader, once they're signed in", () => {
-    const inGroup = navViewer(true, { profile: null }, true);
-    expect(drawerItems(inGroup)).toContain("reap");
-    expect(sidebarItems(inGroup)).toContain("reap");
-    expect(navViewer(false, undefined, true)).toEqual(signedOut);
+  test("only staff see REAP in the menus, not campus leaders or guests", () => {
+    for (const viewer of [staff, admin, financeHead, mentor]) {
+      expect(drawerItems(viewer)).toContain("reap");
+      expect(sidebarItems(viewer)).toContain("reap");
+    }
+    for (const viewer of [signedOut, guest, campusLeader]) {
+      expect(drawerItems(viewer)).not.toContain("reap");
+      expect(sidebarItems(viewer)).not.toContain("reap");
+    }
   });
 
   test("signed out, People stays where it was, since there's no drawer and no Devotionals", () => {
@@ -290,7 +294,6 @@ describe("navEntries", () => {
 
   test("no group when there are no request pages", () => {
     expect(navEntries(drawerItems(campusLeader))).toEqual([
-      { kind: "item", key: "reap" },
       { kind: "item", key: "churches" },
       { kind: "item", key: "music" },
       { kind: "item", key: "org" },
