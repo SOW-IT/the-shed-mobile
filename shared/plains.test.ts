@@ -1277,12 +1277,12 @@ describe("quests", () => {
   test("a quest changed again since 31 Dec 2026 reads progress saved under the goal before as its share, and saves a view for each released goal: the first in kills and killsBy, the one before in progress, its own in toward", () => {
     expect(QUEST_GOALS_SINCE["leap-of-faith"]).toEqual({ "track-cricket": 11, "rust-centipede": 4 });
     const between = { kills: 8, killsBy: { "track-cricket": 5, "rust-centipede": 2 }, acceptedAt: 0, progress: { "track-cricket": 6, "rust-centipede": 2 } };
-    expect(questProgress("leap-of-faith", between, {})).toEqual({ raccoon: 4, "track-cricket": 1, "rust-centipede": 1 });
-    const next = questsAfterKills({ "leap-of-faith": between }, { raccoon: 5, "track-cricket": 2, "rust-centipede": 2 }, undefined, "metro3");
+    expect(questProgress("leap-of-faith", between, {})).toEqual({ raccoon: 6, "track-cricket": 1, "rust-centipede": 1 });
+    const next = questsAfterKills({ "leap-of-faith": between }, { raccoon: 3, "track-cricket": 2, "rust-centipede": 2 }, undefined, "metro3", []);
     expect(next.ready).toEqual(["leap-of-faith"]);
     expect(next.quests["leap-of-faith"]).toEqual({ kills: 15, killsBy: { "track-cricket": 10, "rust-centipede": 5 }, acceptedAt: 0, progress: { "track-cricket": 11, "rust-centipede": 4 }, toward: { raccoon: 9, "track-cricket": 3, "rust-centipede": 3 } });
-    const beach = questsAfterKills({ "snip-snap": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0 } }, { crab: 1 }, undefined, "beach1").quests["snip-snap"];
-    expect(beach).toEqual({ kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0, progress: { crab: 10, pig: 5 }, toward: { crab: 8, pig: 7 } });
+    const beach = questsAfterKills({ "snip-snap": { kills: 15, killsBy: { crab: 10, pig: 5 }, acceptedAt: 0 } }, { crab: 1 }, undefined, "beach1", []).quests["snip-snap"];
+    expect(beach).toEqual({ kills: 16, killsBy: { crab: 11, pig: 5 }, acceptedAt: 0, progress: { crab: 11, pig: 5 }, toward: { crab: 9, pig: 7 } });
   });
 
   test("kills of a monster that used to live on a map, from a room older than the move, still count there: toward the quest by the same share, as kills for EXP and for their gear (31 Dec 2026)", () => {
