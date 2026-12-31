@@ -3,7 +3,7 @@ import { REAP_LIMITS } from "../shared/reapGroups";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { type Ctx, optionalUser } from "./model";
-import { placeOf } from "./reapGroupPeople";
+import { placesIn } from "./reapGroupPeople";
 import { groupForMe, nameOf, requireOpen, studyIdsOf } from "./reapGroups";
 import { noteOn } from "./studyNoteData";
 
@@ -56,7 +56,10 @@ const firstOnEach = async function* (next: (after: string) => Promise<Doc<"study
   for (let note = await next(""); note; note = await next(note.questionId)) yield note;
 };
 
-const isIn = async (ctx: Ctx, group: Group, memberId: Id<"attendanceMembers">) => (await placeOf(ctx, group._id, memberId))?.status === "in";
+const membersOf = (ctx: Ctx, group: Group) => {
+  let members: Promise<Set<Id<"attendanceMembers">>> | undefined;
+  return () => (members ??= placesIn(ctx, group._id, "in").then((places) => new Set(places.map(({ memberId }) => memberId))));
+};
 
 const noteValidator = v.object({ _id: v.id("studyNotes"), text: v.string(), shared: v.boolean() });
 const shownNote = ({ _id, text, shared }: Doc<"studyNotes">) => ({ _id, text, shared });
@@ -69,6 +72,7 @@ export const removedQuestions = query({
     if (!reading) return [];
     const { group, studyId } = reading;
     const asked = await questionsOf(ctx, studyId);
+    const members = membersOf(ctx, group);
     const removed = new Map<string, Doc<"studyNotes">>();
     for (const fromMerge of [false, true]) {
       for await (const note of firstOnEach((after) => nextOwn(ctx, reading, fromMerge, after))) if (!asked.has(note.questionId)) removed.set(note.questionId, note);
@@ -76,7 +80,7 @@ export const removedQuestions = query({
     for await (const { questionId } of firstOnEach((after) => nextShared(ctx, group, studyId, after))) {
       if (asked.has(questionId) || removed.has(questionId)) continue;
       for await (const answer of sharedOn(ctx, group, studyId, questionId)) {
-        if (!(await isIn(ctx, group, answer.memberId))) continue;
+        if (!(await members()).has(answer.memberId)) continue;
         removed.set(questionId, answer);
         break;
       }
@@ -109,9 +113,10 @@ export const onQuestion = query({
       )) {
       merged.push(shownNote(note));
     }
+    const members = membersOf(ctx, group);
     const answers = [];
     for await (const { _id, memberId, text } of sharedOn(ctx, group, studyId, questionId)) {
-      const member = memberId !== me._id && (await isIn(ctx, group, memberId)) ? await ctx.db.get("attendanceMembers", memberId) : null;
+      const member = memberId !== me._id && (await members()).has(memberId) ? await ctx.db.get("attendanceMembers", memberId) : null;
       if (member) answers.push({ _id, name: await nameOf(ctx, member), text });
     }
     return { mine: mine && shownNote(mine), merged, answers };
