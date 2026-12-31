@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { partName } from "@shared/studies";
+import { QuestionNotes, RemovedQuestions } from "@/components/reap/QuestionNotes";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { StudyPartView } from "@/components/studies/StudyPartView";
 import { Btn, EmptyState, LoadingState, Muted, Screen, SectionTitle } from "@/components/ui";
@@ -15,6 +16,7 @@ export default function ReadStudyScreen() {
   const router = useRouter();
   const signedOut = useSignedOut();
   const study = useQuery(api.reapGroups.study, { groupId: String(params.group), studyId: String(params.study) });
+  const notes = useQuery(api.studyNotes.forStudy, { groupId: String(params.group), studyId: String(params.study) });
   const back = () => backOr(router, { pathname: "/reap/group/[id]", params: { id: String(params.group) } });
 
   if (study === undefined && !signedOut) return <LoadingState />;
@@ -29,10 +31,13 @@ export default function ReadStudyScreen() {
       </Screen>
     );
   }
-  const asked = Math.trunc(Number(params.part)) - 1;
-  const index = Math.min(Math.max(Number.isFinite(asked) ? asked : 0, 0), study.parts.length - 1);
+  const wanted = Math.trunc(Number(params.part)) - 1;
+  const index = Math.min(Math.max(Number.isFinite(wanted) ? wanted : 0, 0), study.parts.length - 1);
   const part = study.parts.at(index);
   const urls = new Map<string, string | null>(study.fileUrls.map((file) => [file.storageId, file.url]));
+  const partIds = study.parts.map(({ id }) => id);
+  const asked = new Set(study.parts.flatMap(({ blocks }) => blocks.filter(({ type }) => type === "question").map(({ id }) => id)));
+  const here = (partId: string) => partId === part?.id || (index === 0 && !partIds.includes(partId));
   const go = (to: number) => router.setParams({ part: String(to + 1) });
   return (
     <Screen key={index} title={study.title} subtitle={study.group} onBack={back} maxWidth={720}>
@@ -40,7 +45,12 @@ export default function ReadStudyScreen() {
         {part ? (
           <>
             <SectionTitle>{partName(part, index)}</SectionTitle>
-            <StudyPartView part={part} urlOf={(storageId) => urls.get(storageId) ?? null} />
+            <StudyPartView
+              part={part}
+              urlOf={(storageId) => urls.get(storageId) ?? null}
+              underQuestion={(questionId) => (notes ? <QuestionNotes reading={study} notes={notes} questionId={questionId} /> : null)}
+            />
+            {notes ? <RemovedQuestions reading={study} notes={notes} asked={asked} here={here} /> : null}
           </>
         ) : (
           <Muted>Nothing written yet.</Muted>

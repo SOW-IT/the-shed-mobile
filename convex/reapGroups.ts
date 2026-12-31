@@ -343,6 +343,9 @@ export const study = query({
     v.null(),
     v.object({
       group: v.string(),
+      groupId: v.id("reapGroups"),
+      studyId: v.id("studies"),
+      ended: v.boolean(),
       title: v.string(),
       parts: v.array(studyPartValidator),
       fileUrls: v.array(v.object({ storageId: v.id("_storage"), url: v.union(v.string(), v.null()) })),
@@ -363,6 +366,9 @@ export const study = query({
     const files = content.parts.flatMap((part) => part.files);
     return {
       group: mine.group.name,
+      groupId: mine.group._id,
+      studyId,
+      ended: mine.group.endedAt !== undefined,
       title: row.title,
       parts: content.parts,
       fileUrls: await Promise.all(files.map(async ({ storageId }) => ({ storageId, url: await ctx.storage.getUrl(storageId) }))),
