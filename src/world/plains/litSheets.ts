@@ -36,7 +36,7 @@ export const GLOW_SIZE = 192;
 const glowPlace = (tint: MoodTint) => ({ position: "absolute", left: 0, top: 0, width: GLOW_SIZE * GLOW_CELLS.length, height: GLOW_SIZE, transform: [{ translateX: -GLOW_SIZE * GLOW_CELLS.indexOf(tint) }] }) satisfies ImageStyle;
 export const GLOW_STYLES: Record<MoodTint, ImageStyle> = { ember: glowPlace("ember"), arcane: glowPlace("arcane"), holy: glowPlace("holy"), frost: glowPlace("frost"), heal: glowPlace("heal") };
 
-export type Part = "standing" | "dying" | "spoil";
+type Part = "standing" | "dying" | "spoil";
 type Box = { x: number; y: number; w: number; h: number };
 export const PACKED: { width: number; height: number; parts: Record<Part, Box> } = {
   width: 736,
