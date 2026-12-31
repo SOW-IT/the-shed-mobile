@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, monsterSetOf, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap } from "./plains";
+import { acceptClaim, firstKinds, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap } from "./plains";
 
 const T0 = 50_000;
 
@@ -18,7 +18,7 @@ describe("every map", () => {
     const ids = questsOn(map);
     expect(ids.map(questBefore)).toEqual([null, ...ids.slice(0, -1)]);
     for (const [i, id] of ids.entries()) {
-      expect(new Set(questTargets(id).map(([kind]) => kind)), id).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
+      expect(new Set(questTargets(id).map(([kind]) => kind)), id).toEqual(new Set(firstKinds(map)));
       if (i === 0) continue;
       expect(questExp(id), id).toBeGreaterThan(questExp(ids[i - 1]));
       const before = new Map(questTargets(ids[i - 1]));

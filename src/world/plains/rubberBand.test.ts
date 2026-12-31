@@ -30,6 +30,10 @@ const run = async (downJitter: (n: number) => number) => {
   });
   room.open("phone");
   await room.message("phone", JSON.stringify({ t: "hello", token: "t" }));
+  const field = room.current;
+  if (!field) throw new Error("the phone never joined");
+  field.monsters = [];
+  field.respawns = Array.from({ length: 30 }, () => Infinity);
   const profiles = new Map<string, Profile>();
   const say = (message: object) => up.push({ at: clock + 150, data: JSON.stringify({ ...message, at: clock }) });
   let own: Own | null = null;

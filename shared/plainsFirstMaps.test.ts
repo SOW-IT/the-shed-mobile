@@ -43,13 +43,13 @@ const NEW: readonly { kind: MonsterKind; level: number; map: "plains1" | "plains
 const levelsOn = (map: "plains1" | "plains2" | "plains3") => [...new Set(PLAINS[map].monsters.map((kind) => MONSTERS[kind].level))].sort((a, b) => a - b);
 
 describe("a monster for every level of The Plains 1 to 3", () => {
-  test("Lv. 2, 4, 6 and 8 each have their own monster, so every level from 1 to 9 has one", () => {
-    expect(levelsOn("plains1")).toEqual([1, 2]);
+  test("Lv. 2, 4, 6 and 8 each have their own monster, so every level from 1 to 9 has one; The Plains 1 and 3 borrow the blue snail, the hedgehog and the mushroom for every level they recommend", () => {
+    expect(levelsOn("plains1")).toEqual([1, 2, 3]);
     expect(levelsOn("plains2")).toEqual([3, 4, 5, 6]);
-    expect(levelsOn("plains3")).toEqual([5, 7, 8]);
+    expect(levelsOn("plains3")).toEqual([5, 6, 7, 8, 9]);
     const levels = new Set(PLAINS_MAPS.flatMap((map) => PLAINS[map].monsters.map((kind) => MONSTERS[kind].level)));
     for (let level = 1; level <= 9; level++) expect(levels.has(level), `Lv. ${level}`).toBe(true);
-    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind))).toEqual([map]);
+    for (const { kind, map } of NEW) expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map]);
   });
 
   test.each(NEW)("the $kind sits between the $below and the $above: HP, touch and EXP on the same curves, spoils no likelier than either, and 1 coin", ({ kind, level, below, above }) => {
@@ -199,7 +199,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     const field = roomOf("plains1", 2);
     const total = () => field.monsters.filter((m) => listed(m.kind)).length;
     expect(total()).toBe(monstersFor("plains1", 2));
-    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(2);
+    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(1);
     const there = field.monsters.map((m) => m.id);
     removeFighter(field, "p1");
     advance(field, field.now + 1000);
@@ -207,7 +207,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     addFighter(field, newFighter("p1", { level: 30, exp: 0 }, PLAINS.plains1.start, field.now));
     advance(field, field.now + 1000);
     expect(field.monsters.map((m) => m.id)).toEqual(there);
-    expect(counts(field, "old")).toEqual({ seen: 6, hidden: 2 });
+    expect(counts(field, "old")).toEqual({ seen: 7, hidden: 1 });
   });
 
   test("an older Warrior's War Cry turns the monsters it can see, not the ones it can't", () => {

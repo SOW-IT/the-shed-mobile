@@ -99,7 +99,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
 
   test("two of the easier monster spawn for each harder one: goats and wolves, wolves and eagles, eagles and yetis (Q6)", () => {
     expect(PLAINS.mountains1.monsters).toEqual(["mountain-goat", "mountain-goat", "wolf"]);
-    expect(PLAINS.mountains2.monsters).toEqual(["wolf", "wolf", "eagle"]);
+    expect(PLAINS.mountains2.monsters).toEqual(["wolf", "wolf", "wolf", "wolf", "eagle", "eagle", "snow-penguin"]);
     expect(PLAINS.mountains3.monsters).toEqual(["eagle", "eagle", "eagle", "eagle", "yeti", "yeti", "snow-penguin", "snowman"]);
   });
 

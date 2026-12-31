@@ -2835,6 +2835,7 @@ const DRAIN_KIND: MonsterKind = "drain-eel";
  * so an eel's fin and EXP count like the rest (Fable on #975).
  */
 const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?.length ? [...PLAINS[map].monsters, DRAIN_KIND] : PLAINS[map].monsters);
+export const firstKinds = (map: PlainsMap): readonly MonsterKind[] => PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0 && !PLAINS[map].guests?.includes(kind));
 /**
  * `kindsOn` and the map's boss: every kind a kill there can be. A claim's kills by kind and spoil prices read this, so a
  * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
@@ -2885,6 +2886,7 @@ type MapSpec = {
   trees: readonly FieldTree[];
   firstQuestExp?: number;
   alone?: number;
+  guests?: readonly MonsterKind[];
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
@@ -3220,7 +3222,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 1",
     layout: FIRST_LAYOUT,
     recommended: [1, 3],
-    monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout"],
+    monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout", "blue-snail"],
+    guests: ["blue-snail"],
     start: { x: -9.4, z: 6.4 },
     portals: [
       { to: "garden", ...NEAR_GATE, title: "The Garden" },
@@ -3248,7 +3251,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 3",
     layout: SNAIL_HOLLOW.layout,
     recommended: [6, 9],
-    monsters: ["red-snail", "red-snail", "stump", "stump", "stump", "stump", "leaf-pile"],
+    monsters: ["red-snail", "red-snail", "stump", "stump", "stump", "stump", "leaf-pile", "hedgehog", "mushroom"],
+    guests: ["hedgehog", "mushroom"],
     start: { x: -10.5, z: -2 },
     portals: [
       { to: "plains2", ...SNAIL_HOLLOW.at(0.8, 6), side: "W", title: "The Plains 2" },
@@ -3264,7 +3268,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: THREE_CLEARINGS.layout,
     // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
     recommended: [9, 12],
-    monsters: ["mushroom", "mushroom", "mushroom", "mushroom", "slime", "slime", "pinecone"],
+    monsters: ["mushroom", "mushroom", "mushroom", "mushroom", "slime", "slime", "pinecone", "horned-mushroom"],
+    guests: ["horned-mushroom"],
     start: THREE_CLEARINGS.at(2.5, 5.6),
     portals: [
       { to: "plains3", ...THREE_CLEARINGS.at(0.8, 5.5), side: "W", title: "The Plains 3" },
@@ -3279,7 +3284,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Forest 2",
     layout: WINDING_WOOD.layout,
     recommended: [12, 15],
-    monsters: ["horned-mushroom", "horned-mushroom", "blue-slime"],
+    monsters: ["horned-mushroom", "horned-mushroom", "horned-mushroom", "horned-mushroom", "blue-slime", "blue-slime", "ribboned-pig"],
+    guests: ["ribboned-pig"],
     start: WINDING_WOOD.at(2.5, 4.1),
     portals: [
       { to: "forest1", ...WINDING_WOOD.at(0.8, 4), side: "W", title: "The Forest 1" },
@@ -3293,7 +3299,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Forest 3",
     layout: GREAT_TREE.layout,
     recommended: [15, 18],
-    monsters: ["monkey", "monkey", "monkey", "monkey", "snake", "snake", "tree-frog"],
+    monsters: ["monkey", "monkey", "monkey", "monkey", "snake", "snake", "tree-frog", "ribboned-pig"],
+    guests: ["ribboned-pig"],
     start: GREAT_TREE.at(13, 17.4),
     portals: [
       { to: "forest2", ...GREAT_TREE.at(13, 19.2), side: "S", title: "The Forest 2" },
@@ -3333,7 +3340,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Highlands 1",
     layout: STAIR.layout,
     recommended: [18, 21],
-    monsters: ["deer", "deer", "boar"],
+    monsters: ["deer", "deer", "deer", "deer", "boar", "boar", "snake"],
+    guests: ["snake"],
     start: STAIR.at(27.5, 4),
     portals: [
       { to: "forest3", ...STAIR.at(29.2, 4), side: "E", title: "The Forest 3" },
@@ -3379,7 +3387,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 1",
     layout: GATEHOUSE.layout,
     recommended: [23, 27],
-    monsters: ["bat", "bat", "skeleton"],
+    monsters: ["bat", "bat", "bat", "bat", "skeleton", "skeleton", "cairn"],
+    guests: ["cairn"],
     start: GATEHOUSE.at(23.2, 3.6),
     portals: [
       { to: "highlands2", ...GATEHOUSE.at(22, 0.6), side: "N", title: "The Highlands 2" },
@@ -3393,7 +3402,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 2",
     layout: FOUR_COURTS.layout,
     recommended: [27, 31],
-    monsters: ["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle"],
+    monsters: ["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle", "cairn"],
+    guests: ["cairn"],
     // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
     start: FOUR_COURTS.at(21.4, 15.6),
     portals: [
@@ -3409,7 +3419,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Ruins 3",
     layout: THRONE_HALL.layout,
     recommended: [31, 35],
-    monsters: ["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp"],
+    monsters: ["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp", "gargoyle"],
+    guests: ["gargoyle"],
     start: THRONE_HALL.at(5.6, 4.2),
     // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
     portals: [{ to: "ruins2", ...THRONE_HALL.at(7, 0.6), side: "N", title: "The Ruins 2" }],
@@ -3440,7 +3451,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Mountains 2",
     layout: HORSESHOE.layout,
     recommended: [39, 43],
-    monsters: ["wolf", "wolf", "eagle"],
+    monsters: ["wolf", "wolf", "wolf", "wolf", "eagle", "eagle", "snow-penguin"],
+    guests: ["snow-penguin"],
     start: HORSESHOE.at(4.4, 3.4),
     portals: [
       { to: "mountains1", ...HORSESHOE.at(4, 0.6), side: "N", title: "The Mountains 1" },
@@ -3479,8 +3491,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Desert 1",
     layout: OASIS.layout,
     recommended: [47, 52],
-    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed"],
-    alone: 9,
+    monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed", "mole"],
+    guests: ["mole"],
     start: OASIS.at(29.2, 13.6),
     portals: [
       { to: "mountains3", ...OASIS.at(30, 17.2), side: "S", title: "The Mountains 3" },
@@ -3510,7 +3522,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Desert 3",
     layout: SINK.layout,
     recommended: [57, 62],
-    monsters: ["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil"],
+    monsters: ["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil", "boulder-bug", "quartz-tortoise"],
+    guests: ["boulder-bug", "quartz-tortoise"],
     start: SINK.at(5.6, 10.6),
     portals: [
       { to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" },
@@ -3568,7 +3581,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_2.layout,
     recommended: [50, 55],
     // Three of the easiest, two of the middle, one of the hardest: half the map is the kind met on the map before.
-    monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap"],
+    monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt", "glowcap", "sand-worm"],
+    guests: ["sand-worm"],
     start: CAVERNS_2.at(30.6, 6),
     portals: [
       { to: "cavecamp", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Lantern Camp" },
@@ -3656,8 +3670,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 1",
     layout: METRO_1.layout,
     recommended: [65, 67],
-    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon"],
-    alone: 7,
+    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon", "stalagmite"],
+    guests: ["stalagmite"],
+    alone: 8,
     start: METRO_1.at(9, 13.6),
     // The stairs up to The Desert 3, and the way on east from the north platform to The Metro 2.
     portals: [
@@ -3673,7 +3688,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 2",
     layout: METRO_2.layout,
     recommended: [67, 70],
-    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth", "mop-bucket"],
+    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth", "mop-bucket", "pigeon"],
+    guests: ["pigeon"],
     start: METRO_2.at(2.6, 6),
     // Back west to The Metro 1, and on east to The Metro 3 from the north-east platform.
     portals: [
@@ -4925,15 +4941,28 @@ const leastOn = (map: PlainsMap) => {
 export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + SPARE_PLACES, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
-const nearestKinds = (shares: Map<MonsterKind, number>, f: Fighter) => {
-  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }));
-  const kinds = seen.length > 0 ? seen : [...shares.keys()];
-  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - f.level);
-  const least = Math.min(...kinds.map(away));
-  return kinds.filter((kind) => away(kind) === least);
+const nearestKinds = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, among: (kind: MonsterKind) => boolean = () => true) => {
+  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }) && among(kind));
+  const own = seen.filter((kind) => !PLAINS[map].guests?.includes(kind));
+  const kinds = own.length > 0 ? own : seen.length > 0 ? seen : [...shares.keys()].filter(among);
+  const least = Math.min(...kinds.map((kind) => levelsAway(kind, f)));
+  return kinds.filter((kind) => levelsAway(kind, f) === least);
 };
+const levelsAway = (kind: MonsterKind, f: Fighter) => Math.abs(MONSTERS[kind].level - f.level);
 
 const KEPT_OF_A_SHARE = 0.5;
+const QUEST_KIND_WITHIN = 1;
+const TURNS: readonly ("quest" | "nearest")[] = ["quest", "nearest"];
+
+const turnsFor = (map: PlainsMap, shares: Map<MonsterKind, number>, f: Fighter, asked: ReadonlySet<MonsterKind>) => {
+  const nearest = nearestKinds(map, shares, f);
+  if (nearest.some((kind) => asked.has(kind))) return [nearest];
+  const listed = (kind: MonsterKind) => PLAINS[map].monsters.filter((one) => one === kind).length;
+  const near = nearestKinds(map, shares, f, (kind) => asked.has(kind)).filter((kind) => asked.has(kind) && levelsAway(kind, f) <= QUEST_KIND_WITHIN);
+  const most = Math.max(...near.map(listed));
+  const quest = near.filter((kind) => listed(kind) === most);
+  return quest.length > 0 ? TURNS.map((turn) => (turn === "quest" ? quest : nearest)) : [nearest];
+};
 
 const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
   if (people.length === 0) return shares;
@@ -4941,10 +4970,12 @@ const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: r
   const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
   const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
   const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
-  const wanted = people.map((f) => nearestKinds(shares, f));
+  const wanted = people.map((f) => turnsFor(map, shares, f, asked));
   for (let place = 0; place < spare; place++) {
-    const nearest = wanted[place % people.length];
-    const kind = nearest[Math.floor(place / people.length) % nearest.length];
+    const turns = wanted[place % people.length];
+    const round = Math.floor(place / people.length);
+    const kinds = turns[round % turns.length];
+    const kind = kinds[Math.floor(round / turns.length) % kinds.length];
     levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
   }
   return levelled;
@@ -10004,7 +10035,7 @@ const QUEST_MOST_KILLS = 52;
 export const QUEST_PAID_FLOOR = 0.35;
 /** By the monsters' EXP from before 23 Dec 2026, whose cut (`killExpShare`) leaves the quests as they were. */
 export const questKillExp = (map: PlainsMap) => {
-  const before = PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0);
+  const before = firstKinds(map);
   return before.reduce((sum, kind) => sum + MONSTERS_BEFORE[kind].exp, 0) / before.length;
 };
 const firstQuestOf = (map: PlainsMap) => {

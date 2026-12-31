@@ -4,8 +4,10 @@ import {
   advance,
   gaitLift,
   gaitPace,
+  firstKinds,
   gaitTilt,
   HIT_AT_MS,
+  HUNTING_MAPS,
   isBossKind,
   isMiniKind,
   maxHp,
@@ -18,6 +20,8 @@ import {
   newFighter,
   PLAINS,
   PLAINS_MAPS,
+  questsOn,
+  questTargets,
   removeFighter,
   RESPAWN_MS,
   SET_KINDS,
@@ -56,7 +60,7 @@ const NEW: readonly Row[] = [
   { set: 6, kind: "mop-bucket", level: 69, map: "metro2", below: "lamp-moth", above: "track-cricket", coins: 2, move: "star", off: 2.6, period: 1800, tips: true },
   { set: 6, kind: "sky-jelly", level: 70, map: "cloudtop", below: "mop-bucket", above: "cloud-lamb", coins: 2, move: "leap", off: 3, period: 1600, tips: true },
   { set: 7, kind: "scarab", level: 29, map: "ruins2", below: "cairn", above: "mummy", coins: 1, move: "charge", off: 3.5, period: 1400, tips: true },
-  { set: 7, kind: "gargoyle", level: 31, map: "ruins2", below: "mummy", above: "asp", coins: 1, move: "leap", off: 3, period: 1600, tips: true },
+  { set: 7, kind: "gargoyle", level: 31, map: "ruins2", below: "mummy", above: "asp", coins: 2, move: "leap", off: 3, period: 1600, tips: true },
   { set: 7, kind: "asp", level: 33, map: "ruins3", below: "gargoyle", above: "stone-golem", coins: 2, move: "lunge", off: 2.6, period: 1400, tips: false },
 ];
 const SETS: readonly { set: number; before: string; hunts: readonly (readonly [PlainsMap, number, number])[] }[] = [
@@ -104,9 +108,62 @@ test("every level from 9 to 75 has an ordinary monster on a map's list but Lv. 2
   expect(Array.from({ length: 67 }, (_, i) => 9 + i).filter((level) => !levels.has(level))).toEqual([20, 28, 32, 44, 48, 60, 64]);
 });
 
+const levelsOf = (map: PlainsMap) => {
+  const [low, high] = PLAINS[map].recommended;
+  return Array.from({ length: (high ?? low) - low + 1 }, (_, i) => low + i);
+};
+
+test("every level a map recommends has an ordinary monster on its list, but these, which no monster of that level suits yet", () => {
+  const missing = HUNTING_MAPS.flatMap((map) => {
+    const held = new Set(PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level));
+    const gaps = levelsOf(map).filter((level) => !held.has(level));
+    return gaps.length > 0 ? [[map, gaps] as const] : [];
+  });
+  expect(Object.fromEntries(missing)).toEqual({
+    forest2: [13],
+    highlands1: [20],
+    highlands2: [24],
+    highlands3: [24],
+    ruins1: [23, 25],
+    ruins2: [28],
+    ruins3: [32, 35],
+    mountains1: [35, 37, 39],
+    mountains2: [39, 40, 41],
+    mountains3: [44, 47],
+    desert1: [48, 49],
+    desert2: [53, 54, 56],
+    desert3: [60, 61],
+    caverns1: [48, 50],
+    caverns2: [50, 55],
+    caverns3: [55, 57, 60],
+    caverns4: [60, 62, 64],
+    metro2: [70],
+    metro3: [70, 73],
+    cloudtop: [72],
+    cloudtop2: [72],
+    cloudtop3: [74],
+    terraces1: [34],
+  });
+});
+
+describe.each(HUNTING_MAPS.flatMap((map) => (PLAINS[map].guests ?? []).map((kind) => ({ map, kind }))))("the $kind visiting $map", ({ map, kind }) => {
+  test("is on the list there, at a level the map recommends that nothing else there had, and lives on other maps as their own", () => {
+    expect(PLAINS[map].monsters).toContain(kind);
+    expect(levelsOf(map)).toContain(MONSTERS[kind].level);
+    expect(PLAINS[map].monsters.filter((other) => other !== kind && MONSTERS[other].level === MONSTERS[kind].level)).toEqual([]);
+    expect(PLAINS[map].monsters.filter((other) => other === kind)).toHaveLength(1);
+    expect(HUNTING_MAPS.filter((one) => one !== map && PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind)).length).toBeGreaterThan(0);
+  });
+
+  test("is asked for by no quest there, so the quests and their EXP stay as they were", () => {
+    expect(questsOn(map).flatMap((id) => questTargets(id).map(([target]) => target))).not.toContain(kind);
+    expect(firstKinds(map)).not.toContain(kind);
+  });
+});
+
 describe.each(NEW)("the $kind", ({ set, kind, level, map, below, above, coins, move, off, period, tips }) => {
-  test("lives on one map, whose levels hold its own", () => {
-    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind))).toEqual([map]);
+  test("lives on one map, whose levels hold its own, and visits any other only as a guest", () => {
+    expect(PLAINS_MAPS.filter((one) => PLAINS[one].monsters.includes(kind) && !PLAINS[one].guests?.includes(kind))).toEqual([map]);
     expect(level).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
     expect(level).toBeLessThanOrEqual(levelOn(map));
   });

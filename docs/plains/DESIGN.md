@@ -4417,3 +4417,76 @@ Daniel, 31 Dec: "make weapon damage not 15% increase but 10% increase". The 15% 
   A new weapon's level is now 1% to 7% quicker than the one before (Lv. 30 and 60 1%).
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.
+
+## Guests: a monster for every level a map recommends, as built (31 Dec 2026, `feat/plains-every-level`)
+
+Daniel, 31 Dec 2026: "add more monsters that are every level for the different maps". Each regular map's range (its
+`recommended`, on its sign) should have an ordinary monster of each level in it. This first PR fills the gaps that an
+existing monster of the same level suits, from a nearby map, with no new pictures. New monsters for the rest follow.
+
+| Map | Range | Guest, level | From |
+| --- | --- | --- | --- |
+| The Plains 1 | 1-3 | blue snail, 3 | The Plains 2 |
+| The Plains 3 | 6-9 | hedgehog, 6; mushroom, 9 | The Plains 2; The Forest 1 |
+| The Forest 1 | 9-12 | horned mushroom, 12 | The Forest 2 |
+| The Forest 2 | 12-15 | ribboned pig, 15 | The Beach 2 |
+| The Forest 3 | 15-18 | ribboned pig, 15 | The Beach 2 |
+| The Highlands 1 | 18-21 | snake, 18 | The Forest 3 |
+| The Ruins 1 | 23-27 | cairn, 27 | The Highlands 3 |
+| The Ruins 2 | 27-31 | cairn, 27 | The Highlands 3 |
+| The Ruins 3 | 31-35 | gargoyle, 31 | The Ruins 2 |
+| The Mountains 2 | 39-43 | snow penguin, 43 | The Mountains 3 |
+| The Desert 1 | 47-52 | mole, 51 | The Caverns 2 |
+| The Desert 3 | 57-62 | boulder bug, 58; quartz tortoise, 59 | The Caverns 3 and 4; The Caverns 3 |
+| The Caverns 2 | 50-55 | sand worm, 52 | The Desert |
+| The Metro 1 | 65-67 | stalagmite, 65 | The Caverns 4 |
+| The Metro 2 | 67-70 | pigeon, 67 | The Metro 1 |
+
+- **Left out on purpose**: a hawk on The Ruins 1 (Lv. 23) would need the bold circle The Mountains 2 has, since plain red
+  is lost on that ground, and Daniel chose plain red for birds; the suitcase mimic on The Metro 3 (Lv. 73) has a move an
+  app before The Metro 4's round can't draw, and The Metro 3's round can't go up without turning away today's apps.
+  Neither has another monster of its level. Every other gap has none that suits the place (a crab in The Forest 2, a bat
+  on the sunny Highlands, the Terraces' paper creatures in the snow): `plainsNewMonsters.test.ts` lists them, and new
+  monsters take them off that list.
+- **`guests`** on a map (`MapSpec.guests`) names the kinds it lists that live elsewhere. `firstKinds` leaves them out
+  with the monster sets, so `questKillExp`, and so every quest's EXP, is what it was, and no quest asks for a guest. Each
+  guest is listed once, beside the map's own kinds at their old weights doubled where the list was short (The Highlands 1
+  is 4 deer, 2 boars and a snake).
+- **For one person**: #1283's rule (the kinds' least added up and three more) counts each guest's one place, so each guest
+  adds one: The Plains 1 7 (main 6), The Plains 3 10 (8), The Forest 1 9 (8), The Forest 2 8 (7), The Forest 3 9 (8), The
+  Highlands 1 8 (7), The Ruins 1 8 (7), The Ruins 2 10 (9), The Ruins 3 9 (8), The Mountains 2 8 (7), The Desert 1 9 (9),
+  The Desert 3 10 (8), The Caverns 2 11 (10), The Metro 2 9 (8). The Metro 1 keeps an `alone` of 8 (main's 7 and one for
+  the stalagmite); every other `alone` this branch had is gone.
+- **The places for the kind nearest your level go to the map's own kinds** (`nearestKinds` leaves guests out unless they
+  are all a phone can see). A guest keeps its one place. Dealt to guests as well, a guest at your level took three places
+  from a quest's monster: one person's quests came out 2 to 3 times as long on The Highlands 1, The Ruins 2 and 3, The
+  Desert 3 and The Metro 1 and 2. Dealing the first spare place to a guest and the rest to the map's own still made The
+  Metro 2's 52% longer.
+- **Shared with a quest's kind** (the coordinator, 31 Dec 2026): when the kind nearest a person is one no quest on the
+  map asks for, and a quest's kind is within a level of them, the spare places go to the two by turns, the quest's kind
+  first (`turnsFor`); of two quest kinds equally near, the one the map lists most (a quest asks for twice as many of
+  it). Otherwise all go to the nearest, as #1283 made it. Alone on The Highlands 3 at Lv. 25 that is 4
+  bulls and 2 haggises (it was 2 and 4), on The Ruins 2 at Lv. 29 4 mummies and 2 scarabs (2 and 4), on The Plains 2 at
+  Lv. 4 4 blue snails, 2 red snails and 2 ladybugs (2, 2 and 4). Without it, a new monster between two quest monsters'
+  levels took all three places: one person's Highlands 1 quests at Lv. 20, beside #1287's bagpipe, ran 2.6 times as long.
+- **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
+  way), against main at every level of each map's band: at most 12% longer on The Forest 3, The Highlands 1 and 3, The
+  Ruins 2 and 3, The Caverns 2 and 3 and The Metro 1 and 2; up to 20% on The Forest 1 and 2, The Ruins 1 and The Mountains
+  2; 24% on The Plains 1; 29% on The Desert 3 and 31% on The Plains 3 at Lv. 6 (two guests each, whose own kills are the
+  extra). The sharing makes some levels quicker than main: The Plains 2, The Highlands 2, The Mountains 3, The Terraces 3
+  and 4 and The Metro 1 by up to a third, The Mountains 3 by half at Lv. 45.
+- **Prices and drops**: the gargoyle's stone horn is 2 coins (was 1), priced by The Ruins 3 as the mummy's linen wrap
+  is. A guest drops the gear of its own level, so The Plains 1 can drop the Lv. 3 and 6 gear a blue snail drops on The
+  Plains 2; Convex takes it (`mapGearDrops`).
+- **Light**: a lit body for each guest in its new map's look, baked by `scripts/plains-mood.mjs`: 8 new files
+  (`golden-mushroom`, `forest-ribboned-pig`, `highlands-snake`, `ruins-cairn`, `alpine-snow-penguin`, `desert-mole`,
+  `desert3-boulder-bug`, `desert3-quartz-tortoise`); the existing ones came out the same. The Caverns and The Metro
+  aren't painted, so their guests need none.
+- **Pace** (`plainsPace.test.ts`, on main's weapons from #1282): with the guests on the lists, Lv. 31, the first on The
+  Ruins 3, is 5.1% quicker than Lv. 30 (`NEW_MAP_QUICKER` 6%, was 5%); Lv. 23, the first on The Ruins 1, takes 12.1%
+  longer than Lv. 22 (the Ruins test allows 12.5%, was 12%); Lv. 60's weapon is 0.3% quicker than Lv. 59 on The Desert 3
+  (the test allows 0.3%, was 0.5%). Hours a band: Lv. 20 to 30 3.7 (3.6), Lv. 40 to 50 5.5 (5.6).
+- **Older apps**: every guest is a kind they already draw, of a set they know or one the room already hides from them, so
+  nothing changes for them but the monsters they meet. They draw a guest unlit on its new map.
+- **Checks**: `plainsNewMonsters.test.ts` (each guest's rules, and the gaps left); the `plains-metro`, `plains-metro-2`
+  and `plains-caverns-deep` web checks allow the guests.
