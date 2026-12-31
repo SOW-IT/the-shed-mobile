@@ -4708,6 +4708,17 @@ increments".
   new and can be claimed. A save writes the new progress to `progress` (additive in the schema) and keeps `kills` and
   `killsBy` as an older app reads them, by the old goal and in step with the new, full only once the new goal is met: an
   older app shows its own goal, fills it as the new one fills, and claims when Convex will pay.
+- **Each save keeps its goal** (`QuestState.goal`, additive in the schema): Convex writes the goal `progress` is
+  measured against whenever it writes `progress`, on accept (`questAccepted`) and on every save that moves it. The app
+  shows and counts a taken quest by its saved goal (`questTargetsOf`, `questGoal`, `questProgressText`, `questReady`,
+  `questDefeated`), and by its bundled goal when the save has none, so an app from this release stays right when a later
+  release changes a goal. When Convex meets a save whose goal is not today's, it carries the progress over in proportion
+  by the saved goal, the same way as `QUEST_GOALS_BEFORE`, which now only covers saves and apps from before this
+  release; kills of a kind the saved goal asked for and today's doesn't count by the same share. A quest not taken yet
+  shows the bundled goal and takes today's on accept. A saved goal can name a monster this app doesn't know: those kinds
+  show as one "other monsters" bar with a question mark (`questOthers`), counted from the saved progress, so the quest
+  never looks ready before Convex would pay; with only unknown kinds left it reads "Beat 5 other monsters" and fills as
+  saves come in.
 - **Older apps that can't see a kind**: the room sends with each save the map's kinds that phone can't see
   (`Claim.unseen`, sent even when empty); a quest asking for one counts that save's other kills on the map toward it,
   after the kinds the phone can see. A save from a room older than this one has no `unseen` at all, so any kill on the
@@ -4804,9 +4815,6 @@ EXP is before `killExpShare`, as in `monsterExp`.
   10 crabs and 5 pigs, then 15 and 15, then 18 and 30; The Cloudtop 3 18 sky rays and 9 thunderheads, then 16 and 17,
   then 16 and 32. The Terraces 2 and The Cloudtop 2 climb over their three kinds as the rest do.
 - **A goal changed twice**: these chains, and The Metro 2 and 3's, The Cloudtop 1's and The Caverns 3's first, change
-  again after #1294 changed some of them, and #1294 goes out first. `QUEST_GOALS_SINCE` keeps the goal each had in #1294
-  (or the first one where #1294 left it). An app on #1294 reads `progress` before anything else, so a save now keeps
-  three views: `kills` and `killsBy` by the first released goal, `progress` by #1294's, and the progress toward its own
-  goal in `toward` (additive in the schema and Convex). Each view is the share of the real progress, full only when the
-  real goal is met, so every app shows its own goal filling, and can claim when Convex pays. Progress saved under #1294's
-  goal counts toward the new one in proportion, as #1294 did for the goals before it.
+  again after #1294 changed some of them. No table is needed for that: a save from #1294 on keeps the goal its progress
+  was measured against (`goal`), and Convex carries that progress over to the new goal in proportion. The chains #1294
+  left alone join `QUEST_GOALS_BEFORE` with the goal released before it, for saves and apps from before #1294.

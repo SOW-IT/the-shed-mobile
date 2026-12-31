@@ -55,7 +55,8 @@ Built as two pull requests: the groups, then the notes. Decided while building:
   SOW, or their Member is deleted, any Leader already in the group can run it and
   become its group leader. For a group with no Leader in it, an admin can.
 - An ended group can't be started again, and its link stops.
-- The REAP screen is in the menu for Leaders and for anyone in a group.
+- For now the REAP screen is in the menu for staff only, not campus leaders
+  (Daniel, 31 Dec). Links and notifications still open a group for anyone in it.
 - Shared answers show only while their writer is in the group. Someone who comes
   back finds their notes again.
 - A note kept on a removed question shows under Removed questions in its part.

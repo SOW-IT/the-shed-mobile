@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.419] - 2026-12-31
+
+### Changed
+- **REAP is in the menu for staff only, for now.** Campus leaders and members no longer see it there. A link or a notification still opens a group you're in.
+
 ## [2.17.418] - 2026-12-31
 
 ### Changed

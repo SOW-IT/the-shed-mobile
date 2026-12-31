@@ -39,6 +39,16 @@ describe("the quests a kill shows progress for", () => {
     expect(trackedQuests(ids, accepted, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 4, sprout: 0, "blue-snail": 0 }, ready: false }]);
   });
 
+  test("a quest counts toward the goal it was saved with, and a monster this app doesn't know keeps it from looking ready", () => {
+    const quests = { "snail-trouble": { kills: 2, acceptedAt: 1, progress: { "green-snail": 2 }, goal: { "green-snail": 3, "moon-moth": 2 } } };
+    const kills = killsAfterEvents(NO_KILLS, [snail({ me: 4 })], "me", 10);
+    const ids = questsThisKillCounts("plains1", quests, kills);
+    expect(ids).toEqual(["snail-trouble"]);
+    expect(trackedQuests(ids, quests, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 3 }, ready: false }]);
+    const known = { "snail-trouble": { ...quests["snail-trouble"], goal: { "green-snail": 3 } } };
+    expect(trackedQuests(ids, known, kills.unsavedBy)).toEqual([{ id: "snail-trouble", kills: { "green-snail": 3 }, ready: true }]);
+  });
+
   test("a kill shows nothing for a quest not accepted, a quest claimed, or a quest already ready", () => {
     const kills = killsAfterEvents(NO_KILLS, [snail({ me: 4 })], "me", 10);
     expect(questsThisKillCounts("plains1", {}, kills)).toEqual([]);
