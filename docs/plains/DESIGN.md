@@ -4426,4 +4426,6 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Pace** (`plainsPace.test.ts`): with the canopic jar on The Ruins 2, Lv. 30 there takes a little longer, so Lv. 31,
   the first on The Ruins 3, is 3.7% quicker than Lv. 30; `NEW_MAP_QUICKER` allows 4% at Lv. 31, as it does for the first
   level of The Mountains 2, The Desert 1 and 2 and The Metro 4.
-- **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8).
+- **Checks**: `shared/plainsNewMonsters.test.ts` (the table and set 8); the `plains-monster-crowds` iPhone check opens
+  the crowd bench with each map's own kinds (`e2e-plains-dark?scene=bench-spells-<map>`) on The Highlands 1, The Ruins 2
+  and The Ruins 3 and takes a screenshot of each, so every new walk runs on an iPhone.
