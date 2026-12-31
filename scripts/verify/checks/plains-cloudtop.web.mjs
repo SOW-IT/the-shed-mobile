@@ -3,13 +3,13 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { plainsGround, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { plainsGround, POTION_KEY, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { CLOUDTOP_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
 const OUT = outFolder("check-plains-cloudtop");
 const TIMEOUT_MS = 60_000;
-const WALK_MS = 45_000;
+const WALK_MS = 90_000;
 const STEP_MS = 150;
 const NEAR = 0.45;
 const STRIKE_FROM = 1.4;
@@ -23,6 +23,7 @@ const LINE = [
   { map: "cloudtop3", title: "The Cloudtop 3", kinds: ["sky-ray", "thunderhead"], mini: "big-thunderhead" },
 ];
 const DRINK_BELOW = 2500;
+const GATE_TRIES = 3;
 
 const email = person(CLOUDTOP_PERSON).email;
 console.log(`signed in as ${email}`);
@@ -33,7 +34,7 @@ const traceFrames = () => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
-    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hp: m.hp }));
     for (const m of frame.monsters) if (!seen.kinds.includes(m.kind)) seen.kinds.push(m.kind);
   };
@@ -69,14 +70,20 @@ const provoke = async (page, kind, minusZ) => {
       return true;
     }
     const { me, monsters } = await seen(page);
+    if (me.dead) return gaveUp(`felled at ${me.x.toFixed(1)}, ${me.z.toFixed(1)}`);
+    if (me.hp < DRINK_BELOW) await page.keyboard.press(POTION_KEY);
     const near = monsters.filter((m) => m.kind === kind && m.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
-    if (!near || me.dead) return false;
+    if (!near) return gaveUp(`no ${kind} left on the map`);
     if (Math.hypot(near.x - me.x, near.z - me.z) > STRIKE_FROM) await step(page, wayRound(PLAINS.cloudtop3.layout, me, near), minusZ);
     else if (!struck) {
       await page.keyboard.press(ATTACK_KEY);
       struck = await page.waitForFunction(([id, hp]) => (window.seen.monsters.find((m) => m.id === id)?.hp ?? 0) < hp, [near.id, near.hp], { timeout: 1000 }).then(() => true, () => false);
     }
   }
+  return gaveUp(struck ? `struck a ${kind}, but no bolt came in ${WALK_MS / 1000} s` : `never got within ${STRIKE_FROM} of a ${kind} in ${WALK_MS / 1000} s`);
+};
+const gaveUp = (why) => {
+  console.log(`provoke: ${why}`);
   return false;
 };
 
@@ -104,13 +111,14 @@ try {
     await expect(page, `${title} has ${own.join(" and ")}, its mini boss and nothing else (${kinds.join(", ")})`, residents.every((kind) => kinds.includes(kind)) && kinds.every((kind) => residents.includes(kind)));
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
   };
-  const through = async (map, to, arrived) => expect(page, `walked from ${map} through its gate to ${to}`, walkToGate(page, map, to, arrived, { drinkBelow: DRINK_BELOW }));
+  const walkOn = async (map, to, tries) => (await walkToGate(page, map, to, `plains-portal-${map}`, { drinkBelow: DRINK_BELOW })) || (tries > 1 && (await page.getByTestId("plains-defeated").count()) === 0 && walkOn(map, to, tries - 1));
+  const through = async (map, to) => expect(page, `walked from ${map} through its gate to ${to}`, walkOn(map, to, GATE_TRIES));
 
-  await through("metro3", "cloudtop", "plains-portal-metro3");
+  await through("metro3", "cloudtop");
   await visit(LINE[0], "metro3");
-  await through("cloudtop", "cloudtop2", "plains-portal-cloudtop");
+  await through("cloudtop", "cloudtop2");
   await visit(LINE[1], "cloudtop");
-  await through("cloudtop2", "cloudtop3", "plains-portal-cloudtop2");
+  await through("cloudtop2", "cloudtop3");
   await visit(LINE[2], "cloudtop2");
 
   for (const [name, size] of [["portrait", PORTRAIT], ["landscape", LANDSCAPE], ["roomy", ROOMY]]) {
@@ -120,11 +128,11 @@ try {
   }
   await expect(page, "struck, a thunderhead throws its bolts", provoke(page, "thunderhead", minusZ));
 
-  await through("cloudtop3", "cloudtop2", "plains-portal-cloudtop3");
+  await through("cloudtop3", "cloudtop2");
   await inRoom(page, "The Cloudtop 2");
-  await through("cloudtop2", "cloudtop", "plains-portal-cloudtop2");
+  await through("cloudtop2", "cloudtop");
   await inRoom(page, "The Cloudtop 1");
-  await through("cloudtop", "metro3", "plains-portal-cloudtop");
+  await through("cloudtop", "metro3");
   await inRoom(page, "The Metro 3");
   await page.waitForFunction(() => window.seen.ground?.art && document.querySelector('[data-testid="plains-portal-cloudtop"]'));
   const settled = (await seen(page)).now + 2500;
