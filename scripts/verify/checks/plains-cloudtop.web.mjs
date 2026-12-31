@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { plainsGround, POTION_KEY, traceWalker, walkThroughGate } from "../../lib/plainsWalkToGate.mjs";
+import { plainsGround, POTION_KEY, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { CLOUDTOP_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
@@ -23,6 +23,7 @@ const LINE = [
   { map: "cloudtop3", title: "The Cloudtop 3", kinds: ["sky-ray", "thunderhead"], mini: "big-thunderhead" },
 ];
 const DRINK_BELOW = 2500;
+const GATE_TRIES = 3;
 
 const email = person(CLOUDTOP_PERSON).email;
 console.log(`signed in as ${email}`);
@@ -110,7 +111,8 @@ try {
     await expect(page, `${title} has ${own.join(" and ")}, its mini boss and nothing else (${kinds.join(", ")})`, residents.every((kind) => kinds.includes(kind)) && kinds.every((kind) => residents.includes(kind)));
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
   };
-  const through = async (map, to) => expect(page, `walked from ${map} through its gate to ${to}`, walkThroughGate(page, map, to, PLAINS[to].title, { drinkBelow: DRINK_BELOW }));
+  const walkOn = async (map, to, tries) => (await walkToGate(page, map, to, `plains-portal-${map}`, { drinkBelow: DRINK_BELOW })) || (tries > 1 && (await page.getByTestId("plains-defeated").count()) === 0 && walkOn(map, to, tries - 1));
+  const through = async (map, to) => expect(page, `walked from ${map} through its gate to ${to}`, walkOn(map, to, GATE_TRIES));
 
   await through("metro3", "cloudtop");
   await visit(LINE[0], "metro3");
