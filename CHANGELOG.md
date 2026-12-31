@@ -8,6 +8,18 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.416] - 2026-12-31
+
+### Added
+- **Two new monsters, so Lv. 44 and 48 each have one of their own.** Each shows a red mark first, so stepping aside is enough, and each is lit like the monsters around it.
+  - **Snow fox**, Lv. 44, The Mountains 3: a fluffy white fox with a frosted tail that pounces along in two springs. It lunges at you. Drops Frost tuft (2 coins).
+  - **Antlion**, Lv. 48, The Desert 1, and a few in The Caverns 1: a rust-brown antlion with big pincers that digs along in short shuffles. It flicks a cone of sand at you. Drops Antlion jaw (2 coins).
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them.
+- **Two new monsters for The Caverns, so every level from 9 to 75 now has a monster somewhere.** Each shows a red mark first, so stepping aside is enough.
+  - **Pangolin**, Lv. 60, The Caverns 3 and 4: a copper-scaled pangolin that walks a few steps, then stops to sniff. It flicks three sharp scales at you in a fan. Drops Pangolin scale (2 coins).
+  - **Cave toad**, Lv. 64, The Caverns 4: a fat indigo toad with glowing spots that sits, then flops forward in one big hop. It croaks a cone of sound in front of it. Drops Toad spawn (2 coins).
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them.
+
 ## [2.17.415] - 2026-12-31
 
 ### Changed
