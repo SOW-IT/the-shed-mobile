@@ -4462,11 +4462,19 @@ existing monster of the same level suits, from a nearby map, with no new picture
   from a quest's monster: one person's quests came out 2 to 3 times as long on The Highlands 1, The Ruins 2 and 3, The
   Desert 3 and The Metro 1 and 2. Dealing the first spare place to a guest and the rest to the map's own still made The
   Metro 2's 52% longer.
+- **Shared with a quest's kind** (the coordinator, 31 Dec 2026): when the kind nearest a person is one no quest on the
+  map asks for, and a quest's kind is within a level of them, the spare places go to the two by turns, the quest's kind
+  first (`turnsFor`); of two quest kinds equally near, the one the map lists most (a quest asks for twice as many of
+  it). Otherwise all go to the nearest, as #1283 made it. Alone on The Highlands 3 at Lv. 25 that is 4
+  bulls and 2 haggises (it was 2 and 4), on The Ruins 2 at Lv. 29 4 mummies and 2 scarabs (2 and 4), on The Plains 2 at
+  Lv. 4 4 blue snails, 2 red snails and 2 ladybugs (2, 2 and 4). Without it, a new monster between two quest monsters'
+  levels took all three places: one person's Highlands 1 quests at Lv. 20, beside #1287's bagpipe, ran 2.6 times as long.
 - **Quests**: unchanged, as are their EXP and coins. Minutes to finish, one person beating whatever is near (the slowest
-  way), against main across each map's levels: The Desert 1 the same; 10% to 14% longer on The Forest 3, The Highlands
-  1, The Ruins 2 and 3, The Caverns 2 and The Metro 1 and 2; 15% to 21% on The Forest 1 and 2, The Ruins 1 and The
-  Mountains 2; 19% to 26% on The Plains 1; 25% to 29% on The Desert 3 and 28% to 32% on The Plains 3, which each have two
-  guests.
+  way), against main at every level of each map's band: at most 12% longer on The Forest 3, The Highlands 1 and 3, The
+  Ruins 2 and 3, The Caverns 2 and 3 and The Metro 1 and 2; up to 20% on The Forest 1 and 2, The Ruins 1 and The Mountains
+  2; 24% on The Plains 1; 29% on The Desert 3 and 31% on The Plains 3 at Lv. 6 (two guests each, whose own kills are the
+  extra). The sharing makes some levels quicker than main: The Plains 2, The Highlands 2, The Mountains 3, The Terraces 3
+  and 4 and The Metro 1 by up to a third, The Mountains 3 by half at Lv. 45.
 - **Prices and drops**: the gargoyle's stone horn is 2 coins (was 1), priced by The Ruins 3 as the mummy's linen wrap
   is. A guest drops the gear of its own level, so The Plains 1 can drop the Lv. 3 and 6 gear a blue snail drops on The
   Plains 2; Convex takes it (`mapGearDrops`).
@@ -4513,9 +4521,9 @@ EXP is before `killExpShare`, as in `monsterExp`.
   forward (`tiltsForward`), then stands. Each averages its own speed.
 - **Where**: each listed once beside its map's kinds. For one person #1283's rule counts each one's place: The Highlands 1
   holds 9 (main 7), The Ruins 2 11 (9) and The Ruins 3 10 (8). Each is one of the map's own kinds, so a lone fighter at
-  its level gets the three spare places too. Quests, one person beating whatever is near, against main: The Ruins 2 22%
-  to 28% longer, The Ruins 3 23% to 28%, The Highlands 1 24% to 37% at Lv. 18, 19 and 21 and 2.6 times at Lv. 20, where
-  the bagpipes take the places main splits between the deer and the boars.
+  its level gets spare places, shared with a quest's kind a level away (Lv. 20: 4 deer, 2 boars and 2 bagpipes). Quests,
+  one person beating whatever is near, against main at every level of the band: The Highlands 1 24% to 27% longer, The
+  Ruins 2 20% to 28%, The Ruins 3 23% to 26%.
 - **Older apps**: set 8 (`MONSTER_SET` 8). A phone on set 7 or less sees none of the three and keeps a full room of the
   kinds it knows.
 - **Art**: Gemini (Neon, through agy, the tools in `~/.local/share/plains-art-tools/`) drew each monster, its beaten

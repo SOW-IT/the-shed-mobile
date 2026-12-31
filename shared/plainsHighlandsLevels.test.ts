@@ -85,12 +85,12 @@ describe("how many there are", () => {
     expect(sharesFor("highlands2", [21])).toEqual({ boar: 5, hawk: 2, thistle: 1 });
   });
 
-  test("alone, The Highlands 3 holds nine (it held five, then seven): two hawks, two bulls, a haggis and a cairn, and three more of the kind nearest your level", () => {
+  test("alone, The Highlands 3 holds nine (it held five, then seven): two hawks, two bulls, a haggis and a cairn, and three more of the kind nearest your level, shared with the bulls a level away", () => {
     expect(monstersFor("highlands3", 1)).toBe(9);
     expect(sharesFor("highlands3", [24])).toEqual({ hawk: 4, bull: 2, haggis: 2, cairn: 1 });
-    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 2, bull: 2, haggis: 4, cairn: 1 });
+    expect(sharesFor("highlands3", [25])).toEqual({ hawk: 2, bull: 4, haggis: 2, cairn: 1 });
     expect(sharesFor("highlands3", [26])).toEqual({ hawk: 2, bull: 5, haggis: 1, cairn: 1 });
-    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 2, bull: 2, haggis: 1, cairn: 4 });
+    expect(sharesFor("highlands3", [27])).toEqual({ hawk: 2, bull: 4, haggis: 1, cairn: 2 });
   });
 
   test("two people or more get as many as before (5 boars and 3 hawks, 9 and 5, 14 and 7; 6 hawks and 3 bulls, 10 and 5, 14 and 7), each kind keeping half its share and the rest going to the kind nearest their level", () => {
