@@ -130,6 +130,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
    * seeds. For two people by default, who get what one did until 23 Dec 2026 (8 on the first layout). A map of another size or with blocks has as many monsters to its ground (`monsterCount`),
    * so this holds the hunting pace the pacing tests assume (plainsPace.test.ts).
    */
+  const FIRST_MAP_NEAREST = { two: 3.76, alone: 4.4 };
   const meanNearest = (map: PlainsMap, people = 2, seeds = 20) => {
     const { layout } = PLAINS[map];
     const { edges } = layout;
@@ -148,23 +149,14 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
 
   // The Outpost has no monsters: the rule is for hunting maps. The Mountains 2 is held to its own first shape instead.
   const PACKED: readonly PlainsMap[] = ["mountains2"];
-  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0 && !PACKED.includes(map)))("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
-    const ratio = meanNearest(map) / meanNearest("plains1");
+  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0 && !PACKED.includes(map)))("%s: a monster is as near you as in The Plains 1 before it held its blue snails as a quest's (31 Dec 2026), within 15% (the plan's spacing rule)", (map) => {
+    const ratio = meanNearest(map) / FIRST_MAP_NEAREST.two;
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);
   });
-  const firstMapAloneBeforeItsGuest = () => {
-    const { monsters } = PLAINS.plains1;
-    PLAINS.plains1.monsters = monsters.filter((kind) => kind !== "blue-snail");
-    try {
-      return meanNearest("plains1", 1);
-    } finally {
-      Object.assign(PLAINS.plains1, { monsters });
-    }
-  };
   // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.
   test.each(CHANGED.filter((map) => !PACKED.includes(map)))("%s: alone, a monster is as near you as in The Plains 1 before its blue snail, within 30%", (map) => {
-    const ratio = meanNearest(map, 1) / firstMapAloneBeforeItsGuest();
+    const ratio = meanNearest(map, 1) / FIRST_MAP_NEAREST.alone;
     expect(ratio).toBeGreaterThan(0.7);
     expect(ratio).toBeLessThan(1.3);
   });

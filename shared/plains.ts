@@ -2173,8 +2173,8 @@ const MINI_LUNGE = { kind: "lunge", windupMs: 1100, flightMs: 320, gapMs: { min:
 export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
   "green-snail": { map: "plains1", name: "Big Green Snail", times: 9, pays: 4.2, drops: 0.5 },
   "blue-snail": { map: "plains2", name: "Big Blue Snail", times: 10, pays: 5, drops: 0.5, move: { ...MINI_LUNGE, damage: { min: 13, max: 15 }, knockback: 0.8 } },
-  slime: { map: "forest1", name: "Big Slime", times: 4, pays: 3.2, move: { ...MINI_HOP, damage: { min: 36, max: 41 }, knockback: 1 } },
-  "horned-mushroom": { map: "forest2", name: "Big Horned Mushroom", times: 4, pays: 3, move: { ...MINI_CHARGE, damage: { min: 40, max: 46 }, knockback: 1.2 } },
+  slime: { map: "forest1", name: "Big Slime", times: 4, pays: 3.2, drops: 0.85, move: { ...MINI_HOP, damage: { min: 36, max: 41 }, knockback: 1 } },
+  "horned-mushroom": { map: "forest2", name: "Big Horned Mushroom", times: 4, pays: 3, drops: 0.7, move: { ...MINI_CHARGE, damage: { min: 40, max: 46 }, knockback: 1.2 } },
   pig: { map: "beach1", name: "Big Pig", times: 3, pays: 2.6, move: { ...MINI_CHARGE, damage: { min: 44, max: 50 }, knockback: 1.2 } },
   lobster: { map: "beach2", name: "Big Lobster", times: 2.5, pays: 2.2 },
   deer: { map: "highlands1", name: "Big Deer", times: 3, pays: 2.5, move: { ...MINI_HOP, damage: { min: 54, max: 61 }, knockback: 1.2 } },
@@ -9962,7 +9962,7 @@ export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOw
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
   // A mini boss is claimed as its monster (`pendingAfter`), so a map of one kind still is one: an old claim without kinds counts.
-  const lives = new Set<string>(mapMonsterKinds(map).filter((kind) => !isMiniKind(kind)));
+  const lives = new Set<string>(mapMonsterKinds(map).map(plainKind));
   if (claim.killsBy === undefined) return lives.size === 1 && kills > 0 ? { [PLAINS[map].monsters[0]]: kills } : {};
   const entries = Object.entries(claim.killsBy).sort(([a], [b]) => Number(isMonsterKind(b) && isBossKind(b)) - Number(isMonsterKind(a) && isBossKind(a)));
   const counted: Kills = {};

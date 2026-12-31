@@ -10,8 +10,8 @@ import {
   newField,
   newFighter,
   PLAINS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   sharesHere,
   unseenBy,
@@ -95,15 +95,15 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Metro 1 and 2", () => {
-  test("keep their goals, EXP and coins: none asks for a new monster, and none is added (The Cloudtop's, since split over three maps, are in plainsCloudtop.test.ts)", () => {
-    const now = Object.fromEntries(MAPS.filter((map) => map !== "cloudtop").flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    const now = Object.fromEntries(MAPS.filter((map) => map !== "cloudtop").flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal, coins: QUESTS[id].coins }]));
     expect(now).toEqual({
-      "mind-the-gap": { goal: { "tunnel-rat": 15 }, exp: 128010, coins: 2 },
-      "rat-run": { goal: { "tunnel-rat": 30 }, exp: 153615, coins: 3 },
-      "end-of-the-line": { goal: { "tunnel-rat": 48 }, exp: 184340, coins: 3 },
-      "moths-to-the-lamp": { goal: { "tunnel-rat": 9, "lamp-moth": 6 }, exp: 152090, coins: 3 },
-      "change-here": { goal: { "tunnel-rat": 18, "lamp-moth": 12 }, exp: 182510, coins: 3 },
-      "all-change": { goal: { "tunnel-rat": 29, "lamp-moth": 19 }, exp: 219010, coins: 3 },
+      "mind-the-gap": { goal: { "tunnel-rat": 15 }, coins: 2 },
+      "rat-run": { goal: { "tunnel-rat": 30 }, coins: 3 },
+      "end-of-the-line": { goal: { "tunnel-rat": 48 }, coins: 3 },
+      "moths-to-the-lamp": { goal: { "tunnel-rat": 9, "lamp-moth": 6 }, coins: 3 },
+      "change-here": { goal: { "tunnel-rat": 18, "lamp-moth": 12 }, coins: 3 },
+      "all-change": { goal: { "tunnel-rat": 29, "lamp-moth": 19 }, coins: 3 },
     });
   });
 });

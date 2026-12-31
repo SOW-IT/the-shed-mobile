@@ -9,8 +9,8 @@ import {
   newField,
   newFighter,
   PLAINS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   sharesHere,
   unseenBy,
@@ -84,17 +84,17 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Ruins 2 and 3", () => {
-  test("keep their goals, EXP and coins: none asks for a new monster, and none is added", () => {
-    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal, coins: QUESTS[id].coins }]));
     expect(now).toEqual({
-      "under-wraps": { goal: { skeleton: 10, mummy: 5 }, exp: 5705, coins: 0 },
-      "bare-bones": { goal: { skeleton: 20, mummy: 10 }, exp: 6845, coins: 0 },
-      "curse-of-the-tomb": { goal: { skeleton: 32, mummy: 16 }, exp: 8210, coins: 0 },
-      "its-a-wrap": { goal: { skeleton: 36, mummy: 18 }, exp: 9855, coins: 0 },
-      "set-in-stone": { goal: { mummy: 10, "stone-golem": 5 }, exp: 7555, coins: 0 },
-      "rock-bottom": { goal: { mummy: 20, "stone-golem": 10 }, exp: 9070, coins: 0 },
-      "heart-of-stone": { goal: { mummy: 32, "stone-golem": 16 }, exp: 10885, coins: 0 },
-      "stone-cold": { goal: { mummy: 36, "stone-golem": 18 }, exp: 13060, coins: 0 },
+      "under-wraps": { goal: { skeleton: 10, mummy: 5 }, coins: 0 },
+      "bare-bones": { goal: { skeleton: 20, mummy: 10 }, coins: 0 },
+      "curse-of-the-tomb": { goal: { skeleton: 32, mummy: 16 }, coins: 0 },
+      "its-a-wrap": { goal: { skeleton: 36, mummy: 18 }, coins: 0 },
+      "set-in-stone": { goal: { mummy: 10, "stone-golem": 5 }, coins: 0 },
+      "rock-bottom": { goal: { mummy: 20, "stone-golem": 10 }, coins: 0 },
+      "heart-of-stone": { goal: { mummy: 32, "stone-golem": 16 }, coins: 0 },
+      "stone-cold": { goal: { mummy: 36, "stone-golem": 18 }, coins: 0 },
     });
   });
 });

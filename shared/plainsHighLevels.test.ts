@@ -7,8 +7,8 @@ import {
   monstersFor,
   MONSTERS,
   PLAINS,
-  questExp,
   questsOn,
+  QUEST_GOALS_BEFORE,
   QUESTS,
   type MonsterKind,
   type PlainsMap,
@@ -55,18 +55,18 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Terraces 3 and 4 and The Mountains 3", () => {
-  test("keep their goals and EXP: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id) }]))).toEqual({
-      "drum-roll": { goal: { "drum-panda": 10, "tile-gecko": 5 }, exp: 12620 },
-      "on-the-tiles": { goal: { "drum-panda": 20, "tile-gecko": 10 }, exp: 15140 },
-      "beat-the-drum": { goal: { "drum-panda": 32, "tile-gecko": 16 }, exp: 18170 },
-      "cut-flowers": { goal: { "petal-mantis": 10, "tile-gecko": 5 }, exp: 15255 },
-      "praying-for-rain": { goal: { "petal-mantis": 20, "tile-gecko": 10 }, exp: 18305 },
-      "festival-night": { goal: { "petal-mantis": 32, "tile-gecko": 16 }, exp: 21965 },
-      "snow-blind": { goal: { eagle: 10, yeti: 5 }, exp: 20955 },
-      "big-foot": { goal: { eagle: 20, yeti: 10 }, exp: 25145 },
-      "peak-season": { goal: { eagle: 32, yeti: 16 }, exp: 30175 },
-      abominable: { goal: { eagle: 36, yeti: 18 }, exp: 36210 },
+  test("asked for these before 31 Dec 2026 (`QUEST_GOALS_BEFORE`), so a quest taken then counts on toward its new goal, and keep their coins", () => {
+    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUEST_GOALS_BEFORE[id] ?? QUESTS[id].goal }]))).toEqual({
+      "drum-roll": { goal: { "drum-panda": 10, "tile-gecko": 5 } },
+      "on-the-tiles": { goal: { "drum-panda": 20, "tile-gecko": 10 } },
+      "beat-the-drum": { goal: { "drum-panda": 32, "tile-gecko": 16 } },
+      "cut-flowers": { goal: { "petal-mantis": 10, "tile-gecko": 5 } },
+      "praying-for-rain": { goal: { "petal-mantis": 20, "tile-gecko": 10 } },
+      "festival-night": { goal: { "petal-mantis": 32, "tile-gecko": 16 } },
+      "snow-blind": { goal: { eagle: 10, yeti: 5 } },
+      "big-foot": { goal: { eagle: 20, yeti: 10 } },
+      "peak-season": { goal: { eagle: 32, yeti: 16 } },
+      abominable: { goal: { eagle: 36, yeti: 18 } },
     });
   });
 });
