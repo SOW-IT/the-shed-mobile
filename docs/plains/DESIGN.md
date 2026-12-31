@@ -4915,7 +4915,7 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Numbers**: between the horned mushroom and the blue slime, the stone golem and the mountain goat, the mountain goat
   and the wolf, the yeti and the antlion. The ptarmigan and the snow yak are slower than the wolf.
 - **Moves**, each one no other ordinary monster on its map has: the squirrel throws an acorn where you stand; the ushabti
-  strikes in a cross round itself after 1 s; the ptarmigan flaps three snow puffs out in a fan after 1.1 s; the snow yak
+  strikes in a cross round where you stood after 1 s; the ptarmigan flaps three snow puffs out in a fan after 1.1 s; the snow yak
   snorts a cone of frost after 1.1 s. Walking aside as the mark shows dodges each (tested).
 - **Walks**, each new: the squirrel scampers three times and flicks its tail (`flick`); the ushabti rocks from side to
   side (`shuffle`); the ptarmigan walks, then dips to peck (`peck`, tilting forward); the snow yak plods in heavy steps
