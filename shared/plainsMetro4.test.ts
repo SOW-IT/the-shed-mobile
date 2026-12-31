@@ -36,6 +36,7 @@ import {
   questOpen,
   questProgress,
   questReady,
+  groundPace,
   QUEST_GOALS_BEFORE,
   QUESTS,
   questsAfterKills,
@@ -534,6 +535,13 @@ describe("The Metro 4's monsters", () => {
     expect(events.some((e) => e.kind === "hurt" && e.fighter === "hit")).toBe(true);
     expect(events.filter((e) => e.kind === "arc")).toEqual([]);
   });
+});
+
+test("a centipede that wandered in from The Metro 3 still runs fast along The Metro 4's spurs", () => {
+  const spur = PLAINS.metro4.engine?.spurs[0]?.track;
+  expect(spur).toBeDefined();
+  if (!spur) return;
+  expect(groundPace("metro4", { kind: "rust-centipede", x: (spur.minX + spur.maxX) / 2, z: (spur.minZ + spur.maxZ) / 2 })).toBe(MONSTERS["rust-centipede"].rails?.on);
 });
 
 describe("Lost luggage asks for the suitcase mimic", () => {
