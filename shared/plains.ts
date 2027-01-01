@@ -4117,7 +4117,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "desert1", ...CANYON.at(0.8, 8.2), side: "W", title: "The Desert 1" },
       { to: "desert3", ...CANYON.at(36.2, 8.2), side: "E", title: "The Desert 3" },
       // The way down to The Caverns 2: a sinkhole on the east basin's south edge, at the end of a fork of the road.
-      { to: "caverns2", ...CANYON.at(29.8, 16.7), side: "S", title: "The Caverns 2" },
+      { to: "caverns2", ...CANYON.at(30.35, 16.7), side: "S", title: "The Caverns 2" },
     ],
     signpost: { ...CANYON.at(4, 5.8), quests: "desert2" },
     trees: fieldTrees("desert2", ["cactus"], TREES_DESERT2),

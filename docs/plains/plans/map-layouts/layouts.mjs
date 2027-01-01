@@ -447,10 +447,10 @@ export const LAYOUTS = [
     gates: [
       { x: 0.8, z: 8.2, side: "W", to: "The Desert 1" },
       { x: 36.2, z: 8.2, side: "E", to: "The Desert 3" },
-      { x: 29.8, z: 16.7, side: "S", to: "The Caverns 2" },
+      { x: 30.35, z: 16.7, side: "S", to: "The Caverns 2" },
     ],
     signpost: { x: 4, z: 5.8 },
-    paths: [[[0, 8.2], [5, 8.8], [10, 9.4], [15, 9.2], [20, 8.5], [25, 7.7], [30, 8], [37, 8.2]], [[26.6, 7.8], [29, 11], [29.8, 17.5]]],
+    paths: [[[0, 8.2], [5, 8.8], [10, 9.4], [15, 9.2], [20, 8.5], [25, 7.7], [30, 8], [37, 8.2]], [[26.6, 7.8], [29.2, 11], [30.35, 17.5]]],
     plays: "Two open basins and a pass six units wide between two mesas, the north one a great stone arch. Sand worms cannot be walked round in the pass; vultures fly over the mesas. A sinkhole in the east basin is the way down to The Caverns 2.",
   },
   {
