@@ -148,9 +148,9 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Mountains 1 | The Pass Road | 28 × 22 | 114% | W The Outpost, S | A switchback of three ledges, with a mammoth frozen in the ice between the lower two | |
 | The Mountains 2 | The Horseshoe | 29 × 16.5 | 88% | N, N, W The Terraces 4 | Down and back up round a spur with a shrine and prayer flags on it | |
 | The Mountains 3 | The Summit Shelf | 29 × 18 | 112% | S, N The Desert 1, W The Caverns 1 | The pass up the west side, two ice horns, and a round shelf under the Yeti's den | Great Yeti, kept on the shelf |
-| The Desert 1 | The Oasis | 34 × 18 | 152% | S The Mountains 3, E | Wide open, one oasis | |
-| The Desert 2 | The Canyon | 34 × 16 | 118% | W, E, S The Caverns (later) | A pass between two mesas | |
-| The Desert 3 | The Sink | 26 × 22 | 125% | W | A bowl with its corners cut off | Sand Wyrm, in the middle |
+| The Desert 1 | The Oasis | 38.5 × 20.5 | 148% | S The Mountains 3, E | A valley bent round a mesa, with a palm island in a green pool in the west | |
+| The Desert 2 | The Canyon | 37 × 17.5 | 124% | W, E, S The Caverns 2 | Two basins and a pass between two mesas, under a great stone arch | |
+| The Desert 3 | The Sink | 27.5 × 23 | 125% | W, N The Metro 1 | A wide bowl with two coves in the east, a giant skull between them | Sand Wyrm, in the middle |
 
 The Blossom Terraces came later (26 Dec 2026) and were redrawn on curves with the rest:
 

@@ -3773,17 +3773,36 @@ const SUMMIT_SHELF = drawnLayout({
 // both sides. The Mountains 3's stand on the Yeti's shelf, the pass being 7 wide with the road down its middle.
 const TREES_MOUNTAINS2 = [[-7.8, -0.7], [-9.2, 3.9], [8.2, -3.1], [9.1, 0.8], [9.7, 3.9]] as const;
 const TREES_MOUNTAINS3 = [[-0.2, -4.1], [-0.2, 6.2], [4.7, 6.1], [9.9, 0.6]] as const;
-/** The biggest map, one and a half times the first shape's ground (Daniel, 13 Dec), with one oasis and nothing else in the way. */
-const OASIS = drawnLayout({ round: 1, w: 34, d: 18, ovals: [[12, 8, 2.8, 1.6]] });
+/** The biggest map, one and a half times the first shape's ground (Daniel, 13 Dec), with one oasis to walk round. */
+const OASIS = drawnLayout({
+  round: 2,
+  w: 38.5,
+  d: 20.5,
+  crowd: 1.02,
+  outline: [[0.7, 9.4], [1, 6.8], [2, 5], [2.4, 3], [4, 1.5], [6, 0.6], [8.4, 0], [13, 0], [15.8, 0.7], [17.4, 2], [18.2, 3.8], [19.2, 5.2], [19.5, 7.2], [20.6, 8.6], [22.6, 9.1], [24.8, 8.9], [25.8, 7.6], [25.7, 5.6], [26.4, 3.8], [27.2, 1.6], [29, 0.3], [34, 0], [36.4, 0.9], [37.5, 2.4], [37.4, 4.6], [38.5, 6], [38.5, 9.8], [37.5, 11.2], [35.8, 12.4], [35.5, 14], [36.6, 15.6], [37.2, 17.4], [36.5, 19.6], [35, 20.5], [30.6, 20.5], [28.2, 19.9], [26.8, 18.6], [25.4, 17.6], [22.6, 17.3], [20.8, 18.2], [19.6, 19.6], [17, 20.5], [11.4, 20.3], [8.6, 18.9], [6.2, 19.3], [3.4, 18.6], [1.6, 16.8], [1.4, 14.6], [0.6, 12.6]],
+  curves: [[[5.8, 9.2], [6.6, 7.4], [8.7, 6.5], [11, 6.7], [12.9, 7.8], [13.5, 9.5], [12.7, 11.1], [10.6, 11.9], [8.9, 11.6], [7.1, 11.8], [6, 10.7]]],
+});
 /** Two open basins and a pass 6 units wide between two mesas. */
-const CANYON = drawnLayout({ round: 1, w: 34, d: 16, crowd: 1.25, boxes: [[13, 0, 8, 5], [13, 11, 8, 5]] });
-/** A round bowl with its corners cut off by mesas, open in the middle for the Sand Wyrm to burrow. */
-const SINK = drawnLayout({ round: 2, w: 26, d: 22, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 18, 5, 4], [21, 18, 5, 4]] });
+const CANYON = drawnLayout({
+  round: 2,
+  w: 37,
+  d: 17.5,
+  crowd: 1.19,
+  outline: [[0, 5.6], [1.3, 4.4], [1.5, 2.4], [3, 0.8], [5, 0], [9.6, 0], [11.6, 0.9], [12.3, 2.6], [13.8, 3.8], [14.3, 5.2], [16.2, 5.6], [18.6, 5.9], [20.8, 5.5], [21.9, 4.2], [23.2, 3.2], [23.7, 1.4], [25.4, 0.2], [28, 0], [32.4, 0], [34.8, 0.9], [35.4, 3], [36.4, 4.6], [37, 5.8], [37, 10.6], [35.8, 12], [36.3, 14], [35.4, 16.2], [33.6, 17.5], [27.4, 17.5], [25.7, 16.4], [25.4, 14.4], [24, 13.6], [23.2, 12.2], [20.8, 11.8], [18, 11.7], [15.9, 12.3], [15.2, 13.8], [13.7, 14.8], [13, 16.4], [11, 17.3], [7.4, 17.5], [4, 16.8], [2.2, 15.2], [2, 13], [0.8, 11.8], [0, 10.8]],
+});
+/** A wide bowl with two coves in the east, open in the middle for the Sand Wyrm to burrow. */
+const SINK = drawnLayout({
+  round: 3,
+  w: 27.5,
+  d: 23.2,
+  crowd: 0.99,
+  outline: [[0, 8.6], [1.4, 7.4], [1.8, 5.8], [3.6, 4.8], [4.4, 3.2], [5.8, 2.2], [6, 0], [10.8, 0], [12, 1.4], [14, 1.7], [15.8, 2.4], [18, 1.9], [19.6, 0.7], [22, 0.2], [24.4, 0.5], [26.2, 1.9], [26.8, 4.2], [26.2, 6.6], [24.6, 8], [22.6, 8.6], [21.2, 9.8], [20.6, 11.6], [21.1, 13.4], [22.8, 14.6], [25.2, 15.4], [26.7, 17.2], [26.9, 19.6], [25.9, 21.8], [23.6, 22.9], [20.6, 22.8], [18.4, 21.9], [16.8, 20.9], [14.4, 20.9], [12.6, 21.5], [10.8, 22.9], [8, 23.2], [4.6, 22.8], [2.6, 21.2], [1.9, 18.8], [2.4, 16.8], [1.2, 15.6], [0, 14.8]],
+});
 // None in The Desert 2's pass: it is 6 wide, and a trunk keeps TREE_EDGE_CLEAR from the mesas on both sides. The Desert
 // 3's stand above and below the bowl's road, leaving the middle open.
-const TREES_DESERT1 = [[-12, -3.6], [-1.6, -4.4], [4.6, -4.2], [-12, 5.4], [-6, 6.2], [1.6, 6.4], [7.4, 6.2]] as const;
-const TREES_DESERT2 = [[-10.4, -4.4], [-8.4, 4.4], [-12.6, 4.4], [8, -4.4], [13.4, -4.4], [13.4, 4]] as const;
-const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
+const TREES_DESERT1 = [[-13.75, 7.3], [-0.85, 6.7], [-6.05, 7.5], [4.15, 5.2], [-5.25, -4.1], [12.35, -3.6]] as const;
+const TREES_DESERT2 = [[-11.1, -3.8], [-11.7, 5], [9.9, -3.8], [13.7, 4.2]] as const;
+const TREES_DESERT3 = [[-3.95, -2.6], [8.65, -3.7], [-6.95, 10.8], [8.85, 10.9]] as const;
 
 const TEMPLE = drawnLayout({ round: 1, w: 42, d: 29, boxes: [[13, 0, 1.5, 11], [27.5, 0, 1.5, 11], [0, 10, 42, 2], [0, 11, 8, 18], [34, 11, 8, 18]] });
 const boxOn = (at: (x: number, z: number) => Spot, x: number, z: number, w: number, d: number): MapBox => {
@@ -4121,13 +4140,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: OASIS.layout,
     recommended: [47, 52],
     monsters: ["scorpion", "scorpion", "scorpion", "scorpion", "antlion", "antlion", "glow-worm", "tumbleweed", "tumbleweed", "mole", "sand-worm"],
-    start: OASIS.at(29.2, 13.6),
+    start: OASIS.at(32.6, 15.6),
     portals: [
-      { to: "mountains3", ...OASIS.at(30, 17.2), side: "S", title: "The Mountains 3" },
-      { to: "desert2", ...OASIS.at(33.2, 6), side: "E", title: "The Desert 2" },
+      { to: "mountains3", ...OASIS.at(33.2, 19.7), side: "S", title: "The Mountains 3" },
+      { to: "desert2", ...OASIS.at(37.7, 7.9), side: "E", title: "The Desert 2" },
     ],
-    signpost: { ...OASIS.at(26.6, 14.6), quests: "desert1" },
-    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], TREES_DESERT1),
+    signpost: { ...OASIS.at(30.2, 17), quests: "desert1" },
+    trees: fieldTrees("desert1", ["palm", "cactus"], TREES_DESERT1),
     maxKillsPerMinute: 20,
   },
   desert2: {
@@ -4135,14 +4154,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CANYON.layout,
     recommended: [52, 57],
     monsters: ["sand-worm", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "glowcap", "prickly-pear", "prickly-pear", "crystal-crab", "vulture", "vulture"],
-    start: CANYON.at(5.2, 7.4),
+    start: CANYON.at(5.4, 7.6),
     portals: [
-      { to: "desert1", ...CANYON.at(0.8, 8), side: "W", title: "The Desert 1" },
-      { to: "desert3", ...CANYON.at(33.2, 8), side: "E", title: "The Desert 3" },
+      { to: "desert1", ...CANYON.at(0.8, 8.2), side: "W", title: "The Desert 1" },
+      { to: "desert3", ...CANYON.at(36.2, 8.2), side: "E", title: "The Desert 3" },
       // The way down to The Caverns 2: a sinkhole on the east basin's south edge, at the end of a fork of the road.
-      { to: "caverns2", ...CANYON.at(27.5, 15.2), side: "S", title: "The Caverns 2" },
+      { to: "caverns2", ...CANYON.at(30.35, 16.7), side: "S", title: "The Caverns 2" },
     ],
-    signpost: { ...CANYON.at(3.6, 5.4), quests: "desert2" },
+    signpost: { ...CANYON.at(4, 5.8), quests: "desert2" },
     trees: fieldTrees("desert2", ["cactus"], TREES_DESERT2),
     maxKillsPerMinute: 20,
   },
@@ -4151,17 +4170,17 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: SINK.layout,
     recommended: [57, 62],
     monsters: ["vulture", "vulture", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin", "pangolin", "cave-wisp", "dust-devil"],
-    start: SINK.at(5.6, 10.6),
+    start: SINK.at(5.6, 11.2),
     portals: [
-      { to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" },
+      { to: "desert2", ...SINK.at(0.8, 11.6), side: "W", title: "The Desert 2" },
       // Station stairs in the bowl's north-west, between its mesa and the road round: nobody crosses the Sand Wyrm's
       // middle to reach them. Leaving north, you come into The Metro 1 on its south.
-      { to: "metro1", ...SINK.at(8, 0.6), side: "N", title: "The Metro 1" },
+      { to: "metro1", ...SINK.at(8.3, 0.6), side: "N", title: "The Metro 1" },
     ],
-    signpost: { ...SINK.at(3.6, 8.4), quests: "desert3" },
+    signpost: { ...SINK.at(4, 8.3), quests: "desert3" },
     trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], TREES_DESERT3),
     maxKillsPerMinute: 20,
-    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: SINK.at(15, 11) },
+    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: SINK.at(15, 11.6) },
   },
   outpost: {
     title: "The Outpost",

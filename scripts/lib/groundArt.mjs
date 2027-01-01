@@ -4,7 +4,6 @@ const SNOW = { grain: "drifts", patch: 7, warm: "#fff6e8", cool: "#7f9ad8" };
 const DRY = { grain: "blades", patch: 9, warm: "#ffdf96", cool: "#6a5a6e" };
 
 export const GROUNDS = { plains: MEADOW, forest: MEADOW, highlands: MEADOW, terraces: MEADOW, outpost: MEADOW, ruins: DRY, beach: SAND, desert: SAND, mountains: SNOW };
-export const PONDS = ["desert1"];
 
 export function installGroundArt() {
   const hold = (v) => Math.min(1, Math.max(0, v));
