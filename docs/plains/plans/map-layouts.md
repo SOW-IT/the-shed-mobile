@@ -136,8 +136,8 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Forest 1 | Three Clearings | 32 × 18 | 95% | W, E, S The Beach 1 | Three thickets leave three clearings | |
 | The Forest 2 | The Winding Wood | 32 × 16 | 110% | W The Forest 1, N The Forest 3 | Two thickets, one from the top, one from the bottom | |
 | The Forest 3 | The Great Tree | 26 × 20 | 124% | S The Forest 2, W The Highlands 1 | A ring round one huge tree | Giant Monkey, north of the tree |
-| The Beach 1 | The Long Shore | 36 × 10 | 89% | N The Forest 1, E | Long and thin, sea along the south | |
-| The Beach 2 | The Sandbar | 34 × 10 | 82% | W | A bridge over an inlet to an islet | |
+| The Beach 1 | The Long Shore | 37 × 14 | 82% | N The Forest 1, E | Sea all round: a shore that winds round a north cove with a sea arch and a south one with a rock pool | |
+| The Beach 2 | The Sandbar | 36 × 14 | 81% | W | Sea all round: a sandbar past a wreck, then a ford to an islet | |
 | The Highlands 1 | The Stair | 30 × 18 | 88% | E high The Forest 3, W low The Highlands 2 | Two cliffs make a broad step | |
 | The Highlands 2 | The Crossroads | 28 × 20 | 103% | E The Highlands 1, W The Highlands 3, S The Ruins 1 | Four tors fill the corners: a cross | |
 | The Highlands 3 | The Bull's Corner | 30 × 20 | 106% | S The Highlands 2, W The Outpost | An L | Giant Bull, at the corner |
@@ -275,7 +275,7 @@ reach #925's look. What keeps the paint from drifting from the bounds:
 Q90 said nothing painted on the ground may look solid. That becomes: **what looks solid is solid.** Thickets, cliffs,
 walls, water and mesas are painted, and each has a block under it. Trees stay sprites.
 
-Picture size follows the map at today's pixels a unit: The Beach 1 is 2,133 by 510, The Desert 1 2,018 by 793,
+Picture size follows the map at today's pixels a unit: The Beach 1 is 2,190 by 651, The Desert 1 2,018 by 793,
 against 1,376 by 768 today. One field is loaded at a time. Decoded, the biggest is 6.4 MB against 4.2 MB now. No map
 may be wider than 46 units or deeper than 30, which keeps every picture under 2,752 pixels a side.
 
