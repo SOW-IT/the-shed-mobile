@@ -2933,6 +2933,10 @@ const styles = StyleSheet.create({
   cloudtop: { backgroundColor: colours.cloudEdge },
   quarry: { backgroundColor: colours.quarryEdge },
   cavecamp: { backgroundColor: colours.caveCampEdge },
+  metro1: { backgroundColor: colours.plainsEdges.metro1 },
+  metro2: { backgroundColor: colours.plainsEdges.metro2 },
+  metro3: { backgroundColor: colours.plainsEdges.metro3 },
+  metro4: { backgroundColor: colours.plainsEdges.metro4 },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
@@ -3070,4 +3074,4 @@ const LABELS = {
   gold: [styles.floatLabel, styles.gold, styles.labelAt],
 };
 
-const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cavecamp: styles.cavecamp, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop };
+const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cavecamp: styles.cavecamp, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop, metro1: styles.metro1, metro2: styles.metro2, metro3: styles.metro3, metro4: styles.metro4 };

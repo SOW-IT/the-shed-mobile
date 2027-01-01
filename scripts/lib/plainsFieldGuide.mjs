@@ -97,6 +97,19 @@ export const fieldPlan = (spec, drawing) => {
   return { width, height, px, py, horizon: py(HORIZON_Z), roads, blocks, kinds, edges };
 };
 
+const RAIL_BED = "#6f6558";
+const GRATE = "#1d2b2a";
+const GRATE_WIDE = 1.3;
+const railwayOf = ({ tracks = [], sidings = [], engine, drains = [] }, px, py) => {
+  const box = (from, to, fill) => `<rect x="${n(px(from.x))}" y="${n(py(from.z))}" width="${n(px(to.x) - px(from.x))}" height="${n(py(to.z) - py(from.z))}" fill="${fill}" stroke="${INK}" stroke-width="2"/>`;
+  const beds = [...sidings, ...tracks, ...(engine?.spurs.map((spur) => spur.track) ?? []), ...(engine?.lanes ?? [])];
+  const half = GRATE_WIDE / 2;
+  return [
+    ...beds.map((bed) => box({ x: bed.minX, z: bed.minZ }, { x: bed.maxX, z: bed.maxZ }, RAIL_BED)),
+    ...drains.map((drain) => box({ x: drain.x - half, z: drain.z - half }, { x: drain.x + half, z: drain.z + half }, GRATE)),
+  ];
+};
+
 export const guideSvg = (spec, drawing) => {
   const { width, height, px, py, roads, blocks, kinds } = fieldPlan(spec, drawing);
   const area = AREAS.find((a) => a.id === drawing.area);
@@ -109,6 +122,7 @@ export const guideSvg = (spec, drawing) => {
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${n((PATH_WIDE + 0.15) * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${area.path}" stroke-width="${n(PATH_WIDE * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const stream of spec.streams ?? []) parts.push(`<path d="${streamPath(stream, px, py)}" fill="${BLOCK_KINDS.water.fill}" stroke="${INK}" stroke-width="2"/>`);
+  parts.push(...railwayOf(spec, px, py));
   for (const { block: b, kind } of outlineFirst(blocks, kinds)) {
     const fill = BLOCK_KINDS[kind].fill;
     if (b.shape === "box") parts.push(`<rect x="${n(px(b.minX))}" y="${n(py(b.minZ))}" width="${n((b.maxX - b.minX) * PICTURE_SCALE.across)}" height="${n((b.maxZ - b.minZ) * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);

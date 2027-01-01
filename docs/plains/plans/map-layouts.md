@@ -24,6 +24,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
 | [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
 | [caverns.png](map-layouts/caverns.png) | The Caverns 1 to 4 and The Lantern Camp, added when they were redrawn |
+| [metro.png](map-layouts/metro.png) | The Metro 1 to 4, added when they were redrawn |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
@@ -172,6 +173,16 @@ were redrawn on curves:
 | The Caverns 2 | The Burrows | 35 × 21 | 122% | E The Lantern Camp, W The Caverns 3, N The Desert 2 | Three chambers round two fangs of rock, the moles' mine in the back wall | |
 | The Caverns 3 | The Crystal Ring | 31 × 21.8 | 118% | E The Caverns 2, W The Caverns 4 | A ring round The Geode, open at one end | |
 | The Caverns 4 | The Spider's Hollow | 34 × 20 | 125% | E The Caverns 3 | An arch over a black chasm, then a round hollow under a great web | Crystal Spider, in the hollow |
+
+The Metro (15 Dec 2026) began in a plan of its own (`metro/layouts.mjs`) and joined these drawings when it was redrawn on
+curves:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Metro 1 | The Sunken Platform | 31 × 17 | 103% | S The Desert 3, E The Metro 2 | An S between two cave-ins, one line across it, sand falling through the roof | |
+| The Metro 2 | The Junction | 35 × 20.5 | 152% | W The Metro 1, E The Metro 3 | Four bays round two lines that cross, under the station clock | |
+| The Metro 3 | The Depot | 35 × 20.5 | 140% | W The Metro 2, E The Metro 4, S The Cloudtop 1 | Cave-ins with carriages sticking out of them on both sidings, a crane over the north one | |
+| The Metro 4 | The Terminus | 36 × 20.4 | 140% | E The Metro 3 | The engine's loop round the booking hall, then a gap in the fallen roof and a round concourse | Runaway Engine, on the loop |
 
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 

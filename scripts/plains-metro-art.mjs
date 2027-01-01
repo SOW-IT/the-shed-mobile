@@ -1,24 +1,16 @@
 #!/usr/bin/env node
 // Stand-ins for The Metro's pictures (docs/plains/plans/metro.md), until their painted art comes:
-//   field-metro-1.jpg   The Metro 1's field, drawn from its layout and track in shared/plains.ts: tiled platforms, a
-//                       wall where the room has blocks, and the line across it with a tunnel mouth at each end, so the
-//                       picture and the room can't disagree. Run this again if the layout or the track moves.
 //   tunnel-rat*.png     the tunnel rat, standing and beaten, on a 256 square facing left; chewed-ticket.png its spoil.
 //   metro-train.png     the train that runs along a track, two carriages side on (src/world/plains/Trains.tsx).
-//   field-metro-2.jpg   The Metro 2's field, as The Metro 1's: two lines crossing, and its three drain grates.
 //   lamp-moth*.png      the lamp moth, standing and beaten; moth-dust.png its spoil.
 //   drain-eel*.png      the drain eel out on the floor and beaten, and drain-eel-eyes.png its eyes over the water in its
 //                       grate (drawn while it is under, `buried`); eel-fin.png its spoil.
 //   metro-train-down.png the train on a north-south line, seen from above and in front.
-//   field-metro-3.jpg   The Metro 3's field: its live line, a siding either side ending in buffer stops, the carriages
-//                       parked on them (the room's blocks that stand on a siding) and its four drain grates.
 //   track-cricket*.png  the track cricket, standing and beaten; cricket-wing.png its spoil.
 //   rust-centipede*.png the rust centipede, standing and beaten; rusty-segment.png its spoil.
-//   field-metro-4.jpg   The Metro 4, "The Terminus": the engine's loop round the booking hall, two spurs to buffer stops.
 //   clockwork-porter*.png, fuse-sprite*.png, runaway-engine*.png  standing and beaten; brass-cog.png, spark-coil.png,
 //                       engine-whistle.png their spoils.
 //   node scripts/plains-metro-art.mjs
-import { clippedTo } from "./lib/curveShape.mjs";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,161 +18,8 @@ import { PINNED } from "./lib/pinnedBrowser.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "assets/images/plains");
-const { runnerImport } = await import("vite");
-const { PLAINS } = (await runnerImport(join(ROOT, "shared/plains.ts"), { configFile: false, logLevel: "silent" })).module;
-const { PICTURE_SCALE } = (await runnerImport(join(ROOT, "shared/plainsLayout.ts"), { configFile: false, logLevel: "silent" })).module;
 
 const INK = "#2b2740";
-const TILE = "#c9c4b8";
-const TILE_LINE = "#b3ad9f";
-const WALL = "#7b8a8c";
-const WALL_DARK = "#5b686b";
-const BALLAST = "#6f6558";
-const SLEEPER = "#8a6f52";
-const RAIL = "#d7dbe0";
-const EDGE = "#f0c419";
-
-const seeded = (seed) => () => {
-  seed = (seed * 1664525 + 1013904223) >>> 0;
-  return seed / 4294967296;
-};
-
-const metroField = (map) => {
-  const spec = PLAINS[map];
-  const { art, edges, blocks } = spec.layout;
-  const W = Math.round((art.maxX - art.minX) * PICTURE_SCALE.across);
-  const H = Math.round((art.maxZ - art.minZ) * PICTURE_SCALE.down);
-  const px = (x) => (x - art.minX) * PICTURE_SCALE.across;
-  const pz = (z) => (z - art.minZ) * PICTURE_SCALE.down;
-  const random = seeded(map.length * 131 + 7);
-  // The platforms: square tiles a unit across, the odd one a shade off.
-  const tiles = [];
-  for (let x = Math.floor(edges.minX); x < edges.maxX; x++) {
-    for (let z = Math.floor(edges.minZ); z < edges.maxZ; z++) {
-      if (random() < 0.12) tiles.push(`<rect x="${px(x)}" y="${pz(z)}" width="${PICTURE_SCALE.across}" height="${PICTURE_SCALE.down}" fill="#d4cfc4"/>`);
-    }
-  }
-  const grid = [
-    ...Array.from({ length: Math.ceil(edges.maxX - edges.minX) + 1 }, (_, n) => `<line x1="${px(Math.floor(edges.minX) + n)}" y1="${pz(edges.minZ)}" x2="${px(Math.floor(edges.minX) + n)}" y2="${pz(edges.maxZ)}"/>`),
-    ...Array.from({ length: Math.ceil(edges.maxZ - edges.minZ) + 1 }, (_, n) => `<line x1="${px(edges.minX)}" y1="${pz(Math.floor(edges.minZ) + n)}" x2="${px(edges.maxX)}" y2="${pz(Math.floor(edges.minZ) + n)}"/>`),
-  ].join("");
-  const ground = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ)}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ)}" fill="${TILE}"/>${tiles.join("")}<g stroke="${TILE_LINE}" stroke-width="2">${grid}</g>`;
-  // The line: ballast, a sleeper every unit, two rails, a yellow edge along each platform, a tunnel mouth at each end.
-  // A north-south line (The Metro 2) the same turned: its tunnels are in the back wall and past the south edge.
-  const lines = (spec.tracks ?? []).map((track) => {
-    if (track.along === "z") {
-      const left = px(track.minX);
-      const right = px(track.maxX);
-      const wide = right - left;
-      const sleepers = Array.from({ length: Math.ceil(art.maxZ - art.minZ) }, (_, n) => `<rect x="${left + wide * 0.12}" y="${pz(art.minZ + n + 0.35)}" width="${wide * 0.76}" height="${PICTURE_SCALE.down * 0.3}" fill="${SLEEPER}"/>`).join("");
-      const rails = [0.3, 0.7].map((share) => `<rect x="${left + wide * share - 4}" y="0" width="8" height="${H}" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
-      const platformEdges = [left - 10, right].map((x) => `<rect x="${x}" y="0" width="10" height="${H}" fill="${EDGE}"/>`).join("");
-      const middle = (left + right) / 2;
-      const mouth = `<path d="M${middle - wide * 0.7} ${pz(edges.minZ)} V${pz(edges.minZ) - 60} Q${middle} ${pz(edges.minZ) - 150} ${middle + wide * 0.7} ${pz(edges.minZ) - 60} V${pz(edges.minZ)} Z" fill="#1b1d24" stroke="${INK}" stroke-width="6"/>`;
-      return `<rect x="${left}" y="0" width="${wide}" height="${H}" fill="${BALLAST}"/>${sleepers}${rails}${platformEdges}${mouth}`;
-    }
-    const top = pz(track.minZ);
-    const bottom = pz(track.maxZ);
-    const deep = bottom - top;
-    const sleepers = Array.from({ length: Math.ceil(art.maxX - art.minX) }, (_, n) => `<rect x="${px(art.minX + n + 0.35)}" y="${top + deep * 0.12}" width="${PICTURE_SCALE.across * 0.3}" height="${deep * 0.76}" fill="${SLEEPER}"/>`).join("");
-    const rails = [0.3, 0.7].map((share) => `<rect x="0" y="${top + deep * share - 4}" width="${W}" height="8" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
-    const mouth = (x) => `<path d="M${x - 70} ${bottom + 10} V${top - 30} Q${x} ${top - 110} ${x + 70} ${top - 30} V${bottom + 10} Z" fill="#1b1d24" stroke="${INK}" stroke-width="6"/>`;
-    const platformEdges = [top - 10, bottom].map((y) => `<rect x="0" y="${y}" width="${W}" height="10" fill="${EDGE}"/>`).join("");
-    return `<rect x="0" y="${top}" width="${W}" height="${deep}" fill="${BALLAST}"/>${sleepers}${rails}${platformEdges}${mouth(px(art.minX) + 40)}${mouth(px(art.maxX) - 40)}`;
-  });
-  // A siding (The Metro 3): a line no train runs on, a buffer stop at each end instead of a tunnel.
-  const sidings = (spec.sidings ?? []).map((siding) => {
-    const top = pz(siding.minZ);
-    const bottom = pz(siding.maxZ);
-    const deep = bottom - top;
-    const sleepers = Array.from({ length: Math.ceil(art.maxX - art.minX) }, (_, n) => `<rect x="${px(art.minX + n + 0.35)}" y="${top + deep * 0.12}" width="${PICTURE_SCALE.across * 0.3}" height="${deep * 0.76}" fill="${SLEEPER}"/>`).join("");
-    const rails = [0.3, 0.7].map((share) => `<rect x="0" y="${top + deep * share - 4}" width="${W}" height="8" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
-    const stop = (x) => `<rect x="${x - 18}" y="${top + deep * 0.15}" width="36" height="${deep * 0.7}" rx="6" fill="#d9483b" stroke="${INK}" stroke-width="5"/><path d="M${x - 18} ${top + deep * 0.35} h36 M${x - 18} ${top + deep * 0.65} h36" stroke="#f4f1ea" stroke-width="8"/>`;
-    return `<rect x="0" y="${top}" width="${W}" height="${deep}" fill="${BALLAST}" opacity="0.85"/>${sleepers}${rails}${stop(px(edges.minX) + 30)}${stop(px(edges.maxX) - 30)}`;
-  });
-  // The Runaway Engine's rails (The Metro 4): a loop of track, a side at a time, and each spur with a buffer stop at its end.
-  const band = (track) => {
-    const left = px(track.minX);
-    const right = px(track.maxX);
-    const top = pz(track.minZ);
-    const bottom = pz(track.maxZ);
-    if (track.along === "x") {
-      const deep = bottom - top;
-      const sleepers = Array.from({ length: Math.ceil(track.maxX - track.minX) }, (_, n) => `<rect x="${px(track.minX + n + 0.35)}" y="${top + deep * 0.12}" width="${PICTURE_SCALE.across * 0.3}" height="${deep * 0.76}" fill="${SLEEPER}"/>`).join("");
-      const rails = [0.3, 0.7].map((share) => `<rect x="${left}" y="${top + deep * share - 4}" width="${right - left}" height="8" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
-      return `<rect x="${left}" y="${top}" width="${right - left}" height="${deep}" fill="${BALLAST}"/>${sleepers}${rails}`;
-    }
-    const wide = right - left;
-    const sleepers = Array.from({ length: Math.ceil(track.maxZ - track.minZ) }, (_, n) => `<rect x="${left + wide * 0.12}" y="${pz(track.minZ + n + 0.35)}" width="${wide * 0.76}" height="${PICTURE_SCALE.down * 0.3}" fill="${SLEEPER}"/>`).join("");
-    const rails = [0.3, 0.7].map((share) => `<rect x="${left + wide * share - 4}" y="${top}" width="8" height="${bottom - top}" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
-    return `<rect x="${left}" y="${top}" width="${wide}" height="${bottom - top}" fill="${BALLAST}"/>${sleepers}${rails}`;
-  };
-  const bufferStop = (spur) => {
-    const x = px(spur.buffer.x);
-    const y = pz(spur.buffer.z);
-    const across = spur.track.along === "x";
-    const [w, h] = across ? [36, (pz(spur.track.maxZ) - pz(spur.track.minZ)) * 0.7] : [(px(spur.track.maxX) - px(spur.track.minX)) * 0.7, 36];
-    const stripes = across ? `<path d="M${x - w / 2} ${y - h / 6} h${w} M${x - w / 2} ${y + h / 6} h${w}" stroke="#f4f1ea" stroke-width="8"/>` : `<path d="M${x - w / 6} ${y - h / 2} v${h} M${x + w / 6} ${y - h / 2} v${h}" stroke="#f4f1ea" stroke-width="8"/>`;
-    return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="6" fill="#d9483b" stroke="${INK}" stroke-width="5"/>${stripes}`;
-  };
-  const engine = spec.engine ? [...spec.engine.spurs.map((spur) => band(spur.track)), ...spec.engine.lanes.map(band), ...spec.engine.spurs.map(bufferStop)].join("") : "";
-  const onSiding = (block) => (spec.sidings ?? []).some((siding) => block.minZ >= siding.minZ - 0.01 && block.maxZ <= siding.maxZ + 0.01);
-  // A parked carriage, seen from above: its roof, a red stripe down each side, vents along the middle.
-  const carriages = blocks
-    .filter((block) => block.shape === "box" && onSiding(block))
-    .map((block) => {
-      const left = px(block.minX);
-      const right = px(block.maxX);
-      const top = pz(block.minZ);
-      const bottom = pz(block.maxZ);
-      const vents = Array.from({ length: 4 }, (_, n) => `<rect x="${left + ((right - left) * (n + 0.6)) / 4.2}" y="${(top + bottom) / 2 - 12}" width="${(right - left) / 9}" height="24" rx="4" fill="#bdb6a8" stroke="${INK}" stroke-width="3"/>`).join("");
-      return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#e8e3d8" stroke="${INK}" stroke-width="6"/><rect x="${left + 10}" y="${top + 8}" width="${right - left - 20}" height="12" fill="#d9483b" stroke="none"/><rect x="${left + 10}" y="${bottom - 20}" width="${right - left - 20}" height="12" fill="#d9483b" stroke="none"/>${vents}`;
-    })
-    .join("");
-  const walls = blocks
-    .filter((block) => block.shape !== "oval" && !onSiding(block))
-    .map((block) => {
-      const left = px(Math.max(block.minX, art.minX - 1));
-      const right = px(Math.min(block.maxX, art.maxX + 1));
-      const top = pz(Math.max(block.minZ, art.minZ - 1));
-      const bottom = pz(Math.min(block.maxZ, art.maxZ + 1));
-      const bricks = Array.from({ length: Math.max(1, Math.round((bottom - top) / 34)) }, (_, row) => `<line x1="${left}" y1="${top + row * 34}" x2="${right}" y2="${top + row * 34}"/>`).join("");
-      return clippedTo(block, px, pz, `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="10" fill="${WALL}" stroke="${INK}" stroke-width="5"/><g stroke="${WALL_DARK}" stroke-width="3">${bricks}</g>`, `stroke="${INK}" stroke-width="5"`);
-    })
-    .join("");
-  // The station's back wall along the top, with a poster or two and the station's name.
-  const backTop = pz(edges.minZ);
-  const posters = Array.from({ length: 4 }, (_, n) => {
-    const x = W * (0.2 + n * 0.2);
-    return `<rect x="${x - 40}" y="${backTop - 84}" width="80" height="56" rx="4" fill="${["#d96c4f", "#4f8fd9", "#e9c46a", "#6fbf73"][n]}" stroke="${INK}" stroke-width="4"/>`;
-  }).join("");
-  const back = `<rect x="0" y="0" width="${W}" height="${backTop}" fill="${WALL}"/><rect x="0" y="${backTop - 12}" width="${W}" height="12" fill="${WALL_DARK}"/>${posters}`;
-  // Stairs up out of the platform at every south gate.
-  const stairs = spec.portals
-    .filter((portal) => portal.side === "S")
-    .map((portal) => {
-      const x = px(portal.x);
-      const y = pz(edges.maxZ);
-      return Array.from({ length: 5 }, (_, n) => `<rect x="${x - 70 + n * 4}" y="${y + n * 14}" width="${140 - n * 8}" height="14" fill="${n % 2 ? "#a7a194" : "#b9b3a6"}" stroke="${INK}" stroke-width="2"/>`).join("");
-    })
-    .join("");
-  // A drain grate (The Metro 2 and 3): a dark square of water under bars, a drain eel's home.
-  const drains = (spec.drains ?? [])
-    .map((drain) => {
-      const size = 1.3;
-      const left = px(drain.x - size / 2);
-      const top = pz(drain.z - size / 2);
-      const wide = size * PICTURE_SCALE.across;
-      const deep = size * PICTURE_SCALE.down;
-      const bars = Array.from({ length: 5 }, (_, n) => `<line x1="${left + (wide * (n + 1)) / 6}" y1="${top + 6}" x2="${left + (wide * (n + 1)) / 6}" y2="${top + deep - 6}"/>`).join("");
-      return `<rect x="${left}" y="${top}" width="${wide}" height="${deep}" rx="8" fill="#1d2b2a" stroke="${INK}" stroke-width="6"/><g stroke="#8b9496" stroke-width="7">${bars}</g>`;
-    })
-    .join("");
-  // The x lines first, so a north-south line's rails cross over them where they meet.
-  const drawn = [...lines.filter((_, i) => spec.tracks[i].along === "x"), ...lines.filter((_, i) => spec.tracks[i].along === "z")];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${sidings.join("")}${drawn.join("")}${engine}${drains}${stairs}${walls}${carriages}</svg>`;
-  return { svg, width: W, height: H };
-};
 
 const sprite = (body, w = 256, h = 256) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 const shut = (x, y) => `<path d="M${x - 7} ${y - 7} l14 14 M${x + 7} ${y - 7} l-14 14" stroke-width="5"/>`;
@@ -274,12 +113,10 @@ const engineArt = (beaten) =>
 const whistle = spoil(`<rect x="44" y="40" width="40" height="70" rx="8" fill="#d9ae62"/><rect x="84" y="56" width="50" height="22" rx="6" fill="#b0894a"/><path d="M64 40 V20 M50 20 h28" stroke-width="6"/><path d="M50 60 h20 M50 80 h20" stroke="#8a6f52" stroke-width="5"/>`);
 
 const PICTURES = [
-  { name: "field-metro-1.jpg", ...metroField("metro1") },
   { name: "tunnel-rat.png", svg: rat(false), width: 256, height: 256 },
   { name: "tunnel-rat-dying.png", svg: rat(true), width: 256, height: 256 },
   { name: "chewed-ticket.png", svg: ticket, width: 160, height: 139 },
   { name: "metro-train.png", ...train() },
-  { name: "field-metro-2.jpg", ...metroField("metro2") },
   { name: "lamp-moth.png", svg: moth(false), width: 256, height: 256 },
   { name: "lamp-moth-dying.png", svg: moth(true), width: 256, height: 256 },
   { name: "moth-dust.png", svg: dust, width: 160, height: 139 },
@@ -288,14 +125,12 @@ const PICTURES = [
   { name: "drain-eel-eyes.png", svg: eelEyes, width: 256, height: 256 },
   { name: "eel-fin.png", svg: fin, width: 160, height: 139 },
   { name: "metro-train-down.png", ...trainDown() },
-  { name: "field-metro-3.jpg", ...metroField("metro3") },
   { name: "track-cricket.png", svg: cricket(false), width: 256, height: 256 },
   { name: "track-cricket-dying.png", svg: cricket(true), width: 256, height: 256 },
   { name: "cricket-wing.png", svg: wing, width: 160, height: 139 },
   { name: "rust-centipede.png", svg: centipede(false), width: 256, height: 256 },
   { name: "rust-centipede-dying.png", svg: centipede(true), width: 256, height: 256 },
   { name: "rusty-segment.png", svg: segment, width: 160, height: 139 },
-  { name: "field-metro-4.jpg", ...metroField("metro4") },
   { name: "clockwork-porter.png", svg: porter(false), width: 256, height: 256 },
   { name: "clockwork-porter-dying.png", svg: porter(true), width: 256, height: 256 },
   { name: "brass-cog.png", svg: cog, width: 160, height: 139 },
