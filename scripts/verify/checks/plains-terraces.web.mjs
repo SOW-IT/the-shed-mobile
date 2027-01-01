@@ -30,7 +30,7 @@ const DRIFT = { far: 1, sideways: 0.3, leastMs: 750, roomBelow: 3 };
 
 const email = person(TERRACES_PERSON).email;
 console.log(`signed in as ${email}`);
-const { PLAINS, wayRound } = await plainsGround();
+const { PLAINS, STREAM_WIDE, streamMiddle, wayRound } = await plainsGround();
 const ON_THE_WAY = new RegExp(`^(${UP.map((map) => PLAINS[map].title).join("|")})$`);
 
 const browser = await chromium.launch();
@@ -75,12 +75,12 @@ const settled = async (page) => {
   return me(page);
 };
 /** With no key held, waits until the stream has carried the fighter DRIFT.far downhill, and says how long that took. */
-const carriedDown = async (page) => {
+const carriedDown = async (page, offMiddle) => {
   const from = await me(page);
   const start = Date.now();
   const moved = await page.waitForFunction(({ z, far }) => window.walkMe && window.walkMe.z >= z + far, { z: from.z, far: DRIFT.far }, { timeout: ARRIVE_MS }).then(() => true, () => false);
   const to = await me(page);
-  return { moved, ms: Date.now() - start, sideways: Math.abs(to.x - from.x) };
+  return { moved, ms: Date.now() - start, sideways: Math.abs(offMiddle(to) - offMiddle(from)) };
 };
 const arriveIn = async (page, map) => {
   const seen = await page.getByTestId("plains-minimap").getByText(PLAINS[map].title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false);
@@ -90,30 +90,30 @@ const arriveIn = async (page, map) => {
 };
 const intoTheStream = async (page, map) => {
   const [stream] = PLAINS[map].streams;
-  const middle = (stream.minX + stream.maxX) / 2;
+  const offMiddle = (p) => p.x - (streamMiddle(stream, p.z) ?? Infinity);
+  const inIt = (p) => Math.abs(offMiddle(p)) < STREAM_WIDE / 2;
   const at = await me(page);
   // Level with the walker, but far enough from the bottom edge to be carried.
-  const to = { x: middle, z: Math.min(at.z, stream.maxZ - DRIFT.roomBelow) };
+  const z = Math.min(at.z, stream.at(-1).z - DRIFT.roomBelow);
+  const to = { x: streamMiddle(stream, z), z };
   const wade = async () => {
     for (let go = 0; go < WADES; go++) {
-      if (!(await walkUntil(page, map, to, (p) => Math.abs(p.x - middle) < 0.6 && p.z <= to.z + 0.4))) return false;
-      const { x } = await settled(page);
-      if (x > stream.minX && x < stream.maxX) return true;
+      if (!(await walkUntil(page, map, to, (p) => Math.abs(offMiddle(p)) < 0.6 && p.z <= to.z + 0.4))) return false;
+      if (inIt(await settled(page))) return true;
     }
     return false;
   };
   let carried;
   for (let go = 0; go < WADES; go++) {
     await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
-    carried = await carriedDown(page);
-    const { x } = await me(page);
-    if (carried.moved || (x > stream.minX && x < stream.maxX)) break;
+    carried = await carriedDown(page, offMiddle);
+    if (carried.moved || inIt(await me(page))) break;
   }
   await page.screenshot({ path: `${OUT}/plains-terraces-stream.png` });
-  await expect(page, `the stream carried you straight downhill, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
+  await expect(page, `the stream carried you downhill along its bends, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
   const uphill = await me(page);
-  await expect(page, "you can walk up the stream against it", walkUntil(page, map, { x: middle, z: uphill.z - 1.5 }, (p) => p.z <= uphill.z - 1));
-  await expect(page, "you can step out of the stream", walkUntil(page, map, { x: stream.minX - 1.5, z: uphill.z }, (p) => p.x < stream.minX - 0.5));
+  await expect(page, "you can walk up the stream against it", walkUntil(page, map, { x: streamMiddle(stream, uphill.z - 1.5), z: uphill.z - 1.5 }, (p) => p.z <= uphill.z - 1));
+  await expect(page, "you can step out of the stream", walkUntil(page, map, { x: streamMiddle(stream, uphill.z) - STREAM_WIDE / 2 - 1.5, z: uphill.z }, (p) => offMiddle(p) < -STREAM_WIDE / 2 - 0.5));
 };
 const onTheWorldMap = async (page) => {
   await page.getByTestId("plains-minimap").click();

@@ -490,10 +490,10 @@ export const TERRACES_DRAGON_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) 
 export const TERRACES_LEVEL = 43;
 /** Each map's arrival spot (PLAINS.terraces1.start and on, which a test pins). */
 export const TERRACES_LAST = [
-  { lastPlace: "terraces1", lastX: 11.6, lastZ: 5.5 },
-  { lastPlace: "terraces2", lastX: 12.4, lastZ: 5.4 },
-  { lastPlace: "terraces3", lastX: 7, lastZ: 15.6 },
-  { lastPlace: "terraces4", lastX: 0, lastZ: 8.8 },
+  { lastPlace: "terraces1", lastX: 12.4, lastZ: 6 },
+  { lastPlace: "terraces2", lastX: 13.1, lastZ: 5.7 },
+  { lastPlace: "terraces3", lastX: 6.9, lastZ: 16.4 },
+  { lastPlace: "terraces4", lastX: 0, lastZ: 9.2 },
 ];
 const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...[TERRACES_IOS_PEOPLE, TERRACES_FIGHT_PEOPLE].flatMap((people) => people.map((i, n) => ({ i, last: TERRACES_LAST[n] }))), ...TERRACES_DRAGON_PEOPLE.map((i) => ({ i, last: TERRACES_LAST[3] }))];
 /** GEAR["sunforged-helmet"].price, which the test pins. */

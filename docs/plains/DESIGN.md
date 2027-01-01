@@ -5131,3 +5131,26 @@ open off one yard of trodden earth: the shop's, the mountain gate's under the wa
 - **Light:** the same lantern evening with less blue over the trodden earth, and a small pool under each painted lantern. The
   palisade keeps its painted wood (`WALLS_KEPT`) and the green of the wood behind it goes to night with the rest.
 - **Plants** keep off the yard (`trodden` on a map, read by `plantGrows`).
+
+## The Blossom Terraces redrawn on curves (1 Jan 2027, `feat/plains-redraw-terraces`)
+
+Walls are curved terrace walls of fitted stone with banks of azaleas on top (`outline` of kind `terrace`): where the wall is
+north of the ground you see its face, a step up the hill, and where it is south you see its coping stones and the drop.
+One landmark a map, all behind a wall: a red shrine gate, a pagoda between two falls, a bell tower, and the oldest tree.
+
+- **Streams bend now.** They were boxes from the fence to the bottom, which would have cut straight through a winding wall.
+  A stream is a list of bends (`streams`), 2.2 wide, flat across the hill and curved between them (`streamMiddle`). It
+  lies wholly on open ground: it starts under a fall in one wall and ends at the lip of another, and The Terraces 3's comes
+  out of a stone arch on the far side of a wall. A gap in the walls for a straight stream would have been less to write, but
+  it is the ruler-straight strip the redraw is meant to lose.
+- **A stream carries you along its bends** at the same 0.7 units a second downhill, so you keep your place between its banks.
+  It slows to nothing over the last 0.4 to each bank and below its source: the phone and the room can disagree by a hair
+  about who is in the water there, and then neither runs away from the other. At its end it lets you stand.
+- **Older apps** hold the straight streams and walls. They are asked to update before they go in (`round` 5), so nobody is
+  ever carried one way on the phone and another in the room.
+- **Monsters:** as many as before at every party size (`crowd` 1.4, 1.42, 1.4 and 1.1; The Terraces 2 and 3 one fewer at one size each).
+- **Gate walks:** The Terraces 1 28.3 to 29.7 units, 2 27.1 to 27.5, 3 28.2 to 29.0, 4 15.2 to 15.7.
+- **The Terraces 4:** the Paper Dragon wakes at (14.5, 10.2) on the drawing, in a clear round 13 across between its four
+  solid lanterns, and a ring of old paving marks the spot.
+- **Light:** the same four times of day. The pictures are painted at their own hour, so the light lays less colour over them,
+  the walls and bushes keep most of theirs (`terrace` in `WALLS_KEPT`), and The Terraces 4's leaves go to night with the grass.

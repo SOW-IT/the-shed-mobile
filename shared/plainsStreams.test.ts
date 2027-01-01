@@ -37,12 +37,24 @@ describe("streams (The Terraces)", () => {
 
   test("one carries you downhill round its bends, and dry ground doesn't", () => {
     const at = midOf("terraces1");
-    const nearABank = { x: at.x + 0.8, z: at.z };
+    const nearABank = { x: at.x + 0.6, z: at.z };
     const carried = streamStep("terraces1", nearABank, 1);
     expect(carried.z).toBeCloseTo(at.z + STREAM_PACE);
-    expect(carried.x - middleAt("terraces1", 0, carried.z)).toBeCloseTo(0.8);
+    expect(carried.x - middleAt("terraces1", 0, carried.z)).toBeCloseTo(0.6);
     expect(streamStep("terraces1", PLAINS.terraces1.start, 1)).toEqual(PLAINS.terraces1.start);
     expect(streamStep("plains1", { x: 0, z: 0 }, 1)).toEqual({ x: 0, z: 0 });
+  });
+
+  test("it runs slower beside its banks and at its source, so nobody is snatched by a step into it", () => {
+    const at = midOf("terraces1");
+    const paces = [0.6, 0.9, 1, 1.09, 1.11].map((off) => streamStep("terraces1", { x: at.x + off, z: at.z }, 0.05).z - at.z);
+    expect(paces[0]).toBeCloseTo(STREAM_PACE * 0.05);
+    expect(paces[1]).toBeCloseTo(STREAM_PACE * 0.025);
+    expect(paces[2]).toBeCloseTo(STREAM_PACE * 0.0125);
+    expect(paces[3]).toBeGreaterThan(0);
+    expect(paces[4]).toBe(0);
+    const source = at.z - 1;
+    expect(streamStep("terraces1", { x: middleAt("terraces1", 0, source + 0.1), z: source + 0.1 }, 0.05).z - source - 0.1).toBeCloseTo(STREAM_PACE * 0.0125);
   });
 
   test("you can walk up it, slowly", () => {
@@ -62,7 +74,8 @@ describe("streams (The Terraces)", () => {
           expect(isBlocked(PLAINS[map].layout, at), map).toBe(false);
         }
         const end = PLAINS[map].streams?.[n].at(-1);
-        expect(at, map).toEqual({ x: expect.closeTo(end?.x ?? NaN, 6), z: end?.z });
+        expect(at.z, map).toBe(end?.z);
+        expect(at.x, map).toBeCloseTo(end?.x ?? NaN, 6);
       }
   });
 

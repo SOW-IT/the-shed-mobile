@@ -152,8 +152,8 @@ describe("the tile gecko", () => {
   });
 
   test("a tile whose ring falls off the map as phones are sent it hits nobody", () => {
-    const from = { x: 12.2955, z: 1 };
-    const to = { x: 12.2955, z: 3.5 };
+    const from = { x: 12.7955, z: 2 };
+    const to = { x: 12.7955, z: 4.5 };
     const spec = moveOf("tile-gecko");
     const off = { x: from.x + 2.5 * Math.sin(0.75), z: from.z + 2.5 * Math.cos(0.75) };
     const sent = (p: Spot) => ({ x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 });

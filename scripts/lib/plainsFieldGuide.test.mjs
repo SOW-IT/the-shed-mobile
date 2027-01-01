@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { LAYOUTS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
-import { PLAINS, PLAINS_MAPS } from "../../shared/plains";
+import { PLAINS, PLAINS_MAPS, STREAM_WIDE as GAME_STREAM_WIDE, streamMiddle } from "../../shared/plains";
 import { PICTURE_SCALE as GAME_SCALE } from "../../shared/plainsLayout";
-import { guidePrint, guideSvg, PATH_WIDE, PICTURE_SCALE, roadPoints } from "./plainsFieldGuide.mjs";
+import { guidePrint, guideSvg, PATH_WIDE, PICTURE_SCALE, roadPoints, STREAM_WIDE, streamPath } from "./plainsFieldGuide.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const GUIDES = join(ROOT, "docs/plains/art/guides");
@@ -40,6 +40,14 @@ const fieldOf = (map) => join(ROOT, `assets/images/plains/field-${map.replace(/(
 describe("the guides the painted fields are made over", () => {
   test("draw at the game's own pixels a unit", () => {
     expect(PICTURE_SCALE).toEqual(GAME_SCALE);
+  });
+
+  test("draw a stream where the game carries you, bends and all", () => {
+    expect(STREAM_WIDE).toBe(GAME_STREAM_WIDE);
+    const stream = [{ x: 3, z: 1 }, { x: 5, z: 7 }];
+    expect(streamPath(stream, (x) => x, (z) => z)).toBe("M1.9 1 C1.9 3 3.9 5 3.9 7 L6.1 7 C6.1 5 4.1 3 4.1 1 Z");
+    const bezier = (t, [a, b, c, d]) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+    for (const t of [0.2, 0.5, 0.9]) expect(bezier(t, [3, 3, 5, 5])).toBeCloseTo(streamMiddle(stream, bezier(t, [1, 3, 5, 7])), 9);
   });
 
   test("every map with its own drawing has a guide, and only those", () => {

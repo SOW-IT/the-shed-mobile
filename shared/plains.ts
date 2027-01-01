@@ -3580,11 +3580,15 @@ export const streamMiddle = (stream: Stream, z: number) => {
   const along = (z - from.z) / (to.z - from.z);
   return from.x + (to.x - from.x) * along * along * (3 - 2 * along);
 };
-const streamAt = (map: PlainsMap, p: Spot, bank = 0) =>
-  PLAINS[map].streams?.find((stream) => {
+const SLOW_BANK = 0.4;
+const streamAt = (map: PlainsMap, p: Spot, bank = 0) => {
+  for (const stream of PLAINS[map].streams ?? []) {
     const middle = streamMiddle(stream, p.z);
-    return middle !== null && Math.abs(p.x - middle) <= STREAM_WIDE / 2 + bank;
-  });
+    const inside = middle === null ? -1 : STREAM_WIDE / 2 + bank - Math.abs(p.x - middle);
+    if (middle !== null && inside >= 0) return { stream, middle, inside };
+  }
+  return null;
+};
 /** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
 const BARE_SHORE = 0.8;
 export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !streamAt(map, p, 0.4) && !PLAINS[map].trodden?.some((yard) => ((p.x - yard.x) / yard.rx) ** 2 + ((p.z - yard.z) / yard.rz) ** 2 < 1) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
@@ -3593,11 +3597,12 @@ export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].la
  * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
  */
 export const streamStep = (map: PlainsMap, at: Spot, dt: number): Spot => {
-  const stream = streamAt(map, at);
-  if (!stream) return at;
-  const z = Math.min(at.z + STREAM_PACE * dt, stream[stream.length - 1].z);
-  const bend = (streamMiddle(stream, z) ?? at.x) - (streamMiddle(stream, at.z) ?? at.x);
-  return moveTo(at, { x: at.x + bend, z }, map);
+  const water = streamAt(map, at);
+  if (!water) return at;
+  const { stream, middle, inside } = water;
+  const pace = STREAM_PACE * Math.min(1, Math.min(inside, at.z - stream[0].z) / SLOW_BANK);
+  const z = Math.min(at.z + pace * dt, stream[stream.length - 1].z);
+  return moveTo(at, { x: at.x + (streamMiddle(stream, z) ?? middle) - middle, z }, map);
 };
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite" | "blossom" | "lantern";
