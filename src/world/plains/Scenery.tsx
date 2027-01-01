@@ -3,6 +3,7 @@ import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { MapBox } from "@shared/plainsLayout";
+import { ANCHOR } from "../anchor";
 import { garden, plains as colours } from "../palette";
 import { cloudLap, flapSteps, flightSteps, SNOW_BLOWS, snowLaps, SWAY_MS, swaySteps } from "./artLoops";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
@@ -60,7 +61,7 @@ const Sway = ({ plant, clock, children }: { plant: Plant; clock: LoopClock; chil
   const { phase, kind } = plant;
   const steps = useMemo(() => swaySteps(kind, phase), [phase, kind]);
   return (
-    <Loop clock={clock} steps={steps} style={[styles.abs, { transformOrigin: "0px 0px" }]}>
+    <Loop clock={clock} steps={steps} style={ANCHOR}>
       {children}
     </Loop>
   );
@@ -84,7 +85,7 @@ const PlantAt = memo(function PlantAt({ cam, plant, clock }: { cam: PlainsCamera
   const quiet = useDusk();
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }, quiet ? styles.quiet : null]} testID="plains-plant">
+    <View pointerEvents="none" style={[ANCHOR, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }, quiet ? styles.quiet : null]} testID="plains-plant">
       <Sway plant={plant} clock={clock}>
         {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} /> : <FlowerArt k={cam.k} plant={plant} />}
       </Sway>
@@ -142,8 +143,8 @@ const Butterfly = ({ cam, b, i, flight, beat }: { cam: PlainsCamera; b: Butterfl
   const flaps = useMemo(() => flapSteps(i), [i]);
   // Both wings beat alike about the body's centre line, so one moving view carries the pair.
   return (
-    <Loop clock={flight} steps={path} style={[styles.abs, { left: 0, top: 0 }]} testID="plains-butterfly">
-      <Loop clock={beat} steps={flaps} style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }]}>
+    <Loop clock={flight} steps={path} style={ANCHOR} testID="plains-butterfly">
+      <Loop clock={beat} steps={flaps} style={ANCHOR}>
         <View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
         <View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
       </Loop>
@@ -207,7 +208,7 @@ const Bird = ({ n, width, height, now }: { n: number; width: number; height: num
   const back = useAnimatedStyle(() => ({ transform: [{ rotate: `${18 + Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
   const front = useAnimatedStyle(() => ({ transform: [{ rotate: `${-18 - Math.sin((now.value / 1000) * 9 + n) * 18}deg` }] }));
   return (
-    <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]}>
+    <Reanimated.View style={[ANCHOR, flight]}>
       <Reanimated.View style={[styles.birdWing, { left: -10, transformOrigin: "100% 50%" }, back]} />
       <Reanimated.View style={[styles.birdWing, { left: 0, transformOrigin: "0% 50%" }, front]} />
     </Reanimated.View>

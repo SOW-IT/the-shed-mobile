@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Image, type ImageSourcePropType, StyleSheet, View } from "react-native";
 import { PLAINS, TRACK_WIDTH, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap, type Track } from "@shared/plains";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { Lane } from "./MoveFx";
@@ -107,7 +108,7 @@ const Signal = memo(function Signal({ cam, track, end, red, line }: { cam: Plain
 });
 
 const styles = StyleSheet.create({
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   post: { position: "absolute", backgroundColor: colours.signalPost },
   head: { position: "absolute", backgroundColor: colours.signalPost, alignItems: "center", justifyContent: "center" },
 });

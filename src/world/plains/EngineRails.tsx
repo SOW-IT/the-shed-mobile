@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { alongOf, cornerAlongs, ENGINE_SPEED, loopLength, onLoop, PLAINS, RUNAWAY_ENGINE_KIND, TRACK_WIDTH, type EngineLever, type EngineRails as Rails, type PlainsMap } from "@shared/plains";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { Lane } from "./MoveFx";
@@ -104,7 +105,7 @@ const EngineAhead = ({ frames, cam, rails }: { frames: Frames<FieldView>; cam: P
 };
 
 const styles = StyleSheet.create({
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   base: { position: "absolute", backgroundColor: colours.signalPost },
   rod: { backgroundColor: colours.signalPost },
   knob: { position: "absolute" },

@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { artOf, CAVE_REACH, MONSTERS, type MonsterKind, type PlainsMap } from "@shared/plains";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import { useWorldSetting } from "../settings";
 import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, SPELL_LIGHTS, spellLightsOf, type DarkField, type Lamp, type Light } from "./caveLight";
@@ -104,7 +105,7 @@ const LampLight = memo(function LampLight({ cam, dark, lamp, opacity }: { cam: P
   const radius = lamp.reach * cam.k;
   return (
     <Reanimated.View style={[windowOf(radius, dark.soft), { transform: [{ translateX: at.x }, { translateY: at.y }, { scaleY: TILT }] }, burning]} testID={`plains-light-${lamp.id}`}>
-      <View style={[styles.at, { left: radius, top: radius }]}>
+      <View style={[ANCHOR, { left: radius, top: radius }]}>
         <Lit cam={cam} dark={dark} at={at} />
       </View>
       <Edge dark={dark} radius={radius} />
@@ -144,7 +145,7 @@ const MovingLight = ({ frames, cam, dark, reach, find, testID, children }: { fra
   const radius = reach * cam.k;
   return (
     <Reanimated.View style={[windowOf(radius, dark.soft), moved]} testID={testID}>
-      <Reanimated.View style={[styles.at, { left: radius, top: radius }, held]}>
+      <Reanimated.View style={[ANCHOR, { left: radius, top: radius }, held]}>
         <Lit cam={cam} dark={dark} />
       </Reanimated.View>
       {children}
@@ -258,7 +259,7 @@ export const Crystals = ({ frames, cam, dark }: { frames: Frames<FieldView>; cam
 
 const styles = StyleSheet.create({
   at: { position: "absolute" },
-  ground: { position: "absolute", left: 0, top: 0, isolation: "isolate" },
+  ground: { ...ANCHOR, isolation: "isolate" },
   under: { position: "absolute", backgroundColor: colours.dark },
   window: { position: "absolute", overflow: "hidden" },
   adds: { mixBlendMode: "lighten", borderWidth: RIM, borderColor: colours.dark },

@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { gearSeen } from "@shared/plainsGear";
 import { chargeGrowth, isHavenSkill, isLeapSkill, jobRadius, type Job } from "@shared/plainsJobs";
+import { ANCHOR } from "../anchor";
 import { useBatterySaver } from "../settings";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
@@ -140,5 +141,5 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
 
 const styles = StyleSheet.create({
   world: { position: "absolute", left: 0, top: 0, width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: [{ translateX: SHIFT.x }, { translateY: SHIFT.y }] },
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
 });
