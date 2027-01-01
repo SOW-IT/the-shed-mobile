@@ -18,7 +18,7 @@ const load = async (file) => (await runnerImport(fileURLToPath(new URL(file, roo
 const url = (name) => "data:image/" + (name.endsWith(".jpg") ? "jpeg" : "png") + ";base64," + readFileSync(asset(name)).toString("base64");
 const save = (name, data) => writeFileSync(asset(name), Buffer.from(data.split(",")[1], "base64"));
 
-const OWN_DETAILS = ["forest", "highlands", "outpost"];
+const OWN_DETAILS = ["forest", "highlands", "outpost", "terraces"];
 
 // Light mask, shade, sunlight. Keep the midtones quiet for the actors.
 const grades = {
@@ -191,7 +191,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       }
     }
     c.putImageData(pixels, 0, 0);
-    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: sea || region === "ruins" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) });
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: region === "terraces" ? 0 : y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: sea || region === "ruins" || region === "terraces" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {
