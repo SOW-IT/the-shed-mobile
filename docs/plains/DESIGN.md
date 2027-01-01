@@ -5006,7 +5006,8 @@ The first area on curved ground. Each map is one `outline` of hedge bank and one
 | The Forest 3 | 29 by 24 | A ring round the tree, a wide ground north of it, a cove each side of an eastern headland | The Great Tree, nearly three times the ground it stood on before, crown and all | 13.8, 16.3 |
 
 - The Forest 1's gate to the Beach stays on the south side, a little east of the middle.
-- No map holds more monsters than before at any party size, and a monster is as near you as the pace rule wants.
+- Each map holds as many monsters as before at every party size (`crowd` 1.2, 1.04 and 1.02), and a monster is as near
+  you as the pace rule wants: 1.06, 1.10 and 1.12 of the target for two people.
 - The streams are paint, a few inches deep: they don't slow or push anyone.
 - A curved map's painting brings its own walls and ground details, so the light draws no twigs, shells or tree trunks over
   it, and keeps the tan of the forest's roads, which its green light had taken (`woods` in `keepPetals`).
