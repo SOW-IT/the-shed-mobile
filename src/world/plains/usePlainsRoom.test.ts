@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AWAY_MS, inBounds, PLAINS, STEP_MS } from "../../../shared/plains";
+import { AWAY_MS, inBounds, PLAINS, STEP_MS, streamMiddle } from "../../../shared/plains";
 import { PlainsRoom, type Joined } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
 import { grandOf } from "./grand";
@@ -93,24 +93,23 @@ const inTheStream = async () => {
   await vi.advanceTimersByTimeAsync(200);
   const field = room.current;
   if (!field) throw new Error("the room has no field");
-  const arrived = { x: field.fighters.a.x, z: field.fighters.a.z };
   field.monsters = [];
   const [stream] = PLAINS.terraces1.streams ?? [];
-  Object.assign(field.fighters.a, { x: (stream.minX + stream.maxX) / 2, z: stream.minZ + 1 });
+  Object.assign(field.fighters.a, { x: streamMiddle(stream, stream[0].z + 1) ?? NaN, z: stream[0].z + 1 });
   await vi.advanceTimersByTimeAsync(300);
   const shown = () => {
     const me = state.frames.get()?.me;
     if (!me) throw new Error("the phone drew nothing");
     return { x: me.x, z: me.z };
   };
-  return { state, shown, there: () => field.fighters.a, arrived };
+  return { state, shown, there: () => field.fighters.a };
 };
 
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test.each([
   ["standing in a stream", null],
-  ["pushing the stick", { x: 1, z: 0 }],
+  ["pushing the stick", { x: 0, z: 1 }],
 ] as const)("a phone the room can't hear, but which hears the room, stays where the room holds it: %s (Fable and CodeRabbit on #1090)", async (_what, stick) => {
   const { state, shown, there } = await inTheStream();
   const began = shown();
@@ -134,10 +133,12 @@ test.each([
   expect(apart(shown(), held), "it moves again once heard").toBeGreaterThan(0.3);
 });
 
-test.each([-Math.PI / 2, Math.PI / 2, Math.PI])("a stab whose lunge the edge of the map stops is drawn the way the Rogue faces, %d", async (heading) => {
+const { edges } = PLAINS.terraces1.layout;
+const FLAT_EDGES = [[-Math.PI / 2, { x: edges.minX, z: -2.7 }], [Math.PI / 2, { x: edges.maxX, z: 7.6 }], [Math.PI, { x: -10.7, z: edges.minZ }]] as const;
+test.each(FLAT_EDGES)("a stab whose lunge the edge of the map stops is drawn the way the Rogue faces, %d", async (heading, edge) => {
   rogue = { job: "rogue", classRanks: [{ id: "twinstab", level: 5 }] };
-  const { state, there, arrived } = await inTheStream();
-  Object.assign(there(), inBounds({ x: arrived.x + 1000 * Math.sin(heading), z: arrived.z + 1000 * Math.cos(heading) }, "terraces1"));
+  const { state, there } = await inTheStream();
+  Object.assign(there(), inBounds(edge, "terraces1"));
   await vi.advanceTimersByTimeAsync(600);
   state.setStick({ x: Math.sin(heading), z: Math.cos(heading) });
   await vi.advanceTimersByTimeAsync(600);

@@ -471,6 +471,85 @@ attempt whose walls were in the wrong place. Three things to know:
 > Edit the first picture and change only what is listed. Everything else, above all every line where cliff or snow lip meets the open ground, the landmark, the road, the colours and the framing, stays exactly as it is, in the same place to the pixel. Nothing new may stand on the open ground.
 > Change only the surfaces of the cliffs and mountains outside the open ground. They are still made of ruled upright rectangles and flat panels: repaint those surfaces, inside their own silhouettes, in the finish of the second picture. Dark slate becomes broken natural rock with slanting cracks, ledges and facets and soft light from the upper left; turquoise becomes flowing glacier ice with slanting flutes, deep blue clefts and pale highlights. Each cliff keeps its exact height, its foot line and its snow lip. The snow blankets on the mountains get soft blue shadows underneath. No parallel vertical lines left anywhere.
 
+### The Blossom Terraces 1 to 4, on curves (1 Jan 2027)
+
+One picture a map, each over a canvas that draws everything roughly as it should look: every fitted stone of the
+terrace walls, the coping stones, leafy bushes, the brook with its banks and ripples, and the landmark. The sky strip,
+the cherry trees on the banks and the oldest tree were painted already and pasted into the canvas, with the words
+"painted already, keep it". The Terraces 3 is nearly square, so it asks for 5:4. All four came back within 0.2 units; The
+Terraces 3 sat 0.2 high from the middle down and was shifted. A flat circle drawn round a lantern came back as a flat
+circle: leave glows to the words, or ask an edit for "a glow that fades out to nothing with no edge".
+
+The words every map shares:
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two things in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, rich gentle shading, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout). The place is a Japanese hillside garden of stepped terraces in cherry blossom time, <hour>. No stripes or ruled bands across the grass: soft irregular patches of lighter and darker grass.
+> What each thing in the guide is:
+> <the map's own list>
+> - the curved grey stone walls with the row of pale stones on top, all the way round the open ground: low terrace walls of old fitted stone, as in a Japanese castle garden. Every stone is a different size and shape, rounded and snugly fitted, never rows of bricks, with a little moss and tiny ferns in the joints, and a row of flat worn coping stones on top. Above the open ground you see the wall's face, one step up the hill, with a soft dark shade at its foot; below the open ground you look at the coping stones at the lip, and the face goes down the hill on the far side. The line where wall meets grass is exactly where it is in the guide, smooth and curved, never straightened.
+> - everything outside the walls, the heaps of leafy green shapes, some with pink dots: a thick wild bank of azalea bushes, packed close with no gaps, in several greens, some covered in small pink blossoms. Paint real leafy shrubs with hundreds of little painted leaves, soft uneven edges, big and small ones mixed, soft light on top and deep blue green shade between them, here and there a fern. No hard dark outline round each bush and no pattern of scales. Never open grass and never a path there: nobody can walk on them. They reach right up to the horizon line, the corners and the bottom edge.
+> - blue band with white lines: a shallow clear garden brook that runs down the hill, ankle deep, with pebbles showing through and small white ripples that follow its bends. Low rounded stones sit along both banks exactly where the guide has them. Same width everywhere as in the guide. <brook>
+> Flat on the ground, only on the grass inside the walls: <terrain>
+> Keep the open ground calm: details are small, flat and low, at the sides, since characters stand on it. Inside the walls nothing stands up off the ground: no trees, bushes, fences, posts, lanterns, boulders, people, animals or signs on the open ground or the road, because the game draws its own. No text, no writing, no border, no frame.
+> <filler>
+
+The Terraces 1, early on a fresh, clear spring morning, with cool soft light from the upper left and dew on the grass:
+
+> - the strip along the top: it is painted already. Keep it: a pale blue morning sky, pink cherry trees, soft green hills and small kites, ending at the same straight horizon line.
+> - light green: short fresh spring grass, the open ground people walk on. The slightly deeper green patches are only a soft change of green in the grass, pale and fresh, never brown or olive, the paler ones sunlit grass.
+> - cream band: a worn garden path of pale packed earth with a few small sunken flat stones and soft grassy edges.
+> - the short rows of flat grey bars across the path: broad shallow old stone steps, sunk almost level with the ground.
+> - the great red gate in the middle at the top: a giant vermilion TORII, the landmark of the place, the gate of a hill shrine. Smooth painted red wood with soft shading, black curved top beam and black feet, a small golden plaque without any writing, and a thick twisted straw rope with clean bright white zigzag paper streamers. It stands on a round raised stone terrace with pale raked gravel, and below it is a second round terrace planted with azaleas, each with its own fitted stone wall. Worn stone stairs lead up between the two, with a clean white stone fox statue with a red bib on each side of their foot. Same place, same size, same outline as in the guide.
+> - the pink trees on the banks: painted already, keep them.
+> - the small grey stone lanterns out on the walls: mossy stone garden lanterns with a square lit window, same place and size.
+>
+> The brook: At its top it pours out of the wall as a little waterfall with white foam at its foot, and at the bottom it spills over the lip of the wall.
+>
+> Flat on the ground: short grass tufts, a few tiny white daisies, loose pink petals, and loose drifts of tiny fallen cherry petals, pink and white, scattered where the guide has them, straight on the grass with no patch or oval under them. The flat grey ovals are stepping stones, level with the grass, and in the brook level with the water.
+
+The Terraces 2, on a sunny, lazy spring afternoon, with warm golden light from the upper left:
+
+> - the strip along the top: it is painted already. Keep it: a warm cream afternoon sky, apricot blossom trees, soft green hills and small kites, ending at the same straight horizon line.
+> - light green: short warm sunlit grass, the open ground people walk on. Lighter and deeper areas melt softly into each other.
+> - tan band: a worn garden path of pale packed earth with a few small sunken flat stones and soft grassy edges.
+> - the short rows of flat grey bars across the path: broad shallow old stone steps, sunk almost level with the ground.
+> - the tall tower in the middle at the top: a three-storey Japanese PAGODA, the landmark of the place. Red timber posts and beams, cream plaster walls, a closed dark red door, three slate blue tiled roofs with upturned corners and thin gold edges, and a golden ringed spire. It stands on a raised stone terrace of pale gravel with a low hedge of azaleas before it. Same place, same size, same outline as in the guide, taller than the horizon.
+> - the two waterfalls, one on each side of the pagoda: the TWIN FALLS. On each side a round rocky terrace of fitted stone with a small clear pool on top, from which a white and pale blue curtain of water drops straight down into the brook, with white foam at its foot.
+> - at the bottom, outside the wall, the round pool ringed with stones: a koi pond with clear blue water, two or three orange and white carp, a few lily pads, and a small arched red wooden footbridge over it. Same place and size.
+> - the pink trees on the banks: painted already, keep them.
+> - the small grey stone lanterns out on the walls: mossy stone garden lanterns with a square lit window, same place and size.
+>
+> The brook: There are two of them, one under each waterfall, and at the bottom each spills over the lip of the wall.
+>
+> Flat on the ground: short grass tufts, a few tiny white and yellow flowers, and loose drifts of tiny fallen cherry petals, pink and white, scattered where the guide has them, straight on the grass with no patch or oval under them. The flat grey ovals are stepping stones, level with the grass, and in the brook level with the water.
+
+The Terraces 3, in the golden hour of a still spring evening, with low amber sunlight from the upper left, long soft violet shade, and the lanterns just lit:
+
+> - the strip along the top: it is painted already. Keep it: a peach and rose evening sky with a low sun, pink blossom trees, violet hills and strings of paper lanterns on poles, ending at the same straight horizon line.
+> - olive gold: short grass in golden evening light, the open ground people walk on. Lighter and deeper areas melt softly into each other.
+> - tan band: a worn garden path of pale packed earth with a few small sunken flat stones and soft grassy edges.
+> - the short rows of flat bars across the path: broad shallow old stone steps, sunk almost level with the ground.
+> - the building at the top right: an old temple BELL TOWER, the landmark of the place. A huge old bronze bell with a green patina hangs under a heavy curved slate blue tiled roof with golden fish ornaments on the ridge, on thick red brown timber posts, over a broad stone base, with a hanging wooden log beside it to ring it. Low sunlight glints on the bronze. It stands on its own stone terrace planted with azaleas. Same place, same size, same outline as in the guide.
+> - the rows of stone lanterns on the two long planted walls between the lawns: mossy grey stone garden lanterns with a square window of warm yellow candlelight and a soft golden glow round each. Same number, same places, same size.
+> - the dark arch in the wall with water coming out: an old round stone culvert, from which the brook comes out from under the hill with a little white foam.
+> - the pink trees on the banks: painted already, keep them.
+>
+> The brook: There are two pieces of it. The upper one comes from a waterfall in the top wall and spills over the lip into the planted wall; the lower one comes out of the dark stone arch and spills over the lip of the wall at the bottom. The water mirrors a little of the peach sky.
+>
+> Flat on the ground: short grass tufts, a few tiny white flowers, and loose drifts of tiny fallen cherry petals, pink and white, scattered where the guide has them, straight on the grass with no patch or oval under them. The flat ovals are stepping stones, level with the grass, and in the brook level with the water.
+
+The Terraces 4, on a clear spring festival night, in blue moonlight, with warm orange pools of light round every lantern and stall:
+
+> - the strip along the top: it is painted already. Keep it: a deep violet blue night sky with stars, glowing paper lanterns floating up, dark blue hills and strings of lanterns, ending at the same straight horizon line. If there is a vertical seam in the sky, smooth it away.
+> - deep green: GRASS, a mown night lawn in moonlight with many visible short blades and tufts, the open ground people walk on. It must read at once as grass, never as water: no flat smooth teal, no ripples, no reflections. Lighter and deeper areas melt softly into each other.
+> - the great tree in the middle at the top: the OLDEST TREE, a huge ancient cherry tree in full bloom, the landmark of the place. It is painted already: keep its trunk, branches, roots and pink blossom exactly, same place, same size, and only let the lantern light warm its bark and the lowest blossoms. A thick twisted straw rope with clean white zigzag paper streamers is tied all the way round its trunk, curving with the bark and as wide as the trunk, its ends out of sight. Its roots rest on top of the low stone wall before it.
+> - the big grey rings in the middle: the festival ground's old round floor of flat worn paving stones set in rings, sunk level with the grass, some cracked, a little moss in the joints, with a small flower of five pale pink stones set in the very middle. Completely flat, nothing stands on it.
+> - grey band: a worn path of pale flat earth and sunken stones with soft grassy edges. The short rows of flat bars across it are broad shallow old stone steps, sunk almost level with the ground.
+> - the three small market stalls on the banks with striped awnings: festival food stalls behind the wall, each with a wooden counter, a glowing warm yellow inside and two round red paper lanterns: the blue one sells paper pinwheels, the red one dumplings on sticks in pink, white and green, the purple one white, yellow and red fox masks. Paint them as real little wooden stalls with depth: cloth awnings with soft folds and shade, wood grain, the light falling out over the counter. Nobody stands in them. Same place, same size, same outline.
+> - the small grey stone lanterns out on the walls: mossy stone garden lanterns with a square window of warm yellow light and a soft golden glow, same number, same places, same size.
+>
+> Flat on the ground: short grass tufts, a few tiny pale flowers, and loose drifts of tiny fallen cherry petals, pink and white, scattered where the guide has them, straight on the ground with no patch or oval under them.
+
 ### The Desert, on curves (1 Jan 2027)
 
 The canvas is a richer guide than `<map>.png`: layered sandstone cliffs drawn band by band along the outline, a crowd of

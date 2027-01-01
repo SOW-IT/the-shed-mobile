@@ -152,6 +152,15 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Desert 2 | The Canyon | 37 × 17.5 | 124% | W, E, S The Caverns 2 | Two basins and a pass between two mesas, under a great stone arch | |
 | The Desert 3 | The Sink | 27.5 × 23 | 125% | W, N The Metro 1 | A wide bowl with two coves in the east, a giant skull between them | Sand Wyrm, in the middle |
 
+The Blossom Terraces came later (26 Dec 2026) and were redrawn on curves with the rest:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Terraces 1 | The First Steps | 31 × 18.5 | 106% | E The Outpost, W The Terraces 2 | A horseshoe round a terraced shrine hill and its great red gate, a brook down the east side | |
+| The Terraces 2 | The Twin Falls | 33 × 19 | 119% | E The Terraces 1, N The Terraces 3 | An hourglass: two gardens and a neck under a pagoda, a fall and a brook on each side of it | |
+| The Terraces 3 | The Lantern Walk | 24 × 28 | 118% | S The Terraces 2, N The Terraces 4 | An S between two long planted walls of lanterns, under a bell tower; the brook goes through one of them | |
+| The Terraces 4 | The Festival Ground | 29 × 20.5 | 115% | S The Terraces 3, E The Mountains 2 | Four leaves about a round stone floor, the oldest tree at the back, stalls on the banks | Paper Dragon, in the middle |
+
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 
 ### Room for The Caverns

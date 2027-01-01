@@ -231,7 +231,7 @@ export const LOOKS = {
   petalAfternoon: {
     prefix: "terraces2-",
     fields: { "field-terraces-2": {} },
-    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.26, dim: 0.99, quiet: 0.3, haze: 0.34, ramp: ["#4d5b34", "#b3b552", "#fff3b4"], air: "#ffe9bd", warm: "#ffd98a", keep: 0.1, from: 0.2, bend: 1.25, rich: 1.35, sunny: ["rgba(255,210,110,0.6)", "rgba(120,70,40,0.4)"] },
+    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.17, dim: 0.99, quiet: 0.3, haze: 0.34, ramp: ["#4d5b34", "#b3b552", "#fff3b4"], air: "#ffe9bd", warm: "#ffd98a", keep: 0.1, from: 0.2, bend: 1.25, rich: 1.22, sunny: ["rgba(255,214,130,0.45)", "rgba(120,70,40,0.4)"] },
     pools: { gates: 0.25 },
     sprite: { rim: 0.75, cool: 0.16, shade: "#7a6a5c", sun: "#ffe7a0" },
     standing: ["lantern-keeper", "stray-kite", "drum-panda"],
@@ -244,7 +244,7 @@ export const LOOKS = {
   goldenEvening: {
     prefix: "terraces3-",
     fields: { "field-terraces-3": {} },
-    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.42, dim: 0.95, quiet: 0.35, haze: 0.42, ramp: ["#33285e", "#c4784a", "#ffdf9c"], air: "#f2a583", warm: "#ffb45c", keep: 0.12, from: 0.16, bend: 1.3, rich: 1.5, sunny: ["rgba(255,170,70,0.85)", "rgba(60,20,110,0.7)"] },
+    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.25, dim: 1, quiet: 0.2, haze: 0.3, ramp: ["#33285e", "#d98b48", "#ffe2a0"], air: "#f2a583", warm: "#ffb45c", keep: 0.12, from: 0.16, bend: 1.3, rich: 1.3, sunny: ["rgba(255,176,84,0.8)", "rgba(74,28,110,0.55)"] },
     pools: { gates: 0.25, lamps: [{ reach: 2.6, colour: "#ff8a1c", share: 0.3 }, { reach: 1.5, colour: "#ffb84c", share: 0.25 }] },
     sprite: { rim: 0.95, cool: 0.3, shade: "#6a4788", sun: "#ffc46e" },
     standing: ["drum-panda", "tile-gecko", "paper-parasol"],
@@ -257,7 +257,7 @@ export const LOOKS = {
   lanternNight: {
     prefix: "terraces4-",
     fields: { "field-terraces-4": {} },
-    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.8, dim: 0.86, quiet: 0.45, haze: 0.2, ramp: ["#0e1a4c", "#2b6288", "#a4d4e4"], air: "#4a5cae", warm: "#ffb050", keep: 0.1, from: 0.14, bend: 1.35, rich: 1.12, sunny: ["rgba(150,180,255,0.25)", "rgba(6,8,40,0.6)"] },
+    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.42, dim: 0.9, quiet: 0.2, haze: 0.2, ramp: ["#0e1a4c", "#2b6288", "#a4d4e4"], air: "#4a5cae", warm: "#ffb050", keep: 0.1, from: 0.14, bend: 1.35, rich: 1.12, sunny: ["rgba(150,180,255,0.25)", "rgba(6,8,40,0.6)"] },
     pools: { gates: 0.55, lamps: [{ reach: 4.6, colour: "#ff8a1c", share: 0.6 }, { reach: 1.5, colour: "#ffb84c", share: 0.55 }], spots: [{ x: 0, z: -4.4, reach: 7, colour: "#ff8fc0", share: 0.34 }] },
     sprite: { rim: 0.8, cool: 0.36, shade: "#27418e", sun: "#c4dcff" },
     standing: ["petal-mantis", "tile-gecko", "paper-dragon", "dango"],

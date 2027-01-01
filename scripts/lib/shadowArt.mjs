@@ -12,9 +12,6 @@ const SUNS = {
   outpost: NIGHT,
   terraces1: DAY, terraces2: DAY, terraces3: EVENING, terraces4: NIGHT,
 };
-const WALLS = {
-  terraces1: 0.8, terraces2: 0.8, terraces3: 0.8,
-};
 const CROWNS = {
   round: { shape: "leaves", share: 0.72, trunk: 0.21 }, autumn: { shape: "leaves", share: 0.72, trunk: 0.21 }, blossom: { shape: "leaves", share: 0.72, trunk: 0.21 },
   pine: { shape: "cone", share: 0.86, trunk: 0.17 }, palm: { shape: "fronds", share: 0.42, trunk: 0.15 },
@@ -22,13 +19,13 @@ const CROWNS = {
 };
 const INDOORS = ["caverns", "cavecamp", "metro", "temple", "cellar", "quarry"];
 
-export const shadowsOn = (map) => ({ crowns: CROWNS, sun: SUNS[map], wall: WALLS[map] ?? 0, indoors: INDOORS.some((place) => map.startsWith(place)) });
+export const shadowsOn = (map) => ({ crowns: CROWNS, sun: SUNS[map], indoors: INDOORS.some((place) => map.startsWith(place)) });
 
 export function installShadowArt() {
   const SIDEWAYS = 0.8;
   const FORWARD = 0.62;
 
-  globalThis.paintShadows = async ({ c, w, h, x, y, unit, deep, sun, wall, indoors, crowns, edges, blocks, standing, trees, silhouettes }) => {
+  globalThis.paintShadows = async ({ c, w, h, x, y, unit, deep, sun, indoors, crowns, edges, blocks, standing, trees, silhouettes }) => {
     const layer = () => {
       const canvas = document.createElement("canvas");
       canvas.width = w;
@@ -83,21 +80,19 @@ export function installShadowArt() {
         c.restore();
       }
     };
-    const raised = wall > 0 || indoors;
-
-    if (raised) {
+    if (indoors) {
       const [near, n] = layer();
-      n.fillStyle = indoors ? "#3a4468" : sun.ink;
+      n.fillStyle = "#3a4468";
       n.strokeStyle = n.fillStyle;
-      n.lineWidth = unit * (indoors ? 0.7 : 0.34);
+      n.lineWidth = unit * 0.7;
       for (const block of standing) {
         const foot = new Path2D();
-        outline(foot, block, 0, indoors ? 0.12 : 0);
+        outline(foot, block, 0, 0.12);
         n.fill(foot);
         n.stroke(foot);
       }
       offTheWalls();
-      lay(near, unit * (indoors ? 0.26 : 0.12), indoors ? 0.62 : 0.5);
+      lay(near, unit * 0.26, 0.62);
       c.restore();
     }
     if (!sun) return underfoot("#3a4468");
@@ -105,15 +100,6 @@ export function installShadowArt() {
     const across = sun.reach * SIDEWAYS;
     const down = sun.reach * FORWARD;
     const [cast, s] = layer();
-    if (wall > 0)
-      for (const block of standing) {
-        const steps = 24;
-        const path = new Path2D();
-        for (let i = 0; i <= steps; i++) outline(path, block, (across * wall * i) / steps, (down * wall * i) / steps);
-        s.filter = `blur(${unit * 0.06}px)`;
-        s.fill(path, "nonzero");
-        s.filter = "none";
-      }
     let seed = 733;
     const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const blob = (to, a, b, rx, rz) => {
