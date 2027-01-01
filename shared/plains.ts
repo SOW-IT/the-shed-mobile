@@ -3776,9 +3776,9 @@ const SINK = drawnLayout({
 });
 // None in The Desert 2's pass: it is 6 wide, and a trunk keeps TREE_EDGE_CLEAR from the mesas on both sides. The Desert
 // 3's stand above and below the bowl's road, leaving the middle open.
-const TREES_DESERT1 = [[-13.75, 7.3], [-2.95, 7.1], [-8.35, 7.7], [2.35, 5.2], [-5.25, -4.1], [12.35, -3.6]] as const;
+const TREES_DESERT1 = [[-13.75, 7.3], [-0.85, 6.7], [-6.05, 7.5], [4.15, 5.2], [-5.25, -4.1], [12.35, -3.6]] as const;
 const TREES_DESERT2 = [[-11.1, -3.8], [-11.7, 5], [9.9, -3.8], [13.7, 4.2]] as const;
-const TREES_DESERT3 = [[-3.95, -2.6], [8.65, -3.7], [8.85, 10.9], [-6.95, 10.8]] as const;
+const TREES_DESERT3 = [[-3.95, -2.6], [8.65, -3.7], [-6.95, 10.8], [8.85, 10.9]] as const;
 
 const TEMPLE = drawnLayout({ round: 1, w: 42, d: 29, boxes: [[13, 0, 1.5, 11], [27.5, 0, 1.5, 11], [0, 10, 42, 2], [0, 11, 8, 18], [34, 11, 8, 18]] });
 const boxOn = (at: (x: number, z: number) => Spot, x: number, z: number, w: number, d: number): MapBox => {
