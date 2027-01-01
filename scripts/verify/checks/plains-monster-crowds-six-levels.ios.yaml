@@ -1,0 +1,50 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-desert1"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-desert1"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-desert2"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-desert2"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-desert3"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-desert3"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-caverns2"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-caverns2"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-caverns3"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-caverns3"
+- openLink: "theshedmobile://e2e-plains-dark?scene=bench-spells-caverns4"
+- extendedWaitUntil:
+    visible:
+      id: plains-bench-result
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-monster-crowds-six-levels-caverns4"
