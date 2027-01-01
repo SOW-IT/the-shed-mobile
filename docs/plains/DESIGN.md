@@ -4967,3 +4967,20 @@ The first area on curved ground. Each map is one `outline` of hedge bank and one
 - The guide paints the outline first, so a shape that leans on it shows whole. On a curved map the light keeps the
   colours of painted flowers, leaves, brooks and landmarks (`keepPetals` in `scripts/lib/groundArt.mjs`): under the
   meadow's light they turned grey. Painted hedges bring their own shade, so only landmarks can take the bake's.
+
+## The Beach redrawn on curves (1 Jan 2027, `feat/plains-redraw-beach`)
+
+The sea is the wall: one `outline` of water round each map, and the white line of foam is its edge.
+
+| Map | Size | Shape | Landmark | Walk from its gate, before and after |
+| --- | --- | --- | --- | --- |
+| The Beach 1 | 37 by 14 | A shore that dips south round one cove and climbs north over another | A sea arch in the north cove, a rock pool at the head of the south one | 32.7, 34.9 to the other gate |
+| The Beach 2 | 36 by 14 | A broad head, a sandbar that dips south, and an islet over a ford | An old ship aground in the cove | 27.5, 28.9 to the islet |
+
+- Both are deeper than before (10) with about the same ground to walk on, so the coves have room for a real bend.
+- No map holds more monsters than before at any party size, and a monster is as near you as the pace rule wants.
+- The ford is only painted: you walk over it at full speed. It has no foam line, because foam means the sea's edge.
+- Only the rock pool is a shape of its own. The arch and the wreck stand in the sea, a little in from its edge.
+- On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts
+  glints only on pixels that are painted as open water (`paintGlints` in `scripts/lib/groundArt.mjs`).
+- Plants keep 0.8 from the sea on The Beach (`plantGrows`).

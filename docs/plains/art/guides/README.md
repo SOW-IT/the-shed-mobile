@@ -83,6 +83,88 @@ roughly in the right place, and given to a second call to blend: asking for "sma
 > cut-and-paste in it. Blend it in and change nothing else: remove the straight seams, doubled lines and flat patches
 > round <the thing>. <The thing> stays exactly as small and as low as it is now.
 
+### The Beach, on curves (1 Jan 2027)
+
+A long map is painted in two halves, each about 16 by 9 with no filler: the left half first, then the right half on a
+canvas whose first strip is already the finished left half. The canvas is a richer guide than `<map>.png`: the sea in
+three depths outside the shore line, a white line for the foam on it, a band of wet sand inside it, and the landmark
+drawn roughly in its place. Both maps' shore lines came back within a few pixels of the layout.
+
+#### Every half
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette. <cont>
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, gentle shading, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout or its colours). No stripes or ruled bands across the sand: soft irregular patches of lighter and darker sand with fine wind ripples that follow the curves of the shore.
+> What each colour in the guide is:
+> <what>
+> Flat on the sand, only where the guide is sand, never on the path: <terrain>
+> Keep the sand calm and open: details are small, flat and in little drifts near the shore, the middle is plain sand, since characters stand on it. Nothing stands up off the sand: no trees, palms, bushes, umbrellas, boats, posts, fences, big rocks, buildings, people, animals or signs on the sand or the path, because the game draws its own. There is no water on the sand. Rocks and water are only where the guide has them. No text, no border, no frame.
+
+#### The Beach 1, left
+
+> what:
+> - pale yellow: warm golden beach sand, the open ground people walk on.
+> - darker sand band beside the white line: wet sand, smooth, darker and a little shiny, still clearly sand.
+> - white line: the edge of the sea, a crisp bright lacy line of foam, unbroken all along the shore. It is the most important line in the picture: dry land on one side, water on the other.
+> - pale turquoise beside the foam: shallow sea water, clear, with light ripples and sunlit caustics, clearly water and not sand.
+> - mid and dark blue: the sea getting deeper, rich turquoise to blue, with small wave crests and bright glints of sun, a few dark reef patches under the water.
+> - darker tan band across the sand: a worn footpath of packed damp sand with soft edges and faint footprints.
+> - pale blue strip along the top: a bright noon summer sky with a few soft white clouds, ending at a straight sea horizon, and the blue band under it is the far sea.
+> - green shape at the top left: a low wooded headland seen far behind the beach, rounded dark green trees, ending at the same line as in the guide.
+> - brown arch in the cove: a big natural sea arch of weathered warm rock standing in the water, with ledges, some moss and a few small seabirds' nests on top, foam round its two feet, the sea seen through the hole. It is the landmark of the place. Same place, same size, same outline as in the guide.
+>
+> terrain: small shells, two or three orange starfish, bits of seaweed and thin driftwood twigs near the wet sand, a few low tufts of pale dune grass at the top left, tiny pebbles.
+
+#### The Beach 1, right
+
+> cont: The left part of the picture is already finished: keep it exactly as it is, to the pixel, and carry its style, colours, light and brushwork on across the rest so no seam shows.
+>
+> what:
+> - pale yellow: warm golden beach sand, the open ground people walk on.
+> - darker sand band beside the white line: wet sand, smooth, darker and a little shiny, still clearly sand.
+> - white line: the edge of the sea, a crisp bright lacy line of foam, unbroken all along the shore. It is the most important line in the picture: dry land on one side, water on the other.
+> - pale turquoise beside the foam: shallow sea water, clear, with light ripples and sunlit caustics, clearly water and not sand.
+> - mid and dark blue: the sea getting deeper, rich turquoise to blue, with small wave crests and bright glints of sun, a few dark reef patches under the water.
+> - darker tan band across the sand: a worn footpath of packed damp sand with soft edges and faint footprints.
+> - pale blue strip along the top: a bright noon summer sky with a few soft white clouds, ending at a straight sea horizon, and the blue band under it is the far sea.
+> - grey ring with blue inside: a rock pool. The grey ring is a low wall of rounded wet boulders, solid, with barnacles and green weed, filling the whole grey ring; inside it clear deep turquoise water with a red starfish, anemones and small coral. Same outline as in the guide.
+>
+> terrain: small shells, one or two orange starfish, bits of seaweed and thin driftwood twigs near the wet sand, a few low tufts of pale dune grass along the top, tiny pebbles.
+
+#### The Beach 2, left
+
+> cont: It is a warm sunset: peach, coral and rose light, everything painted in the sunset colours of the guide.
+>
+> what:
+> - peach: rosy peach beach sand in the last light of day, the open ground people walk on.
+> - darker sand band beside the white line: wet sand, smooth, darker and a little shiny, still clearly sand.
+> - white line: the edge of the sea, a crisp bright lacy line of foam, unbroken all along the shore. It is the most important line in the picture: dry land on one side, water on the other.
+> - pale turquoise beside the foam: shallow sea water, clear, with light ripples and sunlit caustics, clearly water and not sand.
+> - mid and dark blue: the sea getting deeper, teal to dusky blue, with small wave crests and golden glints of the low sun, a few dark reef patches under the water.
+> - darker tan band across the sand: a worn footpath of packed damp sand with soft edges and faint footprints.
+> - peach strip along the top: a glowing sunset sky with a few long soft pink clouds, ending at a straight sea horizon; the half circle is the sun setting into the sea, with a golden trail of light on the far sea under it. The blue band under the sky is the far sea.
+> - brown ship in the cove: the wreck of an old wooden sailing ship, aground and half sunk in the water, leaning a little, with broken planks and dark holes in the hull, a snapped mast with a torn bit of sail and frayed ropes, barnacles and weed at the waterline, foam round its foot. It is the landmark of the place, wholly in the water. Same place, same size, same outline as in the guide.
+>
+> terrain: small shells, two or three starfish, bits of seaweed and thin driftwood twigs lying flat near the wet sand, a few loose ship planks half buried flat in the sand by the cove, tiny pebbles.
+
+#### The Beach 2, right
+
+> cont: The left part of the picture is already finished: keep it exactly as it is, to the pixel, and carry its style, colours, light and brushwork on across the rest so no seam shows. It is a warm sunset: peach, coral and rose light, everything painted in the sunset colours of the guide.
+>
+> what:
+> - peach: rosy peach beach sand in the last light of day, the open ground people walk on.
+> - darker sand band beside the white line: wet sand, smooth, darker and a little shiny, still clearly sand.
+> - white line: the edge of the sea, a crisp bright lacy line of foam, unbroken all along the shore. It is the most important line in the picture: dry land on one side, water on the other.
+> - pale turquoise beside the foam: shallow sea water, clear, with light ripples and sunlit caustics, clearly water and not sand.
+> - mid and dark blue: the sea getting deeper, teal to dusky blue, with small wave crests and golden glints of the low sun, a few dark reef patches under the water.
+> - darker tan band across the sand: a worn footpath of packed damp sand with soft edges and faint footprints.
+> - peach strip along the top: the sunset sky going on, ending at the same straight sea horizon, with the purple shape a hazy far island. The blue band under the sky is the far sea.
+> - pale grey beige band across the neck of sand: a ford only ankle deep, where a thin film of perfectly clear water runs over rippled sand, nearly the colour of the sand, with fine ripples, a few small flat stepping stones where the path crosses and NO white foam line and no dark outline at its two sides: it must read as ground you can walk over, not as sea.
+>
+> terrain: small shells, two or three starfish, a small coil of old rope, bits of seaweed and thin driftwood twigs lying flat near the wet sand, tiny pebbles.
+
+The Beach 2's halves showed a seam, so a third call was given the joined middle and asked only to repaint a soft band
+around it. The barnacles on The Beach 1's rock pool came back as eyes on the boulders and were painted out.
+
 ## Stand-ins still to paint
 
 The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So
@@ -94,8 +176,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Forest 1 (`field-forest-1.jpg`)
 - The Forest 2 (`field-forest-2.jpg`)
 - The Forest 3 (`field-forest-3.jpg`)
-- The Beach 1 (`field-beach-1.jpg`)
-- The Beach 2 (`field-beach-2.jpg`)
 - The Highlands 1 (`field-highlands-1.jpg`)
 - The Highlands 2 (`field-highlands-2.jpg`)
 - The Highlands 3 (`field-highlands-3.jpg`)
@@ -165,43 +245,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 > the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a PNG at <out>, exactly as
 > wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the canvas and the two
 > reference pictures first. Do not edit any other file.
-
-### The Beach 1, The Long Shore
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-beach-1.jpg: warm pale yellow
-> sand in bands, a darker brown sandy track with a dark edge, small shells, starfish, pebbles and footprints, a calm
-> blue sea along the horizon under a light blue sky with soft clouds. Paint it over the guide <canvas> and keep
-> EXACTLY its composition: the horizon where the light blue sky meets the sand (paint the sea there, as in the
-> reference), the track exactly where the cream band runs from the top-left gate to the right edge, and a rock pool
-> exactly filling the blue oval at the bottom edge: clear shallow water with a rim of wet rocks and a little
-> seaweed, its lower side open to a thin line of surf along the bottom edge of the guide. Paint nothing that stands
-> up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its own palms.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
-> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
-> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Beach 2, The Sandbar
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-beach-2.jpg: sunset pink and
-> coral sand in bands, a darker rose-brown sandy track with a dark edge, a few shells, starfish and small tide
-> puddles, a sunset sky and sea along the horizon. Paint it over the guide <canvas> and keep EXACTLY its
-> composition: the horizon where the light blue sky meets the sand (paint the sunset sea there, as in the
-> reference), the track exactly where the cream band runs from the left edge, and a tidal inlet exactly filling the
-> two blue blocks: shallow sea water running in from the top block and out through the bottom block, with a simple
-> flat wooden plank bridge across the gap between them carrying the track, flat on the ground like a boardwalk. To
-> the right of the inlet the islet: the same sand, a little paler. Paint nothing that stands up off the ground apart
-> from that flat bridge (no trees, fences, posts, rails, big rocks, buildings, people, animals): the game draws its
-> own palms. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates:
-> paint plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground
-> there, no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text.
-> Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one
-> picture. Look at the canvas and the two reference pictures first. Do not edit any other file.
 
 ### The Highlands 1, The Stair
 
