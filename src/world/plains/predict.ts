@@ -1,4 +1,4 @@
-import { AWAY_MS, maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { aroundTrees, AWAY_MS, maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, reachPastTrees, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
@@ -10,6 +10,7 @@ export const LEAD_MS = 150;
 const CORRECT_SPEED = 0.5;
 const CORRECT_FREE = 0.5;
 const CORRECT_PER_S = 3;
+const ROUND_TRUNK_PER_S = 8;
 const SNAP = 1.5;
 const STILL = 0.03;
 const MAX_DT = 0.1;
@@ -21,6 +22,10 @@ type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swingi
 
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** Your last teleport (`blinkOwn`), until the room has answered it and the two have settled. */ blink?: { at: number; answered: boolean }; history: { at: number; x: number; z: number }[] };
 
+const toward = (from: Spot, to: Spot, far: number): Spot => {
+  const away = Math.hypot(to.x - from.x, to.z - from.z);
+  return away < 1e-9 ? from : { x: from.x + ((to.x - from.x) / away) * far, z: from.z + ((to.z - from.z) / away) * far };
+};
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
 /** Whether the room holds you where you are, stream or not: you're dead, it has heard nothing from this phone for a while (`away`: it may still be heard), or the phone has heard nothing from it for as long. */
@@ -61,10 +66,13 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   // As the room does: a stream carries you, standing or walking, unless a knock already is.
   if (!own.push && !moving.held) ({ x, z } = streamStep(moving.map, { x, z }, dt));
   const size = Math.hypot(own.fix.x, own.fix.z);
-  const most = CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
+  const target = { x: x + own.fix.x, z: z + own.fix.z };
+  const behindTrunk = size > 0 && push?.over !== true && reachPastTrees({ x, z }, own.fix.x / size, own.fix.z / size, size, moving.map) < size;
+  const via = behindTrunk ? aroundTrees({ x, z }, target, moving.map) : target;
+  const most = behindTrunk ? size * settle(ROUND_TRUNK_PER_S, dt) : CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
   const k = size > 0 ? Math.min(1, most / size) : 0;
   // Still in a Leap's air, the correction passes over the trees as the room's flight does; landed, they stop it again (CodeRabbit on #1032).
-  const corrected = pushedMoveTo({ x, z }, { x: x + own.fix.x * k, z: z + own.fix.z * k }, moving.map, push);
+  const corrected = pushedMoveTo({ x, z }, toward({ x, z }, via, size * k), moving.map, push);
   const shift = { x: corrected.x - x, z: corrected.z - z };
   const from = own.history.findIndex((h) => h.at >= now - HISTORY_MS);
   const kept = from === -1 ? [] : own.history.slice(from);
