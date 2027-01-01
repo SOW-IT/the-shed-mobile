@@ -1,4 +1,4 @@
-import { aroundTrees, AWAY_MS, maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { aroundTrees, AWAY_MS, maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, reachPastTrees, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
@@ -67,8 +67,8 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   if (!own.push && !moving.held) ({ x, z } = streamStep(moving.map, { x, z }, dt));
   const size = Math.hypot(own.fix.x, own.fix.z);
   const target = { x: x + own.fix.x, z: z + own.fix.z };
-  const via = size === 0 || push?.over === true ? target : aroundTrees({ x, z }, target, moving.map);
-  const behindTrunk = via !== target;
+  const behindTrunk = size > 0 && push?.over !== true && reachPastTrees({ x, z }, own.fix.x / size, own.fix.z / size, size, moving.map) < size;
+  const via = behindTrunk ? aroundTrees({ x, z }, target, moving.map) : target;
   const most = behindTrunk ? size * settle(ROUND_TRUNK_PER_S, dt) : CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
   const k = size > 0 ? Math.min(1, most / size) : 0;
   // Still in a Leap's air, the correction passes over the trees as the room's flight does; landed, they stop it again (CodeRabbit on #1032).
