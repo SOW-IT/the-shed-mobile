@@ -22,6 +22,7 @@ import {
   TREE_TRUNK,
   treesOf,
   walkStep,
+  streamStep,
   type Field,
   type PlainsMap,
 } from "./plains";
@@ -37,13 +38,14 @@ const UP = { x: 0, z: -1 };
  * Somewhere to walk straight up from to the fence: the middle, or the nearest column to it with no block, trunk or
  * cave crystal in the way, and no stream, which would push you back from the fence.
  */
+const standsStill = (map: PlainsMap, at: { x: number; z: number }) => streamStep(map, at, 0.05) === at;
 const underSky = (map: PlainsMap) => {
   const { layout } = PLAINS[map];
   const solid = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
   const from = Math.min(0, layout.edges.maxZ);
   for (let off = 0; off < layout.edges.maxX; off += 0.5) {
     for (const x of [off, -off]) {
-      const clear = (z: number) => !isBlocked(layout, { x, z }) && !PLAINS[map].streams?.some((s) => x >= s.minX && x <= s.maxX) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
+      const clear = (z: number) => !isBlocked(layout, { x, z }) && standsStill(map, { x, z }) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
       if (Array.from({ length: 100 }, (_, i) => from + (FIELD_TOP - from) * (i / 99)).every(clear)) return { x, z: from };
     }
   }

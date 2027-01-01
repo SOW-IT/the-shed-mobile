@@ -3391,7 +3391,7 @@ type MapSpec = {
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
   /** Streams (The Terraces): open ground that carries you downhill, towards the bottom of the map. */
-  streams?: readonly MapBox[];
+  streams?: readonly Stream[];
   trodden?: readonly (Spot & { rx: number; rz: number })[];
   /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
   snowfall?: number;
@@ -3571,15 +3571,34 @@ export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP
  * third of a walk, so you can walk up it, and out of its side at any pace.
  */
 export const STREAM_PACE = 0.7;
-const inStream = (map: PlainsMap, p: Spot, bank = 0) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX - bank && p.x <= stream.maxX + bank && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
+export const STREAM_WIDE = 2.2;
+type Stream = readonly Spot[];
+export const streamMiddle = (stream: Stream, z: number) => {
+  const next = stream.findIndex((bend, i) => i > 0 && z <= bend.z);
+  if (next < 0 || z < stream[0].z) return null;
+  const [from, to] = [stream[next - 1], stream[next]];
+  const along = (z - from.z) / (to.z - from.z);
+  return from.x + (to.x - from.x) * along * along * (3 - 2 * along);
+};
+const streamAt = (map: PlainsMap, p: Spot, bank = 0) =>
+  PLAINS[map].streams?.find((stream) => {
+    const middle = streamMiddle(stream, p.z);
+    return middle !== null && Math.abs(p.x - middle) <= STREAM_WIDE / 2 + bank;
+  });
 /** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
 const BARE_SHORE = 0.8;
-export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4) && !PLAINS[map].trodden?.some((yard) => ((p.x - yard.x) / yard.rx) ** 2 + ((p.z - yard.z) / yard.rz) ** 2 < 1) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
+export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !streamAt(map, p, 0.4) && !PLAINS[map].trodden?.some((yard) => ((p.x - yard.x) / yard.rx) ** 2 + ((p.z - yard.z) / yard.rz) ** 2 < 1) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
 /**
  * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
  * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
  */
-export const streamStep = (map: PlainsMap, at: Spot, dt: number): Spot => (inStream(map, at) ? moveTo(at, { x: at.x, z: at.z + STREAM_PACE * dt }, map) : at);
+export const streamStep = (map: PlainsMap, at: Spot, dt: number): Spot => {
+  const stream = streamAt(map, at);
+  if (!stream) return at;
+  const z = Math.min(at.z + STREAM_PACE * dt, stream[stream.length - 1].z);
+  const bend = (streamMiddle(stream, z) ?? at.x) - (streamMiddle(stream, at.z) ?? at.x);
+  return moveTo(at, { x: at.x + bend, z }, map);
+};
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite" | "blossom" | "lantern";
 type FieldTree = Spot & { id: string; kind: TreeKind };
@@ -3759,18 +3778,21 @@ const TEMPLE_GROUND: DungeonGround = {
 };
 /** Stone lanterns, solid as a trunk is. */
 const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
-/** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
-const FIRST_STEPS = drawnLayout({ round: 4, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
+const FIRST_STEPS = drawnLayout({
+  round: 5,
+  w: 31,
+  d: 18.5,
+  crowd: 1.4,
+  outline: [[0, 2.4], [1.4, 0.8], [3.4, 0], [6.2, 0], [8.6, 1], [9.9, 3.2], [9.9, 5.6], [10.5, 7.8], [12.4, 9.4], [14.7, 9.9], [17, 9.4], [18.7, 7.8], [19.2, 5.4], [19.6, 3], [21.2, 1.5], [23.4, 1.3], [26, 1.3], [28.4, 1.4], [30, 3.2], [30.3, 6], [29.5, 8.4], [29.6, 10.4], [31, 11.8], [31, 16.2], [29.8, 17.8], [27, 18.1], [24.4, 17.9], [22, 16.7], [19.6, 16.4], [17, 17.3], [14, 18.5], [10, 18.5], [6, 18.5], [2.8, 17.4], [0.9, 14.6], [1.1, 11.6], [1.9, 9], [1.2, 7], [0, 6]],
+});
 /** One wall in the middle of the hill, a stair at each end. */
 const TWIN_FALLS = drawnLayout({ round: 4, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
 const LANTERN_WALK = drawnLayout({ round: 4, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
-/** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
-const STREAM_WIDE = 2.2;
-const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
+const streamDown = ({ at }: ReturnType<typeof drawnLayout>, ...bends: [number, number][]): Stream => bends.map(([x, z]) => at(x, z));
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
 const FESTIVAL_GROUND = drawnLayout({ round: 4, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
-const TREES_TERRACES1 = [[3.6, -4.2], [11.5, -3.6], [-10.6, 5.7], [-5.6, 6]] as const;
+const TREES_TERRACES1 = [[-10.1, -4], [-10.5, 5.6], [7.4, -3], [-3.1, 7]] as const;
 const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.5, 0.4], [-12.5, 6.5]] as const;
 const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
 const TREES_TERRACES4 = [[-10.5, 1.6], [10.5, -2.8], [-10, -4.4]] as const;
@@ -4386,14 +4408,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FIRST_STEPS.layout,
     recommended: [34, 36],
     monsters: ["stone-golem", "blossom-hare", "blossom-hare", "stray-kite"],
-    start: FIRST_STEPS.at(26.6, 13.5),
+    start: FIRST_STEPS.at(27.9, 14),
     portals: [
-      { to: "outpost", ...FIRST_STEPS.at(29.2, 13.5), side: "E", title: "The Outpost" },
-      { to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" },
+      { to: "outpost", ...FIRST_STEPS.at(30.2, 14), side: "E", title: "The Outpost" },
+      { to: "terraces2", ...FIRST_STEPS.at(0.8, 4.2), side: "W", title: "The Terraces 2" },
     ],
-    signpost: { ...FIRST_STEPS.at(26.6, 11), quests: "terraces1" },
+    signpost: { ...FIRST_STEPS.at(28.4, 11.6), quests: "terraces1" },
     trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
-    streams: [streamDown(FIRST_STEPS, 22.5)],
+    streams: [streamDown(FIRST_STEPS, [24.2, 1.5], [24.9, 6], [23.9, 11.5], [25, 17.6])],
     maxKillsPerMinute: 20,
   },
   terraces2: {
@@ -4408,7 +4430,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...TWIN_FALLS.at(28.6, 10.9), quests: "terraces2" },
     trees: fieldTrees("terraces2", ["blossom"], TREES_TERRACES2),
-    streams: [streamDown(TWIN_FALLS, 10.5), streamDown(TWIN_FALLS, 19.5)],
+    streams: [streamDown(TWIN_FALLS, [11.6, 0], [11.6, 18]), streamDown(TWIN_FALLS, [20.6, 0], [20.6, 18])],
     maxKillsPerMinute: 20,
   },
   terraces3: {
@@ -4423,7 +4445,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...LANTERN_WALK.at(20.2, 22.4), quests: "terraces3" },
     trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
-    streams: [streamDown(LANTERN_WALK, 10)],
+    streams: [streamDown(LANTERN_WALK, [11.1, 0], [11.1, 27])],
     maxKillsPerMinute: 20,
   },
   terraces4: {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { CURVED, CURVED_DRAWING } from "../test/plainsCurvedMap";
 import { crossesItself, narrowWays, thinnestWall } from "../test/plainsMapShape";
-import { arrivalSpot, inBounds, PLAINS, PLAINS_MAPS, TREE_EDGE_CLEAR, TREE_TRUNK, treesOf, type PlainsMap } from "./plains";
+import { arrivalSpot, inBounds, PLAINS, PLAINS_MAPS, STREAM_WIDE, streamMiddle, TREE_EDGE_CLEAR, TREE_TRUNK, treesOf, type PlainsMap } from "./plains";
 import { canWalk, groundShare, isBlocked, isClearBy } from "./plainsGround";
 import { drawnLayout, type MapBox, type MapLayout, type Spot } from "./plainsLayout";
 import { isDungeonPlace } from "./world";
@@ -34,6 +34,13 @@ const blockedIn = (layout: MapLayout, box: MapBox) => {
   return null;
 };
 
+const waterIn = (stream: readonly Spot[]) => {
+  const water: Spot[] = [];
+  for (let { z } = stream[0]; z < stream[stream.length - 1].z; z += 0.1)
+    for (const off of [-1, -0.5, 0, 0.5, 1]) water.push({ x: (streamMiddle(stream, z) ?? NaN) + (off * STREAM_WIDE) / 2, z });
+  return water;
+};
+
 describe("every map's shape keeps the plan's rules (map-layouts.md, \"The shape tools\")", () => {
   test.each(PLAINS_MAPS)("%s: no way through narrower than 5 units, no wall thin enough to slip through", (map) => {
     expect(shapeFaults(PLAINS[map].layout)).toEqual([]);
@@ -49,14 +56,15 @@ describe("every map's shape keeps the plan's rules (map-layouts.md, \"The shape 
     }
   });
 
-  test.each(PLAINS_MAPS)("%s: every trunk and crystal stands clear of its walls, its tracks have none in them, and no curve cuts into its streams or its boss's ground", (map) => {
+  test.each(PLAINS_MAPS)("%s: every trunk and crystal stands clear of its walls, its tracks have none in them, and no wall cuts into its streams, nor a curve into its boss's ground", (map) => {
     const { layout, cave, tracks = [], streams = [], boss } = PLAINS[map];
     const round = (at: Spot, far: number) => Array.from({ length: 64 }, (_, i) => ({ x: at.x + far * Math.cos((i / 32) * Math.PI), z: at.z + far * Math.sin((i / 32) * Math.PI) }));
     for (const tree of treesOf(map)) for (const far of [1, 2, TREE_EDGE_CLEAR + TREE_TRUNK]) expect(round(tree, far).some((p) => isBlocked(layout, p)), tree.id).toBe(false);
     for (const crystal of cave?.crystals ?? []) expect(isClearBy(layout, crystal, TREE_TRUNK), crystal.id).toBe(true);
     for (const track of tracks) expect(blockedIn(layout, track)).toBeNull();
     const roundShapes = { ...layout, blocks: layout.blocks.filter((block) => block.shape !== "box") };
-    for (const box of [...streams, ...(boss?.keep ? [boss.keep] : [])]) expect(blockedIn(roundShapes, box)).toBeNull();
+    if (boss?.keep) expect(blockedIn(roundShapes, boss.keep)).toBeNull();
+    for (const stream of streams) expect(waterIn(stream).filter((p) => isBlocked(layout, p))).toEqual([]);
   });
 
   test.each(FIELDS.filter((map) => PLAINS[map].monsters.length > 0))("%s: 0.8 to 1.55 times the first map's ground", (map) => {

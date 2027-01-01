@@ -60,6 +60,19 @@ const pastEdges = (path, w, d) => {
   return [...out(path[0]), ...path, ...out(path.at(-1))];
 };
 
+export const STREAM_WIDE = 2.2;
+export const streamPath = (stream, px, py) => {
+  const bank = (bends, side) =>
+    bends.slice(1).map((to, i) => {
+      const from = bends[i];
+      const third = (to.z - from.z) / 3;
+      return `C${n(px(from.x + side))} ${n(py(from.z + third))} ${n(px(to.x + side))} ${n(py(to.z - third))} ${n(px(to.x + side))} ${n(py(to.z))}`;
+    }).join(" ");
+  const half = STREAM_WIDE / 2;
+  const up = [...stream].reverse();
+  return `M${n(px(stream[0].x - half))} ${n(py(stream[0].z))} ${bank(stream, -half)} L${n(px(up[0].x + half))} ${n(py(up[0].z))} ${bank(up, half)} Z`;
+};
+
 /**
  * The guide for `spec` (a PLAINS map: its layout, portals and signpost) as an SVG, with its width and height in
  * pixels. `drawing` is the same map in layouts.mjs, for what the layout doesn't hold: the road, and what each block is
@@ -95,6 +108,7 @@ export const guideSvg = (spec, drawing) => {
   // Every road's outline under every road, so a fork joins the road it leaves with no line across it.
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${n((PATH_WIDE + 0.15) * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${area.path}" stroke-width="${n(PATH_WIDE * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  for (const stream of spec.streams ?? []) parts.push(`<path d="${streamPath(stream, px, py)}" fill="${BLOCK_KINDS.water.fill}" stroke="${INK}" stroke-width="2"/>`);
   for (const { block: b, kind } of outlineFirst(blocks, kinds)) {
     const fill = BLOCK_KINDS[kind].fill;
     if (b.shape === "box") parts.push(`<rect x="${n(px(b.minX))}" y="${n(py(b.minZ))}" width="${n((b.maxX - b.minX) * PICTURE_SCALE.across)}" height="${n((b.maxZ - b.minZ) * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);
