@@ -1,3 +1,6 @@
+import { curveShape } from "./curveShape.mjs";
+
+const curves = curveShape();
 // Pick the clearings in world coordinates, before the browser draws the field.
 // One jittered site per cell keeps clusters apart and leaves the gates legible.
 export function trailSites(map, field, fire) {
@@ -21,7 +24,9 @@ export function trailSites(map, field, fire) {
         if (clear.some((p) => Math.hypot(p.x - x, p.z - z) < (p === fire || p === field.signpost ? 2.3 : 1.65))) continue;
         if (blocks.some((b) => b.shape === "box"
           ? x > b.minX - 1.25 && x < b.maxX + 1.25 && z > b.minZ - 1 && z < b.maxZ + 1
-          : ((x - b.x) / (b.rx + 1.4)) ** 2 + ((z - b.z) / (b.rz + 1.2)) ** 2 < 1)) continue;
+          : curves.isCurve(b)
+            ? curves.inside(b, x, z, 1.25)
+            : ((x - b.x) / (b.rx + 1.4)) ** 2 + ((z - b.z) / (b.rz + 1.2)) ** 2 < 1)) continue;
         sites.push({ x, z, angle: rand() * 0.9 - 0.45, size: 0.7 + 0.36 * rand() });
         break;
       }
@@ -180,50 +185,6 @@ export function installTrailArt() {
       line("#727547", 4, "M-58 5 q6 15 17 2 t22 11 M18 -4 q13 4 19 -13");
       place(43, 12, 0.1, 0.55, 0.56, shells);
     };
-    const tide = () => {
-      // A thin wet edge breaks up where the last wave soaked into the sand.
-      const shore = (a) => edges.minZ + 0.65 + Math.sin(a * 0.73) * 0.32 + Math.sin(a * 1.8) * 0.12;
-      for (let a = edges.minX; a < edges.maxX;) {
-        const end = Math.min(a + 1.6 + rand() * 4, edges.maxX);
-        const path = new Path2D();
-        path.moveTo(x(a), y(shore(a)));
-        for (let t = a; t < end; t += 0.06) path.lineTo(x(t), y(shore(t)));
-        const foam = c.createLinearGradient(x(a), 0, x(end), 0);
-        foam.addColorStop(0, "#fff9da00");
-        foam.addColorStop(0.42, "#fff9dad9");
-        foam.addColorStop(1, "#fff9da00");
-        c.strokeStyle = foam;
-        c.lineWidth = 2 + rand() * 3;
-        c.stroke(path);
-        path.lineTo(x(end), y(edges.minZ));
-        path.lineTo(x(a), y(edges.minZ));
-        const sand = c.createLinearGradient(x(a), 0, x(end), 0);
-        sand.addColorStop(0, "#a4624200");
-        sand.addColorStop(0.5, "#a4624255");
-        sand.addColorStop(1, "#a4624200");
-        c.fillStyle = sand;
-        c.fill(path);
-        a = end + rand() * 0.7;
-      }
-    };
-    const reef = (width, height) => {
-      c.fillStyle = wash(height, "#35969b", "#15879a", "#6bdbcb");
-      c.fillRect(0, 0, width, height);
-      for (let i = 0; i < 28; i++) {
-        const a = rand() * width;
-        const b = rand() * height;
-        oval(a, b, rand() * 23 + 7, 3, "#ccfff691", -0.08);
-      }
-      for (let a = 0; a < width + 15; a += 27) {
-        const b = 10 + rand() * height * 0.45;
-        place(a, b, 0.2 - rand() * 0.4, 1, 1, () => {
-          fill("#405466", "M-28 12 L-18 -14 8 -21 29 -4 21 21 -11 27Z");
-          fill("#8f7773", "M-28 12 L-18 -14 8 -21 10 8 -12 17Z");
-          fill("#efbf85", "M-19 -10 L-12 -16 8 -21 22 -10 6 -7Z");
-          line("#f6ffffce", 3, "M-16 27 Q-1 33 15 24 L26 26");
-        });
-      }
-    };
     const heather = () => {
       const bend = 0.15 + rand() * 0.48;
       const width = 19 + rand() * 12;
@@ -380,7 +341,6 @@ export function installTrailArt() {
       });
     };
     c.save();
-    if (region === "beach") tide();
     const motifs = {
       forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
@@ -417,7 +377,7 @@ export function installTrailArt() {
       });
     }
     if (region === "outpost") camp();
-    for (const block of blocks) {
+    for (const block of blocks.filter((b) => !globalThis.curves.isCurve(b))) {
       const round = block.shape === "oval";
       const a = x(round ? block.x - block.rx : block.minX);
       const b = y(round ? block.z - block.rz : block.minZ);
@@ -430,9 +390,6 @@ export function installTrailArt() {
       else c.rect(0, 0, width, height);
       c.clip();
       if (region === "forest") forestWall(width, height, round);
-      else if (region === "beach") {
-        if (!round) reef(width, height);
-      }
       else if (region === "highlands") terrace(width, height, a, b);
       else if (!round) mesa(width, height);
       else {

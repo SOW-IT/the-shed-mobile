@@ -20,8 +20,8 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-map-layouts";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-/** Tall enough for the camera's largest scale, and as wide as The Beach 1's 36 units and its art's edges at 84 px a unit. */
-const WHOLE_MAP = { width: 3200, height: 1300 };
+/** Tall enough for the camera's largest scale, and as wide as The Beach 1's 37 units and its art's edges at 84 px a unit. */
+const WHOLE_MAP = { width: 3300, height: 1300 };
 /** shared/plainsLayout.ts's PICTURE_SCALE: the ground is squashed this much front to back. */
 const TILT = 768 / 21.6 / (1376 / 24);
 /** The maps redrawn so far, with how many blocks each was drawn with. */
@@ -32,8 +32,8 @@ export const NEAR_MAPS = [
   { map: "forest1", title: "The Forest 1", blocks: 2 },
   { map: "forest2", title: "The Forest 2", blocks: 2 },
   { map: "forest3", title: "The Forest 3", blocks: 2 },
-  { map: "beach1", title: "The Beach 1", blocks: 1 },
-  { map: "beach2", title: "The Beach 2", blocks: 2 },
+  { map: "beach1", title: "The Beach 1", blocks: 2 },
+  { map: "beach2", title: "The Beach 2", blocks: 1 },
   { map: "highlands1", title: "The Highlands 1", blocks: 2 },
   { map: "highlands2", title: "The Highlands 2", blocks: 4 },
   { map: "highlands3", title: "The Highlands 3", blocks: 1 },

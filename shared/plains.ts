@@ -3568,7 +3568,8 @@ export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP
 export const STREAM_PACE = 0.7;
 const inStream = (map: PlainsMap, p: Spot, bank = 0) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX - bank && p.x <= stream.maxX + bank && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
 /** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
-export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4);
+const BARE_SHORE = 0.8;
+export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
 /**
  * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
  * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
@@ -3642,14 +3643,21 @@ const GREAT_TREE = drawnLayout({
   outline: [[0, 11], [1.4, 8.4], [1.7, 6.2], [1.9, 4.1], [2.8, 2.3], [4.2, 1.6], [5.8, 0.4], [7, 0], [12, 0], [17, 0], [21.4, 1], [25.2, 1.2], [27.5, 3.6], [27.2, 6.8], [25.4, 8.6], [23.6, 10.2], [23.1, 12.8], [23.9, 15], [26.6, 15.8], [28.3, 18.2], [27.8, 21.4], [24.9, 22.9], [20.6, 22.5], [17.6, 24], [12.4, 24], [9.6, 23.2], [6.2, 23.3], [3.2, 21.4], [2.2, 18.3], [0, 16]],
   curves: [[[7.7, 12.6], [8, 11.3], [9.3, 9.7], [10.9, 8.4], [12.8, 7.9], [14.8, 8.3], [16.4, 9.5], [17.6, 11.2], [17.9, 12.6], [17.3, 14.4], [17.1, 16.2], [15.6, 17.9], [12.8, 18.2], [10, 17.9], [8.5, 16.2], [8.3, 14.4]]],
 });
-/**
- * The rock pool sits on the shore line, so there is no 2-unit slot between it and the sea (map-layouts.md: no way
- * through under 5). It runs 0.2 past the bottom edge: an oval's rim is open ground, so one that only touched the edge
- * let you walk along the edge behind it (CodeRabbit on #945).
- */
-const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
-/** The inlet, above and below the 5-unit bridge to the islet. */
-const SANDBAR = drawnLayout({ round: 2, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
+const LONG_SHORE = drawnLayout({
+  round: 2,
+  w: 37,
+  d: 14,
+  crowd: 1.07,
+  outline: [[0, 2.4], [0.5, 0], [5.3, 0], [7.7, 0.5], [9.1, 2.3], [10.1, 4.8], [12.2, 6.3], [15.3, 6.3], [17.2, 4.9], [18.2, 2.5], [19.9, 0.6], [22.4, 0], [28.8, 0], [31.7, 0.8], [34.1, 2.5], [35.8, 3.1], [37, 3.5], [37, 8.4], [35.7, 8.9], [35, 10.7], [32.7, 12.2], [30, 11.8], [28.4, 10], [26.7, 7.9], [24.1, 7.3], [21.7, 8.2], [20.6, 10.2], [19, 12.5], [16.2, 13.6], [13.3, 12.6], [10.9, 11.3], [8.2, 11.6], [5.1, 12.3], [2.5, 11.3], [1.4, 8.8], [1.9, 5.7], [1.3, 3.9]],
+  curves: [[[22.3, 9.2], [22, 8], [22.8, 7.1], [24.4, 6.3], [26.2, 6.6], [27.3, 7.9], [27.2, 9.2], [25.9, 10.1], [23.6, 10.2]]],
+});
+const SANDBAR = drawnLayout({
+  round: 3,
+  w: 36,
+  d: 14,
+  crowd: 1.02,
+  outline: [[0, 2.2], [2, 0.7], [5, 0], [9, 0], [11.4, 1.5], [11.7, 4], [11.2, 5.8], [12.6, 7], [15.4, 6.8], [18, 5.9], [20, 6.1], [21.4, 5.3], [21.7, 3], [23.4, 0.9], [26.4, 0], [30.8, 0], [33.9, 1.7], [35.2, 3.7], [33.9, 5.8], [35, 8.1], [33.2, 10.9], [29.6, 12], [26.2, 11.2], [24.2, 10.8], [22.8, 12.1], [19.9, 13.5], [17.5, 12.9], [14.8, 14], [11.9, 13.1], [9, 11.5], [7.2, 9.1], [5.3, 7.8], [2.4, 8.2], [0, 7.4]],
+});
 /**
  * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
  * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
@@ -3848,13 +3856,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LONG_SHORE.layout,
     recommended: [13, 14],
     monsters: ["crab", "crab", "pig"],
-    start: LONG_SHORE.at(4, 2.8),
+    start: LONG_SHORE.at(3.8, 3.2),
     portals: [
       { to: "forest1", ...LONG_SHORE.at(2.6, 0.6), side: "N", title: "The Forest 1" },
-      { to: "beach2", ...LONG_SHORE.at(35.2, 5), side: "E", title: "The Beach 2" },
+      { to: "beach2", ...LONG_SHORE.at(36.2, 6), side: "E", title: "The Beach 2" },
     ],
-    signpost: { ...LONG_SHORE.at(6, 5), quests: "beach1" },
-    trees: fieldTrees("beach1", ["palm"], [[-9.2, -3.6], [13.4, -1.6], [2.2, -4], [-3.4, -1.6], [7.6, -1.8]]),
+    signpost: { ...LONG_SHORE.at(6.7, 4.4), quests: "beach1" },
+    trees: fieldTrees("beach1", ["palm"], [[-13.35, 0.65], [-2.6, 1.95], [3.45, -4.5], [9.8, -4.3], [13.1, 0.35]]),
     alone: 5,
     maxKillsPerMinute: 20,
   },
@@ -3863,10 +3871,11 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: SANDBAR.layout,
     recommended: [15, 16],
     monsters: ["ribboned-pig", "ribboned-pig", "lobster"],
-    start: SANDBAR.at(2.5, 5),
-    portals: [{ to: "beach1", ...SANDBAR.at(0.8, 5), side: "W", title: "The Beach 1" }],
-    signpost: { ...SANDBAR.at(3.6, 2.8), quests: "beach2" },
-    trees: fieldTrees("beach2", ["palm"], [[-12, -2.2], [13.4, -4.4], [0.8, -1.6], [-5.6, -2.4], [-2, -4.4]]),
+    start: SANDBAR.at(2.6, 4.8),
+    portals: [{ to: "beach1", ...SANDBAR.at(0.8, 4.8), side: "W", title: "The Beach 1" }],
+    signpost: { ...SANDBAR.at(4.2, 2.4), quests: "beach2" },
+    trees: fieldTrees("beach2", ["palm"], [[-9.8, -4.4], [-3.1, 2.4], [7.6, -3.6], [12.2, -4.1], [11.4, 0.3]]),
+    alone: 5,
     maxKillsPerMinute: 20,
   },
   highlands1: {
