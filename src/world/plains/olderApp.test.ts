@@ -20,7 +20,7 @@ vi.mock("../effects", () => ({ playEffect: () => undefined, preloadEffects: () =
 const LOOK = randomLook(() => 0.5);
 const NEW_MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"] as const;
 const NEW_GATES = [["outpost", "terraces1"], ["mountains2", "terraces4"]] as const;
-const ROUNDS_OUT: Partial<Record<PlainsMap, number>> = { outpost: 1, mountains2: 2 };
+const ROUNDS_OUT: Partial<Record<PlainsMap, number>> = { outpost: 1, mountains2: 3 };
 
 let leave: (() => void)[] = [];
 let room: PlainsRoom<string>;
@@ -211,7 +211,7 @@ describe("an app from before The Cloudtop 2 and 3, with The Cloudtop up from The
   });
 
   test("isn't turned away from The Cloudtop 1, The Metro 3 or The Mountains 1: their rounds are the ones it draws", () => {
-    expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([1, 1, 2]);
+    expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([1, 1, 3]);
   });
 
   test("hears someone on The Cloudtop 2 or 3 as being elsewhere, and a home left from there opens on the Garden", async () => {

@@ -4066,7 +4066,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     snow: snowPatches([[5.9, -5.5, 2.6, 1.3], [8.9, 5.6, 2, 1.3]]),
     maxKillsPerMinute: 20,
     // It wakes in the middle of its shelf and keeps to it: the pass, with all three gates, is the hunters'.
-    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(11.1, 0).x, maxX: SUMMIT_SHELF.at(23.5, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z }, doorGap: 1.6, door: "W", hall: { minX: SUMMIT_SHELF.at(11.1, 0).x, maxX: SUMMIT_SHELF.at(29, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z } },
+    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(11, 0).x, maxX: SUMMIT_SHELF.at(23.5, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z }, doorGap: 1.6, door: "W", hall: { minX: SUMMIT_SHELF.at(11, 0).x, maxX: SUMMIT_SHELF.at(29, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z } },
   },
   desert1: {
     title: "The Desert 1",

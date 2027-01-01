@@ -232,7 +232,7 @@ describe("the Great Yeti's avalanche: lanes of boulders with a warning mark firs
 
   test("three lanes across the field, one on whoever it chases, and none off the map", () => {
     expect(avalancheLanes(avalanche, { to: { x: 0, z: 0 } }, "mountains3")).toEqual([-3.4, 0, 3.4]);
-    expect(avalancheLanes(avalanche, { to: { x: 10, z: 0 } }, "mountains3")).toEqual([6.6, 10]);
+    expect(avalancheLanes(avalanche, { to: { x: 8.4, z: 0 } }, "mountains3")).toEqual([5, 8.4]);
     expect(boulderZ(0, "mountains3")).toBe(FIELD_TOP);
     expect(boulderZ(1, "mountains3")).toBeGreaterThan(9);
   });

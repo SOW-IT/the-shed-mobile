@@ -23,8 +23,9 @@
 export const LOOKS = {
   snowyDusk: {
     prefix: "",
-    fields: { "field-mountains-3": {} },
+    fields: { "field-mountains-3": { own: true, walls: 0.22, haze: 0.4, veil: 0.16, quiet: 0.2, from: 0.1, bend: 1.9, rich: 1.05, gateFrom: 90 } },
     ground: { grade: 0.94, dim: 0.74, quiet: 0.62, haze: 0.8, ramp: ["#101c4a", "#3459a6", "#b4d3fb"], air: "#86aae0", warm: "#ffc266", keep: 0.3, warmFrom: 0, gateFrom: 205, ice: 0.7, from: 0.35, bend: 2.1, rich: 1, sunny: ["rgba(255,214,160,0.3)", "rgba(10,16,52,0.5)"] },
+    pools: { spots: [{ x: 12.3, z: -5.4, reach: 4.6, colour: "#ff8a1c", share: 0.42 }, { x: 12.9, z: -6.1, reach: 2, colour: "#ffc45c", share: 0.2, unlit: 0.66 }] },
     sprite: { rim: 1, cool: 0.38, shade: "#24408c", sun: "#ffdca0" },
     standing: ["eagle", "eagle-flying", "yeti", "great-yeti", "snow-penguin", "snowman", "snow-fox", "snow-yak"],
     dying: ["eagle-dying", "yeti-dying", "great-yeti-dying", "snow-penguin-dying", "snowman-dying", "snow-fox-dying", "snow-yak-dying"],

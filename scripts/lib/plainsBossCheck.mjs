@@ -84,7 +84,7 @@ const QUIET_FRAMES = 6;
 // golem-king's and 7 of the crystal-spider's CI failures, 13 to 16 Dec).
 export const BOSS_KEEPS = {
   ruins3: { minX: 3, maxX: 16.25, minZ: -3, maxZ: 6.5 },
-  mountains3: { minX: -4, maxX: 13, minZ: -8, maxZ: 10 },
+  mountains3: { minX: -3.5, maxX: 9, minZ: -8, maxZ: 10 },
   caverns4: { minX: -17, maxX: 2, minZ: -8, maxZ: 12 },
 };
 // How far inside its ground (and the fence) a step away must land: a step at walking speed covers about 0.3, and a

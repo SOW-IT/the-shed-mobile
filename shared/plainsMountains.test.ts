@@ -14,6 +14,7 @@ import {
   GATE_SPOTS,
   GREAT_YETI_BANNER,
   GREAT_YETI_KIND,
+  inBounds,
   isBossKind,
   isPlainsMap,
   levelToEnter,
@@ -44,6 +45,7 @@ import {
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
+import { isBlocked } from "./plainsGround";
 import { upgradeFrom } from "./plainsJobs";
 import { isPlace, WALK_SPEED } from "./world";
 import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
@@ -335,7 +337,7 @@ describe("the eagle circles a little further out than the hawk", () => {
 
   test("landed on someone in a corner of the field, it still climbs away before it dives again (CodeRabbit on #877)", () => {
     if (!eagle) throw new Error("expected a dive");
-    const corner = { x: PLAINS.mountains2.layout.edges.maxX, z: PLAINS.mountains2.layout.edges.maxZ };
+    const corner = inBounds({ x: PLAINS.mountains2.layout.edges.maxX, z: PLAINS.mountains2.layout.edges.maxZ }, "mountains2");
     const m = monster("eagle", corner, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 1000, restUntil: 0 });
     const field = fieldWith("mountains2", [{ id: "target", at: corner }], [m]);
     field.fighters.target.hp = 100_000;
@@ -466,9 +468,7 @@ describe("the Great Yeti (Q7, Q16)", () => {
     const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
     const at = PLAINS.mountains3.boss?.at ?? { x: NaN, z: NaN };
     // Its ground starts at the east face of the pass's cliff (the two rock blocks either side of the gap).
-    const cliffs = PLAINS.mountains3.layout.blocks.filter((b) => b.shape === "box");
-    expect(cliffs).toHaveLength(2);
-    for (const cliff of cliffs) expect(cliff.shape === "box" && cliff.maxX).toBe(keep.minX);
+    for (const z of [keep.minZ + 1, keep.maxZ - 1]) expect([keep.minX - 1, keep.minX + 0.1].map((x) => isBlocked(PLAINS.mountains3.layout, { x, z }))).toEqual([true, false]);
     expect([at.x > keep.minX, at.x < keep.maxX, at.z > keep.minZ, at.z < keep.maxZ]).toEqual([true, true, true, true]);
     // Every gate is in the pass, off its shelf.
     for (const gate of PLAINS.mountains3.portals) expect(gate.x).toBeLessThan(keep.minX);
@@ -500,7 +500,7 @@ describe("the Great Yeti (Q7, Q16)", () => {
     const field = newField("mountains3", START, 7);
     // In the pass, level with the gap: once the Yeti stands at its cliff face they are 5.5 off, in reach of both.
     const spot = { x: keep.minX - 5.5, z: at.z };
-    for (const cliff of PLAINS.mountains3.layout.blocks) expect(cliff.shape === "box" && spot.x < cliff.minX).toBe(true);
+    expect([spot.z, PLAINS.mountains3.layout.edges.minZ + 1, PLAINS.mountains3.layout.edges.maxZ - 1].map((z) => isBlocked(PLAINS.mountains3.layout, { x: keep.minX - 1.5, z }))).toEqual([false, true, true]);
     addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, spot, START));
     field.fighters.a.hp = 1e9;
     advance(field, (field.bossAt ?? 0) + STEP_MS);

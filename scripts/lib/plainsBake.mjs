@@ -355,13 +355,13 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });
   for (const patch of snow) {
     const [mid, level, rx, ry] = [x(patch.x), y(patch.z), unit * patch.rx, deep * patch.rz];
-    const lumps = Array.from({ length: 11 }, () => 0.93 + random() * 0.07);
+    const waves = [[2, 0.05], [5, 0.04], [9, 0.025]].map(([count, tall]) => [count, tall, random() * 6.3]);
     const rim = (grow, down = 0) => {
       c.beginPath();
-      for (let i = 0; i <= 176; i++) {
-        const [at, turn] = [i / 16, (i / 88) * Math.PI];
-        const swell = (lumps[Math.floor(at) % 11] * (1 - (at % 1)) + lumps[(Math.floor(at) + 1) % 11] * (at % 1)) + 0.05 * Math.abs(Math.sin(at * Math.PI)) - 0.04;
-        c.lineTo(mid + Math.cos(turn) * rx * swell * grow, level + down + Math.sin(turn) * ry * swell * grow);
+      for (let i = 0; i < 176; i++) {
+        const turn = (i / 88) * Math.PI;
+        const reach = waves.reduce((sum, [count, tall, from]) => sum - tall * (0.5 + 0.5 * Math.sin(count * turn + from)), 1) * grow;
+        c.lineTo(mid + Math.cos(turn) * rx * reach, level + down + Math.sin(turn) * ry * reach);
       }
       c.closePath();
     };
@@ -377,20 +377,17 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
     for (const [at, colour] of [[0, "#ffffff"], [0.55, "#fbfdff"], [0.8, "#dbe8fa"], [1, "#a9c0e6"]]) bank.addColorStop(at, colour);
     c.fillStyle = bank;
     c.fillRect(mid - rx * 1.1, level - ry * 1.1, rx * 2.2, ry * 2.2);
-    c.lineCap = "round";
-    for (let i = 0; i < 5; i++) {
-      const a = mid + rx * ((i + 0.5) / 2.5 - 1) * 0.8;
-      const b = level + ry * (0.5 * random() - 0.2);
-      const long = rx * (0.24 + 0.14 * random());
-      for (const [tint, wide, lift] of [["#8eabdc70", 0.16, 0.07], ["#ffffff", 0.1, 0]]) {
-        c.filter = `blur(${unit * 0.025}px)`;
-        c.strokeStyle = tint;
-        c.lineWidth = deep * wide;
-        c.beginPath();
-        c.moveTo(a - long, b + deep * lift);
-        c.quadraticCurveTo(a - long * 0.2, b - ry * 0.34 + deep * lift, a + long, b + deep * (lift + 0.04));
-        c.stroke();
-      }
+    for (const [left, right, crest, foot] of [[-0.95, 0.35, -0.62, 0.05], [-0.3, 1, -0.2, 0.5], [-0.8, 0.55, 0.2, 0.95]]) {
+      const [from, to, top, low] = [mid + left * rx, mid + right * rx, level + (crest + 0.1 * random()) * ry, level + foot * ry];
+      const lee = c.createLinearGradient(0, top, 0, low);
+      for (const [at, colour] of [[0, "#8fb0e4d0"], [0.4, "#b9cff060"], [1, "#dbe8fa00"]]) lee.addColorStop(at, colour);
+      c.fillStyle = lee;
+      c.beginPath();
+      c.moveTo(from, low);
+      c.bezierCurveTo(from + 0.25 * (to - from), top + 0.1 * ry, from + 0.5 * (to - from), top - 0.16 * ry, from + 0.68 * (to - from), top + 0.1 * ry);
+      c.quadraticCurveTo(from + 0.86 * (to - from), top + 0.42 * ry, to, low);
+      c.closePath();
+      c.fill();
     }
     c.restore();
   }
