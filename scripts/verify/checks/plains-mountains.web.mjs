@@ -84,7 +84,7 @@ try {
   // The Mountains lead on to The Desert (Daniel, 10 Dec).
   await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
   await expect(page, "The Mountains 3 has no shut gate", (await page.getByTestId("plains-minimap-shut").count()) === 0);
-  // Sample both drifts in the actual field image. The summit shelf runs from (-13.6,-12) to (13.6,10.3).
+  // Sample both drifts in the actual field image. The summit shelf runs from (-15.1,-12) to (15.1,10.3).
   const drifts = await page.getByTestId("plains-field-art").locator("img").evaluate(async (img) => {
     await img.decode();
     const canvas = document.createElement("canvas");
@@ -92,8 +92,8 @@ try {
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    const red = (z) => ctx.getImageData((8 + 13.6) * canvas.width / 27.2, (z + 12) * canvas.height / 22.3, 1, 1).data[0];
-    return [-5.4, 7.4].map((z) => red(z - 0.3) - red(z + 1.26));
+    const red = (x, z) => ctx.getImageData((x + 15.1) * canvas.width / 30.2, (z + 12) * canvas.height / 22.3, 1, 1).data[0];
+    return [[5.9, -5.5], [8.9, 5.6]].map(([x, z]) => red(x, z - 0.8) - red(x, z + 1.35));
   });
   await expect(page, "both Great Yeti shelf drifts have a bright crest above their blue lip", drifts.every((contrast) => contrast > 35));
   await snowBlows(page, "mountains3", "far");

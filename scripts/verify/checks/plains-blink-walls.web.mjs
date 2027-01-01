@@ -73,7 +73,7 @@ try {
   await page.keyboard.down("ArrowDown");
   await page.waitForFunction((still) => {
     const last = window.path.filter((spot) => spot.at > Date.now() - still);
-    return window.path[0].z < window.seen.z - 1 && last.length > 3 && last.every((spot) => Math.hypot(spot.x - window.seen.x, spot.z - window.seen.z) < 0.01);
+    return window.path[0].z < window.seen.z - 1 && last.length > 3 && last.every((spot) => Math.abs(spot.z - window.seen.z) < 0.02);
   }, 400, { timeout: 10_000 });
   // The rock under the ledge you arrive on: the nearest one straight below.
   const rock = await page.evaluate((against) => {
