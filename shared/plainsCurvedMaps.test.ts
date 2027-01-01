@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { inBounds, PLAINS, walkStep, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 
-const CURVED = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "outpost", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp"] as const satisfies readonly PlainsMap[];
+const CURVED = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "outpost", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "cloudtop", "cloudtop2", "cloudtop3"] as const satisfies readonly PlainsMap[];
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const WAYS = Array.from({ length: 16 }, (_, i) => ({ x: Math.sin((i * Math.PI) / 8), z: Math.cos((i * Math.PI) / 8) }));
 
