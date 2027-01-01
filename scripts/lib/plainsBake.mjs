@@ -33,7 +33,7 @@ const grades = {
 };
 
 const DUNGEONS = ["temple", "cellar", "quarry"];
-export const litField = (map, name) => (DUNGEONS.includes(map) ? name.replace(".jpg", ".webp") : name);
+const litField = (map, name) => (DUNGEONS.includes(map) ? name.replace(".jpg", ".webp") : name);
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 
