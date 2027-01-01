@@ -5289,9 +5289,9 @@ Three maps, each a sheet of separate rooms. Monsters, waves, health, rewards and
 | The Café Cellar 2 | a round-ended keg cellar | 0.92 |
 | The Café Cellar, the hall | a round tasting room under a copper coffee roaster, the cat asleep on it | 0.91 |
 | The Dark Quarry 1 | cut in three steps, with a crane and a scaffold | 0.92 |
-| The Dark Quarry 2 | three drill bores, the drill still in the middle one | 0.96 |
+| The Dark Quarry 2 | three drill bores, the drill still in the middle one | 0.95 |
 | The Dark Quarry 3 | pointed bays between seams of glowing crystal | 0.92 |
-| The Dark Quarry, the hall | the stepped floor of the pit, under a giant ammonite half cut from the rock | 0.88 |
+| The Dark Quarry, the hall | the stepped floor of the pit, under a giant ammonite half cut from the rock | 0.87 |
 
 - **How rooms are kept apart.** A layout has one outline, so it runs through all the rooms of a sheet by narrow passages, and a curve (a
   plug) fills each passage from room to room. Where a plug shows in a wall it is painted as a shut door, a boarded mine or a stone face.
