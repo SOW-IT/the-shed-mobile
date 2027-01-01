@@ -79,7 +79,7 @@ Six additions. Each map then becomes data: `PLAINS[map].layout`.
 
 Paths stay paint. A fork or a loop is drawn, and trunks and snow keep off it, but walking on it does nothing.
 
-**Rules every layout keeps** (each becomes a unit test over all 21 maps):
+**Rules every layout keeps** (unit tests over every map, `shared/plainsMapShapes.test.ts`):
 
 - No way through narrower than 5 units, and no room smaller than 8 by 8. A bull's charge, a push and two people
   passing all need the room.
@@ -95,6 +95,34 @@ Paths stay paint. A fork or a loop is drawn, and trunks and snow keep off it, bu
 fence along the top of every map and the sky above it. The tilted view, the camera's scale, trees as sprites, deep
 snow. What is saved (a fighter's place is a map, never a spot). The wire, apart from one number in the hello (below).
 No schema change and no native change.
+
+## Drawing a curved map
+
+A map's ground can be any closed shape, and so can what stands on it. `drawnLayout` (`shared/plainsLayout.ts`) takes
+both as points in the drawing's units, from the top left corner, and smooths them into a curve through every point:
+
+```ts
+const GLADE = drawnLayout({
+  round: 2,
+  w: 32,
+  d: 18,
+  outline: [[0, 5], [3, 0], [12, 0], [16, 3], [21, 0], [29, 0], [32, 5], [28, 11], [32, 18], [16, 18], [2, 18], [4, 11]],
+  curves: [[[13, 9], [16, 8], [19, 9.5], [18, 12], [14.5, 12]]],
+});
+```
+
+- `outline` is the ground you can walk on; everything outside it is solid. Leave it out for a rectangle.
+- `curves` are solid, as `boxes` and `ovals` are, and mix with them freely.
+- A point on the map's edge runs on past it, so the ground (or the rock) is flat against the edge there. Put two or
+  three points along the fence and the bottom, and one either side of a gate.
+- Points can go either way round and turn inwards. Two close together make a tight corner; 8 to 18 are enough.
+- Raise `round` whenever the shape changes.
+
+In `map-layouts/layouts.mjs` the same map has `outline: { kind, points }` and `curves: [{ kind, points }]`, where
+`kind` is one of `BLOCK_KINDS`. The plan's pictures, the guides, the stand-ins and the lighting bake all draw from it.
+
+`shared/plainsMapShapes.test.ts` holds every map to the rules above, and says where a way is narrower than 5 units, a
+wall is thinner than 1, a shape crosses itself, or a gate, signpost, start or boss can't be walked to.
 
 ## The 21 layouts
 

@@ -3,6 +3,10 @@
 // composition" and the painted cliff, hedge or pond lands where the game's block is. scripts/plains-field-guide.mjs
 // draws it to a PNG; plainsFieldGuide.test.mjs fails when a layout changes and its guide hasn't been drawn again.
 import { AREAS, BLOCK_KINDS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
+import { curveShape } from "./curveShape.mjs";
+import { kindsOf } from "./drawnMap.mjs";
+
+const curves = curveShape();
 
 /** Pixels a unit across and down, as shared/plainsLayout.ts's PICTURE_SCALE: every field picture has the same. */
 export const PICTURE_SCALE = { across: 1376 / 24, down: 768 / 21.6 };
@@ -69,7 +73,7 @@ const pastEdges = (path, w, d) => {
 export const fieldPlan = (spec, drawing) => {
   const { art, edges, blocks } = spec.layout;
   if (Math.abs(edges.maxX - edges.minX - drawing.w) > TOUCHING || Math.abs(edges.maxZ - edges.minZ - drawing.d) > TOUCHING) throw new Error(`${drawing.id}: the drawing is ${drawing.w} by ${drawing.d} and the layout isn't`);
-  const kinds = [...drawing.blocks, ...drawing.ovals.filter((o) => o.kind !== "snow")].map((b) => b.kind);
+  const kinds = kindsOf(drawing);
   if (kinds.length !== blocks.length) throw new Error(`${drawing.id}: the drawing has ${kinds.length} blocks and the layout ${blocks.length}`);
   const width = Math.round((art.maxX - art.minX) * PICTURE_SCALE.across);
   const height = Math.round((art.maxZ - art.minZ) * PICTURE_SCALE.down);
@@ -94,6 +98,7 @@ export const guideSvg = (spec, drawing) => {
   blocks.forEach((b, i) => {
     const fill = BLOCK_KINDS[kinds[i]].fill;
     if (b.shape === "box") parts.push(`<rect x="${n(px(b.minX))}" y="${n(py(b.minZ))}" width="${n((b.maxX - b.minX) * PICTURE_SCALE.across)}" height="${n((b.maxZ - b.minZ) * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);
+    else if (curves.isCurve(b)) parts.push(`<path d="${curves.path(b, px, py)}" fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`);
     else parts.push(`<ellipse cx="${n(px(b.x))}" cy="${n(py(b.z))}" rx="${n(b.rx * PICTURE_SCALE.across)}" ry="${n(b.rz * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);
   });
   for (const gate of spec.portals) parts.push(`<ellipse cx="${n(px(gate.x))}" cy="${n(py(gate.z))}" rx="${n(PAD * PICTURE_SCALE.across)}" ry="${n(PAD * PICTURE_SCALE.down)}" fill="none" stroke="${GATE}" stroke-width="5"/>`);

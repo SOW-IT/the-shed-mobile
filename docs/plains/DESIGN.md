@@ -4933,3 +4933,17 @@ EXP is before `killExpShare`, as in `monsterExp`.
   bead read as a tyre and became a glazed bead.
 - **Light**: lit bodies `forest-squirrel`, `ruins-ushabti`, `alpine-ptarmigan` and `snow-yak` (The Mountains 3's look
   has no prefix). Files: 8 (4 sheets, 4 lit bodies); the update estimate is 922 for iOS.
+
+## Curved maps as built (1 Jan 2027, `feat/plains-map-shapes`)
+
+Daniel: "go through each map and update the map so it's not just rectangle walls but dynamic and make the maps not just
+rectangles as well". This is the groundwork: a map's outline and its blocks can be any closed curve. No map uses it yet;
+each area's maps are redrawn in their own PR. How to draw one is in
+[`plans/map-layouts.md`](./plans/map-layouts.md#drawing-a-curved-map).
+
+- A curve is a loop of points (`shared/plainsCurve.ts`), smoothed once when the layout is made and close enough together
+  to look round. The outline is a block like any other whose solid side is the outside, so walking, sliding, lunges,
+  spawns and the way round all treat it as one more wall. A map's `edges` are still the box it fits in.
+- You slide along a curve and come to rest where it stops you: a step never carries you back the way you came.
+- The way round turns only at the corners that stick out, one for about every 60 degrees of bend.
+- Rectangles, ovals and maps without an outline walk exactly as they did.

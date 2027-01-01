@@ -6,6 +6,9 @@ import { installTrailArt, trailSites } from "./trailArt.mjs";
 import { installAreaArt } from "./areaArt.mjs";
 import { GROUNDS, installGroundArt, PONDS } from "./groundArt.mjs";
 import { installShadowArt, shadowsOn } from "./shadowArt.mjs";
+import { curveShape } from "./curveShape.mjs";
+import { kindsOf } from "./drawnMap.mjs";
+import { LAYOUTS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
 import { PNG } from "pngjs";
 import { runnerImport } from "vite";
 
@@ -50,6 +53,8 @@ async function fieldHashes(page) {
     const art = field.layout.art;
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && plantGrows(map, p) && p.z > field.layout.edges.minZ - 0.6) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
+    const drawing = field.layout.blocks.some(curveShape().isCurve) ? LAYOUTS.find(({ id }) => id === map) : undefined;
+    const kinds = drawing && kindsOf(drawing);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
       trails: ["forest", "beach", "highlands", "outpost", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
@@ -63,7 +68,7 @@ async function fieldHashes(page) {
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
-      ground: GROUNDS[region], horizonZ: field.layout.edges.minZ - 0.8, pond: PONDS.includes(map),
+      ground: GROUNDS[region], kinds, horizonZ: field.layout.edges.minZ - 0.8, pond: PONDS.includes(map),
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
@@ -89,7 +94,7 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs", "shadowArt.mjs", "groundArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs", "shadowArt.mjs", "groundArt.mjs", "curveShape.mjs", "drawnMap.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
     sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
@@ -114,6 +119,7 @@ function warmStone() {
 }
 
 export async function bake(page) {
+  await page.evaluate(`globalThis.curves = (${curveShape})()`);
   await page.evaluate(installAreaArt);
   await page.evaluate(installTrailArt);
   await page.evaluate(installShadowArt);
@@ -130,7 +136,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, horizonZ, pond, portals, trees, snow, fire }) {
+async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, pond, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -282,7 +288,9 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
         if (px - rx < edges.minX || px + rx > edges.maxX || pz - rz < edges.minZ || pz + rz > edges.maxZ) return false;
         return !blocks.some((block) => block.shape === "box"
           ? px + rx >= block.minX && px - rx <= block.maxX && pz + rz >= block.minZ && pz - rz <= block.maxZ
-          : Math.abs(px - block.x) <= block.rx + rx && Math.abs(pz - block.z) <= block.rz + rz);
+          : globalThis.curves.isCurve(block)
+            ? globalThis.curves.inside(block, px, pz, Math.max(rx, rz))
+            : Math.abs(px - block.x) <= block.rx + rx && Math.abs(pz - block.z) <= block.rz + rz);
       };
       // Broken rings where drips land on the damp stone.
       for (let i = 0; i < 19; i++) {
@@ -336,10 +344,11 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
-  if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
-  if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
+  if (trails) globalThis.paintTrails({ c, region, map, ...trails, kinds, x, y, unit, deep, oval, pool });
+  if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, kinds, x, y, unit, deep });
   if (region === "beach") globalThis.paintSea({ c, w, shore: y(horizonZ), deep, unit, seed: place });
-  if (pond) globalThis.paintPonds({ c, blocks: shadows.blocks, x, y, unit, deep, seed: place });
+  const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));
+  if (ponds.length > 0) globalThis.paintPonds({ c, ponds, x, y, unit, deep, seed: place });
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows });
   for (const patch of snow) {
     // Clip to the precise ellipse the room uses to slow a walker.

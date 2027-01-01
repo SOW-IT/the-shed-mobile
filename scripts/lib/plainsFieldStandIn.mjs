@@ -2,6 +2,7 @@
 // from the same plan as its guide (`fieldPlan`), so every thicket, tree base, pool and inlet is exactly where the
 // room's block is, in the flat banded style of the fields it replaces. Repaint it over the guide with agy
 // (docs/plains/art/guides/README.md) and the stand-in goes.
+import { clippedTo } from "./curveShape.mjs";
 import { fieldPlan, PATH_WIDE, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
 
 const n = (value) => Math.round(value * 10) / 10;
@@ -246,6 +247,13 @@ const mesa = (b, px, py, look, random) => {
   return `${cliff(b, px, py, look, random, MESA_PAINT)}<g clip-path="url(#c${Math.round(x0)}x${Math.round(y0)})"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="10" fill="#e9b27c"/></g>`;
 };
 
+export const coverOf = (b, kind) => {
+  if (b.shape === "box" || b.shape === "oval") return b;
+  const { minX, maxX, minZ, maxZ } = b;
+  if (kind === "greattree") return { shape: "oval", x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, rx: ((maxX - minX) / 2) * Math.SQRT2, rz: ((maxZ - minZ) / 2) * Math.SQRT2 };
+  return { shape: "box", minX, maxX, minZ, maxZ };
+};
+
 /**
  * The stand-in for `spec` (a PLAINS map) drawn from `drawing` (its plan drawing) in `look`, as an SVG. `bonfire`: where
  * the room heals you on this map, if it does, drawn as the ring of stones it heals round; a keeper gets a shop tent.
@@ -262,16 +270,17 @@ export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
   if (look.far === "sea") parts.push(`<rect x="0" y="${n(py(edges.maxZ) - 4)}" width="${width}" height="${n(height - py(edges.maxZ) + 4)}" fill="#e9f5fb" opacity="0.85"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${look.edge}" stroke-width="${n((PATH_WIDE + 0.15) * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${look.road}" stroke-width="${n(PATH_WIDE * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
-  blocks.forEach((b, i) => {
-    if (kinds[i] === "thicket") parts.push(thicket(b, px, py, look, random));
-    else if (kinds[i] === "greattree") parts.push(greatTree(b, px, py, look, random));
-    else if (kinds[i] === "water") parts.push(water(b, px, py, look));
-    else if (kinds[i] === "wall") parts.push(wall(b, px, py, look));
-    else if (kinds[i] === "cliff") parts.push(cliff(b, px, py, look, random));
-    else if (kinds[i] === "rock") parts.push(rock(b, px, py, look, random));
-    else if (kinds[i] === "mesa") parts.push(mesa(b, px, py, look, random));
-    else throw new Error(`${drawing.id}: no stand-in for a ${kinds[i]} block`);
-  });
+  const paintBlock = (b, kind) => {
+    if (kind === "thicket") return thicket(b, px, py, look, random);
+    if (kind === "greattree") return greatTree(b, px, py, look, random);
+    if (kind === "water") return water(b, px, py, look);
+    if (kind === "wall") return wall(b, px, py, look);
+    if (kind === "cliff") return cliff(b, px, py, look, random);
+    if (kind === "rock") return rock(b, px, py, look, random);
+    if (kind === "mesa") return mesa(b, px, py, look, random);
+    throw new Error(`${drawing.id}: no stand-in for a ${kind} block`);
+  };
+  blocks.forEach((b, i) => parts.push(clippedTo(b, px, py, paintBlock(coverOf(b, kinds[i]), kinds[i]), `stroke="${look.ink}" stroke-width="3" stroke-linejoin="round"`)));
   // The Beach 2's plank bridge: the gap between its two inlet blocks, carrying the track across.
   if (kinds.filter((k) => k === "water").length === 2 && blocks.every((b) => b.shape === "box")) {
     const [top, bottom] = blocks;

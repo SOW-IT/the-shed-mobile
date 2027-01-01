@@ -38,12 +38,24 @@ export function installGroundArt() {
     return [one, two ?? one];
   };
 
+  const curveMask = (w, h, blocks, x, y) => {
+    const curves = blocks.filter(globalThis.curves.isCurve);
+    if (curves.length === 0) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext("2d");
+    for (const curve of curves) c.fill(new Path2D(globalThis.curves.path(curve, x, y, 10)));
+    return c.getImageData(0, 0, w, h).data;
+  };
+
   globalThis.paintGround = ({ c, w, h, ground: { grain, patch, warm, cool }, blocks, horizon, x, y, unit, deep, seed }) => {
     const pixels = c.getImageData(0, 0, w, h);
     const { data } = pixels;
     const top = Math.max(0, Math.ceil(horizon));
-    const boxes = blocks.map((block) => (block.shape === "box" ? [x(block.minX), x(block.maxX), y(block.minZ), y(block.maxZ)] : [x(block.x - block.rx), x(block.x + block.rx), y(block.z - block.rz), y(block.z + block.rz)]));
-    const inBlock = (i, j) => boxes.some(([left, right, back, front]) => i >= left && i <= right && j >= back && j <= front);
+    const boxes = blocks.filter((block) => !globalThis.curves.isCurve(block)).map((block) => (block.shape === "box" ? [x(block.minX), x(block.maxX), y(block.minZ), y(block.maxZ)] : [x(block.x - block.rx), x(block.x + block.rx), y(block.z - block.rz), y(block.z + block.rz)]));
+    const curved = curveMask(w, h, blocks, x, y);
+    const inBlock = (i, j) => boxes.some(([left, right, back, front]) => i >= left && i <= right && j >= back && j <= front) || (curved !== null && curved[(Math.floor(j) * w + Math.floor(i)) * 4 + 3] > 0);
     const [one, two] = bandsOf(data, w, h, top, inBlock);
     const along = two.map((v, k) => v - one[k]);
     const long = Math.max(1, along.reduce((sum, v) => sum + v * v, 0));
@@ -129,26 +141,34 @@ export function installGroundArt() {
     c.restore();
   };
 
-  globalThis.paintPonds = ({ c, blocks, x, y, unit, deep, seed }) => {
+  globalThis.paintPonds = ({ c, ponds, x, y, unit, deep, seed }) => {
     let turn = seed * 104729 + 5;
     const random = () => ((turn = (Math.imul(turn, 1664525) + 1013904223) >>> 0) / 4294967296);
-    for (const block of blocks) {
-      if (block.shape !== "oval") continue;
+    for (const pond of ponds) {
+      const curve = pond.shape === "curve" ? new Path2D(globalThis.curves.path(pond, x, y)) : null;
+      const block = curve ? { x: (pond.minX + pond.maxX) / 2, z: (pond.minZ + pond.maxZ) / 2, rx: (pond.maxX - pond.minX) / 2, rz: (pond.maxZ - pond.minZ) / 2 } : pond;
       const [a, b, rx, ry] = [x(block.x), y(block.z), unit * block.rx * 0.9, deep * block.rz * 0.86];
       c.save();
-      c.beginPath();
-      c.ellipse(a, b, rx, ry, 0, 0, Math.PI * 2);
-      c.clip();
+      if (curve) c.clip(curve);
+      else {
+        c.beginPath();
+        c.ellipse(a, b, rx, ry, 0, 0, Math.PI * 2);
+        c.clip();
+      }
       const deepness = c.createLinearGradient(0, b - ry, 0, b + ry);
       for (const [at, colour] of [[0, "#1b5f7e66"], [0.35, "#3f9fb42e"], [0.7, "#c8f2ff52"], [1, "#fff6dc78"]]) deepness.addColorStop(at, colour);
       c.fillStyle = deepness;
-      c.fillRect(a - rx, b - ry, 2 * rx, 2 * ry);
+      if (curve) c.fill(curve);
+      else c.fillRect(a - rx, b - ry, 2 * rx, 2 * ry);
       c.filter = `blur(${unit * 0.07}px)`;
       c.strokeStyle = "#0f3f5caa";
       c.lineWidth = unit * 0.3;
       c.beginPath();
-      c.ellipse(a + unit * 0.1, b + deep * 0.12, rx * 1.03, ry * 1.06, 0, Math.PI * 0.93, Math.PI * 1.75);
-      c.stroke();
+      if (curve) c.stroke(curve);
+      else {
+        c.ellipse(a + unit * 0.1, b + deep * 0.12, rx * 1.03, ry * 1.06, 0, Math.PI * 0.93, Math.PI * 1.75);
+        c.stroke();
+      }
       c.filter = "none";
       for (let i = 0; i < 16; i++) {
         const [turnTo, out] = [random() * 6.3, 0.8 * Math.sqrt(random())];

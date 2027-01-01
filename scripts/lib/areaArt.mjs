@@ -1,7 +1,7 @@
 // Runs inside the bake browser. World coordinates here are the ground's x and z,
 // including the existing three units of distant scenery behind the north wall.
 export function installAreaArt() {
-  globalThis.paintLandmarks = ({ c, w, region, map, blocks, edges, x, y, unit, deep }) => {
+  globalThis.paintLandmarks = ({ c, w, region, map, blocks, edges, kinds = [], x, y, unit, deep }) => {
     let seed = 501 + Number(map.slice(-1)) * 227;
     const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const stone = region === "ruins";
@@ -203,10 +203,30 @@ export function installAreaArt() {
       }
     }
 
+    const ice = (width, height) => {
+      rect(shade(height, "#d3faff", "#719ad0", "#474977"), 0, 0, width, height);
+      for (let i = -12; i < width; i += 14 + rand() * 18) {
+        const a = i + rand() * 20;
+        poly("#293d7954", i, 0, i + 31, 0, a + 12, height * 0.7, i - 8, height);
+        poly("#a8e5ff96", i, 0, a + 12, height * 0.7, a + 2, height * 0.34, i - 11, height);
+        const len = 12 + rand() * Math.min(54, height * 0.6);
+        poly("#edffff", i, 4, i + 8, len, i + 16, 3);
+        poly("#75cdea", i + 8, len, i + 16, 3, i + 8, 6);
+      }
+      for (let i = 0; i < width; i += 12) {
+        c.beginPath();
+        c.ellipse(i, 0, 16, 7 + rand() * 8, 0, 0, Math.PI * 2);
+        c.fillStyle = "#fffaff";
+        c.fill();
+      }
+    };
+
     // Clip the masonry and ice to the collision box, including the dark edge.
-    for (const block of blocks) {
-      if (block.shape !== "box") continue;
+    for (const [i, block] of blocks.entries()) {
+      if (block.shape === "oval" || kinds[i] === "water") continue;
+      const curved = globalThis.curves.isCurve(block);
       c.save();
+      if (curved) c.clip(new Path2D(globalThis.curves.path(block, x, y)));
       c.translate(x(block.minX), y(block.minZ));
       const width = (block.maxX - block.minX) * unit;
       const height = (block.maxZ - block.minZ) * deep;
@@ -229,12 +249,12 @@ export function installAreaArt() {
         const top = Math.max(0, edges.minZ - block.minZ) * deep;
         const bottom = Math.min(height, (edges.maxZ - block.minZ) * deep);
         const radius = Math.min(34, (right - left) * 0.4, (bottom - top) * 0.36);
-        const centres = right - left > 160 ? [left + radius + 7, right - radius - 7] : [(left + right) / 2];
+        const centres = curved ? [] : right - left > 160 ? [left + radius + 7, right - radius - 7] : [(left + right) / 2];
         for (const a of centres) {
           const b = (top + bottom) / 2;
           const cx = block.minX + a / unit;
           const cz = block.minZ + b / deep;
-          if (blocks.some((other) => other !== block && cx > other.minX && cx < other.maxX && cz > other.minZ && cz < other.maxZ)) continue;
+          if (blocks.some((other) => other !== block && (!globalThis.curves.isCurve(other) || globalThis.curves.inside(other, cx, cz)) && cx > other.minX && cx < other.maxX && cz > other.minZ && cz < other.maxZ)) continue;
           c.save();
           c.translate(a, b);
           c.scale(radius / 32, Math.min(1.7, (bottom - top) / 90));
@@ -250,7 +270,7 @@ export function installAreaArt() {
           c.restore();
         }
         for (let i = 3; i < width; i += 16 + 28 * rand()) {
-          const len = height * (0.08 + 0.47 * rand());
+          const len = Math.min(height, curved ? 3 * deep : height) * (0.08 + 0.47 * rand());
           for (let j = 0; j < len; j += 6) {
             const a = i + 4 * Math.sin(j / 15);
             const dx = j % 12 ? 11 : -11;
@@ -259,20 +279,12 @@ export function installAreaArt() {
           }
         }
       } else {
-        rect(shade(height, "#d3faff", "#719ad0", "#474977"), 0, 0, width, height);
-        for (let i = -12; i < width; i += 14 + rand() * 18) {
-          const a = i + rand() * 20;
-          poly("#293d7954", i, 0, i + 31, 0, a + 12, height * 0.7, i - 8, height);
-          poly("#a8e5ff96", i, 0, a + 12, height * 0.7, a + 2, height * 0.34, i - 11, height);
-          const len = 12 + rand() * Math.min(54, height * 0.6);
-          poly("#edffff", i, 4, i + 8, len, i + 16, 3);
-          poly("#75cdea", i + 8, len, i + 16, 3, i + 8, 6);
-        }
-        for (let i = 0; i < width; i += 12) {
-          c.beginPath();
-          c.ellipse(i, 0, 16, 7 + rand() * 8, 0, 0, Math.PI * 2);
-          c.fillStyle = "#fffaff";
-          c.fill();
+        const rows = curved ? Math.max(1, Math.round(height / (3 * deep))) : 1;
+        for (let row = 0; row < rows; row++) {
+          c.save();
+          c.translate(0, (row * height) / rows);
+          ice(width, height / rows);
+          c.restore();
         }
       }
       c.restore();

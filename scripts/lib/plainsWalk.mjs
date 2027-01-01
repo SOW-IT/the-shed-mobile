@@ -6,6 +6,9 @@
 // The ground is a grid of CELL squares. A cell is open when it is on the map, out of every block and trunk with PAD to
 // spare, and not on the way into a gate: a fighter that stands on a gate for 1.5 s is taken to the next map.
 
+import { curveShape } from "./curveShape.mjs";
+
+const curves = curveShape();
 export const CELL = 0.5;
 /** Room to spare round a block or a trunk: the fighter is drawn wider than the point the room moves. */
 const PAD = 0.35;
@@ -20,10 +23,11 @@ const STEPS = [
   [1, 1], [1, -1], [-1, 1], [-1, -1],
 ];
 
-const inBlock = (block, x, z, pad) =>
-  block.shape === "box"
-    ? x > block.minX - pad && x < block.maxX + pad && z > block.minZ - pad && z < block.maxZ + pad
-    : ((x - block.x) / (block.rx + pad)) ** 2 + ((z - block.z) / (block.rz + pad)) ** 2 < 1;
+const inBlock = (block, x, z, pad) => {
+  if (block.shape === "box") return x > block.minX - pad && x < block.maxX + pad && z > block.minZ - pad && z < block.maxZ + pad;
+  if (curves.isCurve(block)) return curves.inside(block, x, z, pad);
+  return ((x - block.x) / (block.rx + pad)) ** 2 + ((z - block.z) / (block.rz + pad)) ** 2 < 1;
+};
 
 /** Whether a fighter can stand at (x, z) with `pad` to spare, gates aside. */
 export const standable = (ground, x, z, pad = PAD) => {
