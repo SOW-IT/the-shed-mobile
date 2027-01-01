@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { person, UPGRADE_BACKSTABBER, UPGRADE_STABBER } from "../../lib/sweepSeedData.mjs";
+import { standWithRoom } from "../../lib/plainsRoomToRun.mjs";
 import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 import { backToGarden, drew, holdAndLetGo, ringKey, signIntoWorld, walkEast, zoneOf } from "../../lib/plainsSteps.mjs";
 
@@ -71,6 +72,7 @@ const intoPlains = async (page) => {
 // one that near ahead leaves no room for the 1-unit lunge the check waits for. A snail standing at the Rogue's sword
 // did so in #931's CI, at full HP.
 const LANE_AHEAD = 2;
+const SIDESTEP_UNITS = 1.8;
 const LANE_SIDE = 0.9;
 const LUNGE_TRIES = 3;
 // Triple Stab's cooldown at rank 2 is 6.4 s (jobCooldownOf in shared/plainsJobs.ts), plus a little.
@@ -139,6 +141,7 @@ try {
   await stabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-3-triple-stab.png` });
   await expect(stabber, `letting go of Triple Stab lunges the Rogue ahead (${lunged ? gap(lunged, lungeFrom).toFixed(2) : "no"} units)`, lunged !== null);
 
+  await expect(stabber, "the Rogue stands where Shadow Step has room", standWithRoom(stabber, "plains1", SIDESTEP_UNITS));
   const step = await movesOn(stabber, await ringKey(stabber, "Shadow Step"), 1.2);
   await expect(stabber, `Shadow Step sidesteps the Rogue (${step.to ? gap(step.to, step.from).toFixed(2) : "no"} units)`, step.to !== null);
   await expect(stabber, "Shadow Step primes the dagger: it glows", drew(stabber, "plains-primed-dagger"));
@@ -167,6 +170,7 @@ try {
   await expect(backstabber, "the daggers are drawn", drew(backstabber, "plains-zone-daggervolley"));
   await backstabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-7-dagger-volley.png` });
 
+  await expect(backstabber, "the Rogue stands where Smoke Bomb has room", standWithRoom(backstabber, "plains1", SIDESTEP_UNITS));
   const smoke = await movesOn(backstabber, await ringKey(backstabber, "Smoke Bomb"), 1.2);
   await expect(backstabber, `Smoke Bomb sidesteps the Rogue (${smoke.to ? gap(smoke.to, smoke.from).toFixed(2) : "no"} units)`, smoke.to !== null);
   const cloud = await zoneOf(backstabber, "smokebomb");
