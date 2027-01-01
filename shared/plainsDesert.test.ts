@@ -73,9 +73,9 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
   });
 
   test("two of the easier monster for each harder one in The Desert 1 and 2; The Desert 3 is the vultures', with a sand worm for each two", () => {
-    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "antlion", "antlion", "tumbleweed", "tumbleweed", "mole", "sand-worm"]);
-    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "prickly-pear", "prickly-pear", "crystal-crab", "vulture", "vulture"]);
-    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin", "pangolin", "dust-devil"]);
+    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "antlion", "antlion", "glow-worm", "tumbleweed", "tumbleweed", "mole", "sand-worm"]);
+    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "glowcap", "prickly-pear", "prickly-pear", "crystal-crab", "vulture", "vulture"]);
+    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin", "pangolin", "cave-wisp", "dust-devil"]);
     for (const map of DESERT) {
       for (const kind of PLAINS[map].monsters) expect(MONSTERS[kind].level, `${map} ${kind}`).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
       expect(MONSTERS[PLAINS[map].monsters[0]].level, map).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
@@ -482,9 +482,9 @@ describe("Desert quests and spoils", () => {
     const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
     expect(DESERT.map(total)).toEqual([5, 5, 5]);
     expect(total("desert1")).toBeGreaterThan(total("mountains3"));
-    expect(questGoal("sting-operation")).toBe("Beat 9 scorpions, 3 antlions and 3 tumbleweeds in The Desert 1");
-    expect(questGoal("lord-of-the-dunes")).toBe("Beat 10 boulder bugs, 9 quartz tortoises and 29 pangolins in The Desert 3");
-    expect(questGoal("mirage")).toBe("Beat 13 quartz tortoises, 13 pangolins and 40 dust devils in The Desert 3");
+    expect(questGoal("sting-operation")).toBe("Beat 6 scorpions, 5 antlions and 4 glow-worms in The Desert 1");
+    expect(questGoal("lord-of-the-dunes")).toBe("Beat 8 quartz tortoises, 32 pangolins and 8 cave wisps in The Desert 3");
+    expect(questGoal("mirage")).toBe("Beat 11 pangolins, 22 cave wisps and 33 dust devils in The Desert 3");
   });
 
   test("three new 2-coin spoils, and Convex keeps a map's own kills only", () => {

@@ -1,7 +1,7 @@
 import "../test/openMeadow";
 import { REAL_MEADOW } from "../test/plainsFirstMeadow";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, QUESTS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, GLOW_WORM_MOVE_APP_VERSION, unseenBy, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, QUESTS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, type JobSkillId } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -193,7 +193,10 @@ describe("the map room", () => {
       const moved: readonly MonsterKind[] = ["lobster", "boar", "skeleton", "mummy", "wolf", "glow-worm", "tunnel-rat", "fuse-sprite", "giant-snail", "giant-monkey", "giant-bull", "great-yeti", "sand-wyrm", "crystal-spider", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis", "suitcase-mimic"];
       const maps = (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].monsters.some((kind) => moved.includes(kind)) || moved.some((kind) => kind === PLAINS[map].boss?.kind));
       const leftSince: readonly PlainsMap[] = ["caverns2", "metro2", "mountains2", "ruins3"];
-      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual([...maps, ...leftSince].sort());
+      const hiddenFromOlder: readonly PlainsMap[] = ["desert1"];
+      expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual([...maps.filter((map) => !hiddenFromOlder.includes(map)), ...leftSince].sort());
+      expect(unseenBy("2.17.223", true, true, MONSTER_SET)).toContain("glow-worm");
+      expect(unseenBy(GLOW_WORM_MOVE_APP_VERSION, true, true, MONSTER_SET)).not.toContain("glow-worm");
     });
 
     test("an app ahead of the room is closed without an answer, so it tries again", async () => {
@@ -2592,14 +2595,14 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
     );
     const from = sent.length;
     step(BROADCAST_EVERY);
-    for (const { conn } of phones) {
+    for (const { conn, appVersion } of phones) {
       const known: KnownFields = new Map();
       const states = sent.slice(from).filter((s) => s.conn === conn && s.message.t === "state").map((s) => s.message);
       expect(states.length, conn).toBeGreaterThan(0);
       for (const state of states) {
         if (state.t !== "state" || !("d" in state)) throw new Error("expected a state of changes");
         const monsters = mergeDelta<SeenMonster>(known, state.monsters, NO_KEYS);
-        for (const kind of kinds) {
+        for (const kind of kinds.filter((one) => supports(appVersion, one))) {
           // An app from 2.17.183 on reads `topHp`; an older one its own table, from before 17 Dec 2026.
           const shareOf = (m: SeenMonster) => m.hp / (conn === "current" ? topHp(m.kind, m.top) : MONSTERS_BEFORE[m.kind].hp);
           const [full, half] = [0, 1].map((h) => monsters.find((m) => m.id === 10_000 + 2 * kinds.indexOf(kind) + h));

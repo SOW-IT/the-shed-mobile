@@ -287,8 +287,8 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   });
 
   test("only phones that say so in their hello see the new bosses, and they never hurt the others", async () => {
-    expect(unseenBy("2.17.0", false, true, MONSTER_SET)).toEqual([...SAID_BOSSES]);
-    expect(unseenBy("2.17.0", true, true, MONSTER_SET)).toEqual([]);
+    expect(unseenBy("2.17.0", false, true, MONSTER_SET)).toEqual([...SAID_BOSSES, "glow-worm"]);
+    expect(unseenBy("2.17.0", true, true, MONSTER_SET)).toEqual(["glow-worm"]);
     let clock = 1_000_000;
     const timers = new Map<number, () => void>();
     let nextTimer = 1;
@@ -316,8 +316,8 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     await room.message("quiet", JSON.stringify({ t: "hello", token: "ok:quiet", appVersion: "2.17.0", monsterSet: MONSTER_SET, layout: layoutRound("forest3") }));
     const field = room.current;
     if (!field) throw new Error("expected field");
-    expect(field.fighters.says.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([]);
-    expect(field.fighters.quiet.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([...SAID_BOSSES]);
+    expect(field.fighters.says.unseen?.filter((kind) => !isMiniKind(kind))).toEqual(["glow-worm"]);
+    expect(field.fighters.quiet.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([...SAID_BOSSES, "glow-worm"]);
     field.monsters = [];
     field.respawns = Array.from({ length: 30 }, () => Infinity);
     field.bossAt = clock + STEP_MS;

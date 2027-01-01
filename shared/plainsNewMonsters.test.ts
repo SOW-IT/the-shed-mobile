@@ -107,6 +107,7 @@ const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   ruins2: { x: 7, z: 6 },
   ruins3: { x: -9, z: -2 },
 };
+const MOVED_IN: Partial<Record<MonsterKind, readonly PlainsMap[]>> = { glowcap: ["desert2"], "dust-devil": ["caverns4"] };
 const openOn = (map: PlainsMap) => OPEN[map] ?? PLAINS[map].start;
 const levelOn = (map: PlainsMap) => PLAINS[map].recommended[1] ?? 0;
 const kindsOf = (set: number) => NEW.filter((row) => row.set === set).map(({ kind }) => kind);
@@ -138,20 +139,13 @@ const levelsOf = (map: PlainsMap) => {
   return Array.from({ length: (high ?? low) - low + 1 }, (_, i) => low + i);
 };
 
-test("every level a map recommends has an ordinary monster on its list, but these six", () => {
+test("every level a map recommends has an ordinary monster on its list", () => {
   const missing = HUNTING_MAPS.flatMap((map) => {
     const held = new Set(PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level));
     const gaps = levelsOf(map).filter((level) => !held.has(level));
     return gaps.length > 0 ? [[map, gaps] as const] : [];
   });
-  expect(Object.fromEntries(missing)).toEqual({
-    desert1: [49],
-    desert2: [54],
-    desert3: [61],
-    caverns2: [55],
-    caverns3: [57],
-    caverns4: [62],
-  });
+  expect(Object.fromEntries(missing)).toEqual({});
 });
 
 test("every kind a map lists is of a level the map recommends (Daniel, 31 Dec 2026: \"obviously the monsters will stay in the range of the area\")", () => {
@@ -192,7 +186,7 @@ describe.each(NEW)("the $kind", ({ set, kind, level, map, below, above, coins, m
     for (const home of homes) {
       const others = new Set([...PLAINS[home].monsters, ...(PLAINS[home].drains ? (["drain-eel"] as const) : [])]);
       others.delete(kind);
-      if (move) for (const other of others) expect(movesOf(other), `${home}: ${other}`).not.toContain(move);
+      if (move && !MOVED_IN[kind]?.includes(home)) for (const other of others) expect(movesOf(other), `${home}: ${other}`).not.toContain(move);
     }
   });
 

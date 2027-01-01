@@ -101,8 +101,8 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
   });
 
   test("the most of the easiest on each; five quests each (they span 5 levels, 15 Dec), of 15, 30, 48, 54 and 66 kills, climbing the map's levels", () => {
-    expect(PLAINS.caverns2.monsters).toEqual(["firefly", "firefly", "firefly", "firefly", "mole", "mole", "mole", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "glowcap"]);
-    expect(PLAINS.caverns3.monsters).toEqual(["cave-slug", "cave-slug", "cave-slug", "crystal-crab", "crystal-crab", "crystal-crab", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin"]);
+    expect(PLAINS.caverns2.monsters).toEqual(["firefly", "firefly", "firefly", "firefly", "mole", "mole", "mole", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "glowcap", "cave-slug"]);
+    expect(PLAINS.caverns3.monsters).toEqual(["cave-slug", "cave-slug", "cave-slug", "crystal-crab", "crystal-crab", "crystal-crab", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin"]);
     for (const map of ["caverns2", "caverns3"] as const) {
       expect(questsOn(map).map(questCount)).toEqual([15, 30, 48, 54, 66]);
     }

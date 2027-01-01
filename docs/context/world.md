@@ -352,11 +352,11 @@ _Avoid_: group, party (a party is people)
 **The Desert**:
 The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
-1 (Lv. 47-52, scorpions whose sting poisons, antlions that flick sand,
+1 (Lv. 47-52, scorpions whose sting poisons, antlions that flick sand, glow-worms,
 tumbleweeds that roll at you, moles and sand worms that burrow), The Desert 2
-(Lv. 52-57, sand worms, pale newts and crystal crabs up from the sinkhole, prickly
+(Lv. 52-57, sand worms, pale newts, glowcaps and crystal crabs up from the sinkhole, prickly
 pears that throw their fruit and vultures that circle and dive) and The Desert 3 (Lv. 57-62, vultures, boulder bugs, quartz
-tortoises, pangolins and dust devils that dart at you), each reached
+tortoises, pangolins, cave wisps and dust devils that dart at you), each reached
 through the far portal of the one before. The Sand Wyrm is The Desert 3's boss.
 Cacti stand where other fields have trees.
 _Avoid_: dunes, wasteland, sands
@@ -378,11 +378,11 @@ _Avoid_: dig, tunnel
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 antlions, glow-worms and fireflies), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
-fireflies, moles, sand worms, pale newts and glowcaps that puff spores), or down The Desert
+fireflies, moles, sand worms, pale newts, glowcaps that puff spores and cave slugs), or down The Desert
 2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, cave
-slugs that splat slime in a cross, crystal crabs, boulder bugs, quartz tortoises
+slugs that splat slime in a cross, crystal crabs, vultures, boulder bugs, quartz tortoises
 that fling shards and pangolins that flick their scales) is beyond it, and The Caverns 4 (Lv. 60-65, pangolins, cave
-wisps, spiderlings, cave toads that croak at you, stalagmites that spring onto
+wisps, dust devils, spiderlings, cave toads that croak at you, stalagmites that spring onto
 you, and the **Crystal Spider**) beyond
 that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
 island by dashed tunnels.
