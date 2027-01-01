@@ -20,7 +20,6 @@ export function trailSites(map, field, fire) {
       for (let trial = 0; trial < 12; trial++) {
         const x = minX + (i + 0.32 + 0.36 * rand()) * (maxX - minX) / cols;
         const z = minZ + (j + 0.29 + 0.42 * rand()) * (maxZ - minZ) / rows;
-        if (map === "outpost" && x < -1 && x > -7.4 && z > -6.6 && z < -2) continue;
         if (clear.some((p) => Math.hypot(p.x - x, p.z - z) < (p === fire || p === field.signpost ? 2.3 : 1.65))) continue;
         if (blocks.some((b) => b.shape === "box"
           ? x > b.minX - 1.25 && x < b.maxX + 1.25 && z > b.minZ - 1 && z < b.maxZ + 1
@@ -185,12 +184,6 @@ export function installTrailArt() {
       line("#727547", 4, "M-58 5 q6 15 17 2 t22 11 M18 -4 q13 4 19 -13");
       place(43, 12, 0.1, 0.55, 0.56, shells);
     };
-    const turf = () => {
-      fill("#5c684657", "M-81 7 Q-49 -24 3 -9 T83 -13 Q62 14 12 10 T-81 7");
-      line("#f6e294c7", 6, "M-77 5 Q-42 -20 4 -9 T72 -9");
-      line("#44615873", 4, "M-40 23 Q-22 13 17 20 T64 12");
-      for (let j = 0; j < 6; j++) oval(-60 + rand() * 44, rand() * 16, 5, 12, "#7a904a", -0.4);
-    };
     const dune = () => {
       fill("#b4523891", "M-98 22 Q-45 -18 7 -14 Q66 -10 93 -31 Q71 -2 25 3 T-98 22");
       line("#fff0b7ea", 8, "M-90 15 Q-41 -17 7 -14 T88 -30");
@@ -252,65 +245,17 @@ export function installTrailArt() {
         }
       }
     };
-    const planks = () => {
-      const count = 3 + Math.floor(rand() * 4);
-      for (let i = 0; i < count; i++) {
-        const len = 28 + rand() * 23;
-        place((i - count / 2) * 19, rand() * 18 - 9, rand() * 0.12 - 0.06, 1, len / 40, () => {
-          fill("#704532", "M-10 -37 L8 -40 11 38 -9 40Z");
-          fill(i % 2 ? "#ae7653" : "#ca905a", "M-9 -36 L7 -39 8 35 2 32 -2 38 -8 37Z");
-          line("#edc882", 2, "M-7 31 L-7 -33 5 -37 M-1 23 Q4 14 1 4");
-          line("#895435", 2, "M3 -33 L1 -10 4 -15 M-4 28 L-3 11");
-          for (const b of [-29, 28]) oval(0, b, 2, 2, "#593f36");
-        });
-      }
-    };
-    const straw = () => {
-      for (let i = 0; i < 19; i++) {
-        oval(rand() * 110 - 55, rand() * 38 - 19, 2.6, 8 + rand() * 7, i % 2 ? "#a8844e88" : "#ffedaae6", rand() * 3);
-      }
-    };
-    const tracks = () => {
-      for (const d of [-13, 13]) {
-        place(0, d, 0, 1, 1, () => {
-          line("#75433186", 9, "M-81 7 Q-32 -5 16 0 L71 2");
-          line("#ffdd9399", 3, "M-77 4 Q-32 -8 16 -3 L68 -1");
-        });
-      }
-    };
-    const camp = () => {
-      // Follow the existing supply road. Leave the keeper's doorway and fire clear.
-      for (const [a, b, angle] of [[-4.35, 2.9, -0.94], [-2.35, 1.06, -0.50], [0.2, -0.32, -0.45], [2.65, -1.77, -0.67], [4.6, -3.65, -0.94], [5.65, -5.68, -1.35], [5.9, -1.5, 0]]) {
-        place(x(a), y(b), angle, unit / 60, deep / 60, tracks);
-      }
-      for (const [a, b, angle] of [[-3.4, 1.95, -0.8], [4.5, -3.65, -0.98]]) {
-        place(x(a), y(b), angle, unit / 60, deep / 60, planks);
-      }
-      // Foreshortened boards set into the dirt, west of both shop doors.
-      place(x(-6.5), y(-3.85), -0.09, unit / 60, deep / 60, () => {
-        for (let i = 0; i < 4; i++) {
-          place(-i * 5, i * 9, 0, 1, 1, () => {
-            fill(i % 2 ? "#ab84557a" : "#bc946080", "M-39 0 H43 L38 8 H-44Z");
-            line("#865d4166", 1.6, "M-31 3 H-17 L-8 5 M8 3 H31");
-          });
-        }
-        place(-37, 31, 0, 0.58, 0.5, straw);
-      });
-    };
     c.save();
     const motifs = {
       forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
       desert: [dune, clay, dune, rubble, clay],
-      outpost: [straw, turf, straw],
     }[region];
     // Break the alignment between the terraces or dunes and the rows of clearings.
     const order = sites.map((_, i) => motifs[i % motifs.length]);
-    if (region !== "outpost") {
-      for (let i = order.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [order[i], order[j]] = [order[j], order[i]];
-      }
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
     }
     for (const [i, site] of sites.entries()) {
       const scale = unit * site.size / 60;
@@ -332,7 +277,6 @@ export function installTrailArt() {
         order[i]();
       });
     }
-    if (region === "outpost") camp();
     for (const block of blocks.filter((b) => !globalThis.curves.isCurve(b))) {
       const round = block.shape === "oval";
       const a = x(round ? block.x - block.rx : block.minX);

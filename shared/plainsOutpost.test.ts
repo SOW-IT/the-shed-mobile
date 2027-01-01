@@ -6,6 +6,7 @@ import {
   inBounds,
   levelToEnter,
   nearLevelShares,
+  plantGrows,
   newField,
   newFighter,
   PLAINS,
@@ -20,6 +21,8 @@ import {
 } from "./plains";
 import { DANIEL_KIM, isDungeonPlace, PORTALS } from "./world";
 import { START, stepTo } from "../test/plainsField";
+import { BONFIRE, FOUNTAIN_REACH } from "./plainsFountain";
+import { isClearBy } from "./plainsGround";
 
 const BACK = "ruins2" as const;
 
@@ -116,5 +119,20 @@ describe("Daniel Kim stands in The Outpost", () => {
     const me = field.fighters.me;
     expect(me.x).toBeGreaterThan(DANIEL_KIM.x - 1);
     expect(Math.hypot(me.x - DANIEL_KIM.x, me.z - DANIEL_KIM.z)).toBeGreaterThan(0.4);
+  });
+});
+
+describe("room for a crowd (1 Jan 2027)", () => {
+  const { layout, keeper, trees } = PLAINS.outpost;
+
+  test("the palisade stands well back from the bonfire's reach and from Daniel Kim, and no tree grows in the yard", () => {
+    expect(isClearBy(layout, BONFIRE, FOUNTAIN_REACH + 2.4)).toBe(true);
+    expect(keeper && isClearBy(layout, keeper, 1.5)).toBe(true);
+    expect(trees).toEqual([]);
+  });
+
+  test("no plant grows on the trodden earth round the bonfire and the shop, and some do beyond it", () => {
+    for (const at of [BONFIRE, { x: BONFIRE.x - 3, z: BONFIRE.z }, { x: DANIEL_KIM.x, z: DANIEL_KIM.z + 1.5 }, PLAINS.outpost.start]) expect(plantGrows("outpost", at)).toBe(false);
+    expect(plantGrows("outpost", { x: -7, z: 2.2 })).toBe(true);
   });
 });

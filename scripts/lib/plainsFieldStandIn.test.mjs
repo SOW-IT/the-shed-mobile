@@ -10,7 +10,7 @@ describe("the stand-in fields", () => {
   test("The Terraces have none: a stand-in would go over their painted ground, with their walls left out (CodeRabbit on #1090)", () => {
     for (const map of TERRACES) {
       expect(STAND_IN_LOOKS[map], map).toBeUndefined();
-      expect(() => standInSvg(PLAINS[map], drawingOf(map), STAND_IN_LOOKS.outpost), map).toThrow(/no stand-in for a/);
+      expect(() => standInSvg(PLAINS[map], drawingOf(map), STAND_IN_LOOKS.mountains1), map).toThrow(/no stand-in for a/);
     }
   });
 

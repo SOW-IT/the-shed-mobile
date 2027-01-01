@@ -144,7 +144,7 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Ruins 1 | The Gatehouse | 31 × 18.5 | 104% | N The Highlands 2, W The Ruins 2 | A horseshoe of round courts about a twin-towered gatehouse | |
 | The Ruins 2 | The Four Courts | 30 × 22 | 122% | E The Ruins 1, S The Ruins 3, N The Outpost | Four round courts about a fallen colossus, two of them sharing an old shrine | |
 | The Ruins 3 | The Throne Hall | 36 × 17 | 100% | N The Ruins 2 | A round antechamber, a broken passage, a scalloped hall with a giant throne | Golem King, kept in the hall |
-| The Outpost | | 18 × 13 | 59% | E The Highlands 3, S The Ruins 2, N The Mountains 1 | Small; no monsters | |
+| The Outpost | The Palisade | 19.8 × 14.6 | 53% | E The Highlands 3, S The Ruins 2, N The Mountains 1, W The Terraces 1 | Three hollows inside a winding palisade; no monsters | |
 | The Mountains 1 | The Pass Road | 24 × 20 | 104% | W The Outpost, S | A switchback of three ledges | |
 | The Mountains 2 | The Horseshoe | 28 × 16 | 98% | N, N | Down and back up round a rock spur | |
 | The Mountains 3 | The Summit Shelf | 26 × 18 | 113% | S, N The Desert 1, W The Caverns (later) | The pass up the west side, a shelf to the east | Great Yeti, kept on the shelf |
