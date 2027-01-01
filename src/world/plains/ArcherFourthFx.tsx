@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { HawkSkill } from "@shared/plainsJobs";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import { FADE_MS, type HawkFlight } from "./hawks";
 import type { PlainsCamera } from "./plainsCamera";
@@ -65,7 +66,7 @@ export const SpotMark = ({ cam, at, left, height }: { cam: PlainsCamera; at: Spo
 };
 
 const styles = StyleSheet.create({
-  hawk: { position: "absolute", left: 0, top: 0 },
+  hawk: ANCHOR,
   band: { position: "absolute", borderRadius: 2, backgroundColor: colours.hawkBand },
   eye: { position: "absolute", alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: colours.spotEdge, backgroundColor: colours.spotBack },
 });

@@ -14,6 +14,7 @@ import type { MapBox } from "@shared/plainsLayout";
 import { learnedCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
+import { ANCHOR } from "../anchor";
 import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
 import { DUNGEON_DOOR, dungeonFrom, isDungeonPlace, type DungeonDoor, type DungeonPlace, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
@@ -3014,7 +3015,7 @@ const styles = StyleSheet.create({
   cardButtonText: { color: hud.card, fontSize: 15, fontWeight: "700" },
   portalTrack: { position: "absolute", height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.track, overflow: "hidden" },
   portalFill: { height: "100%", backgroundColor: colours.portal },
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
   atOrigin: { left: 0, top: 0 },
   portalLevel: { marginTop: 2, color: colours.exp },
@@ -3035,7 +3036,7 @@ const styles = StyleSheet.create({
   expOverAt: { left: -50, top: 0 },
   expGainAt: { left: -120, top: 0 },
   critAt: { left: -50, top: -8 },
-  sparkAt: { position: "absolute", left: 0, top: 4 },
+  sparkAt: { ...ANCHOR, top: 4 },
   damageMine: { color: colours.hurt },
   damagePoison: { color: colours.poison, fontSize: 17 },
   damageShell: { color: colours.shellHit, fontSize: 15 },

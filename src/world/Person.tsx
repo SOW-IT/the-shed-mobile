@@ -1,6 +1,7 @@
 import { bodyScale, FULL_OUTFITS, lookPart, nudge, OUTFIT, sleevesOf, type EmoteId, type Look, type MutualKind, type Pose } from "@shared/world";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
+import { ANCHOR } from "./anchor";
 import { BareView as View } from "./BareView";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
@@ -268,10 +269,10 @@ const halfPlane = (key: string, from: Point, to: Point, keep: Point, children: R
   const turn = Math.atan2(dy, dx) + (flip ? Math.PI : 0);
   const at = { x: from.x - Math.sin(turn) * grow, y: from.y + Math.cos(turn) * grow };
   return (
-    <View key={key} pointerEvents="none" style={[styles.abs, { left: at.x, top: at.y, width: 0, height: 0, transform: [{ rotate: `${turn}rad` }] }]}>
+    <View key={key} pointerEvents="none" style={[ANCHOR, { left: at.x, top: at.y, transform: [{ rotate: `${turn}rad` }] }]}>
       <View style={[styles.abs, { left: -HALF_PLANE, top: -HALF_PLANE, width: HALF_PLANE * 2, height: HALF_PLANE, overflow: "hidden" }]}>
-        <View style={[styles.abs, { left: HALF_PLANE, top: HALF_PLANE, width: 0, height: 0, transform: [{ rotate: `${-turn}rad` }] }]}>
-          <View style={[styles.abs, { left: -at.x, top: -at.y, width: 0, height: 0 }]}>{children}</View>
+        <View style={[ANCHOR, { left: HALF_PLANE, top: HALF_PLANE, transform: [{ rotate: `${-turn}rad` }] }]}>
+          <View style={[ANCHOR, { left: -at.x, top: -at.y }]}>{children}</View>
         </View>
       </View>
     </View>

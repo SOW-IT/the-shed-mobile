@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { FENCE_Z, type GateSide, type MapBox } from "@shared/plainsLayout";
+import { ANCHOR } from "../anchor";
 import { garden } from "../palette";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 import { fenceLayout, fenceSections } from "./fenceLayout";
@@ -27,7 +28,7 @@ export const Fence = memo(function Fence({ cam, art, portals }: { cam: PlainsCam
 });
 
 const styles = StyleSheet.create({
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   section: { position: "absolute" },
 });

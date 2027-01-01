@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { TreeKind } from "@shared/plains";
+import { ANCHOR } from "../anchor";
 import { fadeFor } from "./fade";
 import { useMood } from "./Mood";
 import { TREE_ART } from "./plainsArt";
@@ -43,7 +44,7 @@ export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: Plains
   const width = 2 * halfWidth(kind) * k;
   const height = tallness(kind) * k;
   return (
-    <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
+    <View pointerEvents="none" style={[ANCHOR, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
       <Reanimated.View style={[styles.at, { left: -width / 2, top: -height, width, height }, faded]}>
         <Image testID="plains-canopy" source={mood?.art.trees[kind] ?? TREE_ART[kind].source} style={styles.art} resizeMode="stretch" />
       </Reanimated.View>
