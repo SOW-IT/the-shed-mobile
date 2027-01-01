@@ -48,7 +48,7 @@ const OLD_GOALS: Record<string, Partial<Record<MonsterKind, number>>> = {
 };
 
 const edgePoints = (block: Block, w: number) => {
-  if (block.shape === "box") return [];
+  if (block.shape !== "oval") return [];
   return Array.from({ length: 360 }, (_, i) => ({ x: block.x + Math.cos((i / 180) * Math.PI) * block.rx, z: block.z + Math.sin((i / 180) * Math.PI) * block.rz })).filter((p) => Math.abs(p.x) <= w);
 };
 

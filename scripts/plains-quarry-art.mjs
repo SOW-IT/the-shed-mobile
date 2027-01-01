@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { clippedTo } from "./lib/curveShape.mjs";
 import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
 
 const { PLAINS } = await load("shared/plains.ts");
@@ -47,7 +48,7 @@ const quarryField = () => {
     pebbles.push(`<ellipse cx="${a}" cy="${b}" rx="${4 + random() * 6}" ry="${3 + random() * 3}" fill="${pick(ROCK)}" opacity="0.75"/>`);
   }
 
-  const boxes = blocks.filter((block) => block.shape === "box");
+  const boxes = blocks.filter((block) => block.shape !== "oval");
   const rocks = boxes.map((box) => {
     const parts = [`<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${ROCK_LINE}"/>`];
     let row = 0;
@@ -59,9 +60,9 @@ const quarryField = () => {
         if (to - from > 9 && high > 9) parts.push(`<rect x="${from}" y="${pz(z)}" width="${to - from}" height="${high}" rx="9" fill="${pick(ROCK)}"/><path d="M${from + 8} ${pz(z) + 7} H${to - 10}" stroke="#7f89ab" stroke-width="4" opacity="0.5" stroke-linecap="round"/>`);
       }
     }
-    return parts.join("");
+    return clippedTo(box, px, pz, parts.join(""), `stroke="${INK}" stroke-width="8" stroke-linejoin="round"`);
   });
-  const outlines = `<path d="${boxes.map((box) => `M${px(box.minX) - 3} ${pz(box.minZ) - 3} H${px(box.maxX) + 3} V${pz(box.maxZ) + 3} H${px(box.minX) - 3} Z`).join(" ")}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
+  const outlines = `<path d="${boxes.filter((box) => box.shape === "box").map((box) => `M${px(box.minX) - 3} ${pz(box.minZ) - 3} H${px(box.maxX) + 3} V${pz(box.maxZ) + 3} H${px(box.minX) - 3} Z`).join(" ")}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
   const lips = rooms.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${0.5 * down}" fill="${INK}" opacity="0.28"/>`).join("");
 
   const cluster = (x, z, size = 1) => {

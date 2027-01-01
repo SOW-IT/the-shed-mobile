@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.425] - 2027-01-01
+
+### Changed
+- **The Plains can have curved maps.** The game can now walk, spawn and find a way round maps of any shape, not only
+  rectangles. No map has changed shape yet: each area's follow in their own updates.
+
 ## [2.17.424] - 2027-01-01
 
 ### Added

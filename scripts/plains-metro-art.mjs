@@ -18,6 +18,7 @@
 //   clockwork-porter*.png, fuse-sprite*.png, runaway-engine*.png  standing and beaten; brass-cog.png, spark-coil.png,
 //                       engine-whistle.png their spoils.
 //   node scripts/plains-metro-art.mjs
+import { clippedTo } from "./lib/curveShape.mjs";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,14 +138,14 @@ const metroField = (map) => {
     })
     .join("");
   const walls = blocks
-    .filter((block) => block.shape === "box" && !onSiding(block))
+    .filter((block) => block.shape !== "oval" && !onSiding(block))
     .map((block) => {
       const left = px(Math.max(block.minX, art.minX - 1));
       const right = px(Math.min(block.maxX, art.maxX + 1));
       const top = pz(Math.max(block.minZ, art.minZ - 1));
       const bottom = pz(Math.min(block.maxZ, art.maxZ + 1));
       const bricks = Array.from({ length: Math.max(1, Math.round((bottom - top) / 34)) }, (_, row) => `<line x1="${left}" y1="${top + row * 34}" x2="${right}" y2="${top + row * 34}"/>`).join("");
-      return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="10" fill="${WALL}" stroke="${INK}" stroke-width="5"/><g stroke="${WALL_DARK}" stroke-width="3">${bricks}</g>`;
+      return clippedTo(block, px, pz, `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="10" fill="${WALL}" stroke="${INK}" stroke-width="5"/><g stroke="${WALL_DARK}" stroke-width="3">${bricks}</g>`, `stroke="${INK}" stroke-width="5"`);
     })
     .join("");
   // The station's back wall along the top, with a poster or two and the station's name.

@@ -8,6 +8,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./pinnedBrowser.mjs";
+import { curveShape } from "./curveShape.mjs";
 import { failureLine } from "./checkError.mjs";
 import { MAP_LAYOUTS_PERSON, person } from "./sweepSeedData.mjs";
 
@@ -110,6 +111,7 @@ const drawOverlay = (page) =>
     const shapes = [`<rect x="${px(ground.edges.minX)}" y="${py(ground.edges.minZ)}" width="${(ground.edges.maxX - ground.edges.minX) * ux}" height="${(ground.edges.maxZ - ground.edges.minZ) * uz}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="12 8"/>`];
     for (const b of ground.blocks) {
       if (b.shape === "box") shapes.push(`<rect data-block="1" x="${px(b.minX)}" y="${py(b.minZ)}" width="${(b.maxX - b.minX) * ux}" height="${(b.maxZ - b.minZ) * uz}" fill="rgba(255,0,0,0.12)" stroke="#f00" stroke-width="4"/>`);
+      else if (window.curves.isCurve(b)) shapes.push(`<path data-block="1" d="${window.curves.path(b, px, py)}" fill="rgba(255,0,0,0.12)" stroke="#f00" stroke-width="4"/>`);
       else shapes.push(`<ellipse data-block="1" cx="${px(b.x)}" cy="${py(b.z)}" rx="${b.rx * ux}" ry="${b.rz * uz}" fill="rgba(255,0,0,0.12)" stroke="#f00" stroke-width="4"/>`);
     }
     for (const gate of ground.gates) shapes.push(`<ellipse cx="${px(gate.x)}" cy="${py(gate.z)}" rx="${0.8 * ux}" ry="${0.8 * uz}" fill="none" stroke="#7a4fd6" stroke-width="5"/>`);
@@ -146,6 +148,7 @@ export const checkMapLayouts = async (maps) => {
 
   try {
     const context = await browser.newContext({ ...PINNED, viewport: WHOLE_MAP, deviceScaleFactor: 1 });
+    await context.addInitScript(`window.curves = (${curveShape})()`);
     await context.addInitScript(() => {
       window.plainsTrace = (_frame, ground) => {
         window.seenGround = ground;

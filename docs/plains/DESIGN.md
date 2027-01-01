@@ -4957,3 +4957,16 @@ level of the player. So it doesn't have to be that many monsters."
   levelling up or leaving changes what comes back next. Only an empty map, when someone walks in, drops its unhurt
   monsters that nobody is chasing and that aren't near the newcomer.
 - **Older apps** draw what the room sends; no app works out spawns. Bosses, minis, drain eels and dungeons are unchanged.
+## Curved maps as built (1 Jan 2027, `feat/plains-map-shapes`)
+
+Daniel: "go through each map and update the map so it's not just rectangle walls but dynamic and make the maps not just
+rectangles as well". This is the groundwork: a map's outline and its blocks can be any closed curve. No map uses it yet;
+each area's maps are redrawn in their own PR. How to draw one is in
+[`plans/map-layouts.md`](./plans/map-layouts.md#drawing-a-curved-map).
+
+- A curve is a loop of points (`shared/plainsCurve.ts`), smoothed once when the layout is made and close enough together
+  to look round. The outline is a block like any other whose solid side is the outside, so walking, sliding, lunges,
+  spawns and the way round all treat it as one more wall. A map's `edges` are still the box it fits in.
+- You slide along a curve and come to rest where it stops you: a step never carries you back the way you came.
+- The way round turns only at the corners that stick out, one for about every 60 degrees of bend.
+- Rectangles, ovals and maps without an outline walk exactly as they did.

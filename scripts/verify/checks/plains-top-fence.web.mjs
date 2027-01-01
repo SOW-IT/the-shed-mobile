@@ -2,6 +2,7 @@
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { curveShape } from "../../lib/curveShape.mjs";
 import { FENCE_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
@@ -90,10 +91,11 @@ const settle = (page, testId) =>
  * Tree), so the walk up starts under open sky (map-layouts.md, "Checks that hard-code today's spots"): the nearest
  * column with nothing above you, read from the room's own ground (a dev build's `plainsTrace`).
  */
+const curves = curveShape();
 const CLEAR = 0.7;
 const TRUNK = 0.45;
 const openAbove = (ground, x, z) =>
-  ground.blocks.every((b) => (b.shape === "box" ? x <= b.minX - CLEAR || x >= b.maxX + CLEAR || b.minZ >= z : Math.abs(x - b.x) >= b.rx + CLEAR || b.z - b.rz >= z)) &&
+  ground.blocks.every((b) => (curves.isCurve(b) ? Array.from({ length: Math.ceil((z - ground.edges.minZ) / 0.25) }, (_, i) => z - i * 0.25).every((up) => !curves.inside(b, x, up, CLEAR)) : b.shape === "box" ? x <= b.minX - CLEAR || x >= b.maxX + CLEAR || b.minZ >= z : Math.abs(x - b.x) >= b.rx + CLEAR || b.z - b.rz >= z)) &&
   ground.trees.every((t) => Math.abs(t.x - x) >= TRUNK + CLEAR || t.z >= z);
 const openColumn = (ground, me) => {
   const { minX, maxX } = ground.edges;

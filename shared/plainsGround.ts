@@ -1,22 +1,26 @@
-import { FIRST_LAYOUT, type Block, type MapBox, type MapLayout } from "./plainsLayout";
+import { crossingsOf, entersCurveAt, grownCurve, isInsideCurve, nearestOnCurve, turnsOnCurve, waysOutAlongAxes } from "./plainsCurve";
+import { FIRST_LAYOUT, type Block, type MapBox, type MapLayout, type Spot } from "./plainsLayout";
 
 /**
  * Walking a map that has blocks (docs/plains/plans/map-layouts.md, "The shape tools"): staying out of them, stopping
  * at them, and finding the way round. The room and the phone run this same code, so both walk the same way. On a map
  * with no blocks every function here hands back what it was given.
  */
-type Spot = { x: number; z: number };
 
 const distance = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 const isInBox = (box: MapBox, p: Spot) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
 export const clampToBox = (box: MapBox, p: Spot): Spot => ({ x: Math.max(box.minX, Math.min(box.maxX, p.x)), z: Math.max(box.minZ, Math.min(box.maxZ, p.z)) });
 
 const ROUNDING = 1e-9;
+type Curved = Extract<Block, { shape: "curve" | "outline" }>;
+const isCurved = (block: Block): block is Curved => block.shape === "curve" || block.shape === "outline";
+const hasCurves = (layout: MapLayout) => layout.blocks.some(isCurved);
 /** A spot on a block's border is open ground. */
-const isInside = (block: Block, p: Spot) =>
-  block.shape === "box"
-    ? p.x > block.minX && p.x < block.maxX && p.z > block.minZ && p.z < block.maxZ
-    : ((p.x - block.x) / block.rx) ** 2 + ((p.z - block.z) / block.rz) ** 2 < 1 - ROUNDING;
+const isInside = (block: Block, p: Spot) => {
+  if (block.shape === "box") return p.x > block.minX && p.x < block.maxX && p.z > block.minZ && p.z < block.maxZ;
+  if (isCurved(block)) return isInsideCurve(block, p);
+  return ((p.x - block.x) / block.rx) ** 2 + ((p.z - block.z) / block.rz) ** 2 < 1 - ROUNDING;
+};
 
 export const isBlocked = (layout: MapLayout, p: Spot) => layout.blocks.some((block) => isInside(block, p));
 
@@ -34,6 +38,10 @@ const exitsOf = (block: Block, p: Spot, edges: MapBox): Spot[] => {
     if (isInBox(edges, away)) return [away];
     const side = block.rx * Math.sqrt(Math.max(0, 1 - dz ** 2));
     return [{ x: block.x - side, z: p.z }, { x: block.x + side, z: p.z }].filter((border) => isInBox(edges, border));
+  }
+  if (isCurved(block)) {
+    const { x, z } = nearestOnCurve(block, p);
+    return isInBox(edges, { x, z }) ? [{ x, z }] : waysOutAlongAxes(block, p).filter((border) => isInBox(edges, border));
   }
   return [
     { x: block.minX, z: p.z },
@@ -68,7 +76,23 @@ const outOfAll = (layout: MapLayout, p: Spot): Spot | null => {
 };
 
 /** The nearest open ground to a spot picked out of nowhere (a tap, a spawn). */
-export const outOfBlocks = (layout: MapLayout, p: Spot): Spot => outOfAll(layout, p) ?? p;
+export const outOfBlocks = (layout: MapLayout, p: Spot): Spot => outOfAll(layout, p) ?? (hasCurves(layout) ? nearestOpen(layout, p) : p);
+
+const OPEN_EVERY = 0.5;
+const nearestOpen = (layout: MapLayout, p: Spot): Spot => {
+  const { minX, maxX, minZ, maxZ } = layout.edges;
+  let best = p;
+  let least = Infinity;
+  for (let x = minX + OPEN_EVERY / 2; x < maxX; x += OPEN_EVERY) {
+    for (let z = minZ + OPEN_EVERY / 2; z < maxZ; z += OPEN_EVERY) {
+      const gap = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (gap >= least || isBlocked(layout, { x, z })) continue;
+      least = gap;
+      best = { x, z };
+    }
+  }
+  return best;
+};
 
 /** A step this short can't come out of the far side of the thinnest wall (1.5 units). */
 const GLIDE_STEP = 0.25;
@@ -82,12 +106,19 @@ export const glide = (layout: MapLayout, from: Spot, to: Spot): Spot => {
   const steps = Math.max(1, Math.ceil(distance(from, to) / GLIDE_STEP));
   const step = { x: (to.x - from.x) / steps, z: (to.z - from.z) / steps };
   let at = from;
-  for (let i = 0; i < steps; i++) at = outOfAll(layout, clampToBox(layout.edges, { x: at.x + step.x, z: at.z + step.z })) ?? at;
+  const curved = hasCurves(layout);
+  for (let i = 0; i < steps; i++) {
+    const next = outOfAll(layout, clampToBox(layout.edges, { x: at.x + step.x, z: at.z + step.z })) ?? at;
+    const pushedBack = curved && (next.x - at.x) * step.x + (next.z - at.z) * step.z <= 0 && !isBlocked(layout, at);
+    if (pushedBack) return at;
+    at = next;
+  }
   return at;
 };
 
 /** How far along a straight line (`dx`, `dz`, a unit vector) it enters a block, or Infinity if it never does. */
-const entersAt = (block: Block, from: Spot, dx: number, dz: number) => {
+const entersAt = (block: Block, from: Spot, dx: number, dz: number, reach: number) => {
+  if (isCurved(block)) return entersCurveAt(block, from, dx, dz, reach);
   if (block.shape === "oval") {
     const x = (from.x - block.x) / block.rx;
     const z = (from.z - block.z) / block.rz;
@@ -117,22 +148,24 @@ const entersAt = (block: Block, from: Spot, dx: number, dz: number) => {
 
 /** How far along a straight line you get before a block stops you, up to `reach`: what a lunge or a charge runs. */
 export const reachPastBlocks = (layout: MapLayout, from: Spot, dx: number, dz: number, reach: number) =>
-  layout.blocks.reduce((clear, block) => Math.min(clear, entersAt(block, from, dx, dz)), reach);
+  layout.blocks.reduce((clear, block) => Math.min(clear, entersAt(block, from, dx, dz, reach)), reach);
 
 /** How far inside its border a block starts to hide what is behind it: someone sliding along a wall still sees along it. */
 const SIGHT_SLACK = 0.01;
-const grown = (block: Block, by: number): Block =>
-  block.shape === "oval"
-    ? { ...block, rx: block.rx + by, rz: block.rz + by }
-    : { shape: "box", minX: block.minX - by, maxX: block.maxX + by, minZ: block.minZ - by, maxZ: block.maxZ + by };
+const grown = (block: Block, by: number): Block => {
+  if (isCurved(block)) return grownCurve(block, by);
+  if (block.shape === "oval") return { ...block, rx: block.rx + by, rz: block.rz + by };
+  return { shape: "box", minX: block.minX - by, maxX: block.maxX + by, minZ: block.minZ - by, maxZ: block.maxZ + by };
+};
 
 /** Whether a spot is at least `by` from every block. */
-export const isClearBy = (layout: MapLayout, p: Spot, by: number) => !layout.blocks.some((block) => isInside(grown(block, by), p));
+export const isClearBy = (layout: MapLayout, p: Spot, by: number) => !layout.blocks.some((block) => (isCurved(block) ? isInsideCurve(block, p) || nearestOnCurve(block, p).away < by : isInside(grown(block, by), p)));
 
 /** How far off a block's corner the way round it turns. */
 const TURN_CLEAR = 0.5;
 const OVAL_TURNS = 8;
 const turnsOf = (block: Block): Spot[] => {
+  if (isCurved(block)) return turnsOnCurve(block, TURN_CLEAR);
   if (block.shape === "box") {
     const xs = [block.minX - TURN_CLEAR, block.maxX + TURN_CLEAR];
     const zs = [block.minZ - TURN_CLEAR, block.maxZ + TURN_CLEAR];
@@ -154,13 +187,15 @@ const sees = (hides: readonly Block[], from: Spot, to: Spot) => {
   if (length < ROUNDING) return true;
   const dx = (to.x - from.x) / length;
   const dz = (to.z - from.z) / length;
-  return hides.every((block) => entersAt(block, from, dx, dz) >= length);
+  return hides.every((block) => entersAt(block, from, dx, dz, length) >= length);
 };
 
 const findRoutes = (layout: MapLayout): Routes => {
   const hides = layout.blocks.map((block) => grown(block, -SIGHT_SLACK));
   const turns = layout.blocks.flatMap(turnsOf).filter((turn) => isInBox(layout.edges, turn) && !isBlocked(layout, turn));
-  const far = turns.map((a) => turns.map((b) => (sees(hides, a, b) ? distance(a, b) : Infinity)));
+  const far: number[][] = [];
+  const bothWays = hasCurves(layout);
+  for (const [i, a] of turns.entries()) far.push(turns.map((b, j) => (bothWays && j < i ? far[j][i] : sees(hides, a, b) ? distance(a, b) : Infinity)));
   const next = far.map((row) => row.map((_, to) => to));
   for (let by = 0; by < turns.length; by++) {
     for (let a = 0; a < turns.length; a++) {
@@ -210,15 +245,19 @@ export const wayRound = <To extends Spot>(layout: MapLayout, from: Spot, to: To)
   let shortest = Infinity;
   for (const [first, turn] of turns.entries()) {
     const off = distance(from, turn);
+    let whole = shortest;
+    let end = -1;
+    for (const { i, left } of last) {
+      if (off + far[first][i] + left >= whole) continue;
+      whole = off + far[first][i] + left;
+      end = i;
+    }
+    if (end < 0) continue;
     // Standing on a turn: the walk is to the one after it.
     const there = off < AT_TURN;
     if (!there && !sees(hides, from, turn)) continue;
-    for (const { i, left } of last) {
-      const whole = off + far[first][i] + left;
-      if (whole >= shortest) continue;
-      shortest = whole;
-      best = there ? (first === i ? to : turns[next[first][i]]) : turn;
-    }
+    shortest = whole;
+    best = there ? (first === end ? to : turns[next[first][end]]) : turn;
   }
   return best ?? to;
 };
@@ -227,11 +266,41 @@ const overlap = (a: MapBox, b: MapBox) => Math.max(0, Math.min(a.maxX, b.maxX) -
 const boxArea = (box: MapBox) => overlap(box, box);
 
 /** Square units you can walk on. Walls may cross each other, two at a time; an oval stands on its own. */
-const walkableGround = ({ edges, blocks }: MapLayout) => {
+const walkableGround = (layout: MapLayout) => {
+  const { edges, blocks } = layout;
+  if (hasCurves(layout)) return openByRows(layout);
   const boxes = blocks.flatMap((block) => (block.shape === "box" ? [cutTo(edges, block)] : []));
   const ovals = blocks.reduce((sum, block) => (block.shape === "oval" ? sum + Math.PI * block.rx * block.rz : sum), 0);
   const crossed = boxes.reduce((sum, a, i) => sum + boxes.slice(i + 1).reduce((more, b) => more + overlap(a, b), 0), 0);
   return boxArea(edges) - ovals - boxes.reduce((sum, box) => sum + boxArea(box), 0) + crossed;
+};
+const ROW = 0.05;
+const openByRows = ({ edges, blocks }: MapLayout) => {
+  const rows = Math.round((edges.maxZ - edges.minZ) / ROW);
+  const deep = (edges.maxZ - edges.minZ) / rows;
+  let open = 0;
+  for (let row = 0; row < rows; row++) {
+    const z = edges.minZ + (row + 0.5) * deep;
+    const solid = blocks.flatMap((block) => solidAlong(block, z, edges)).sort((a, b) => a[0] - b[0]);
+    let at = edges.minX;
+    for (const [from, to] of solid) {
+      open += Math.max(0, Math.min(from, edges.maxX) - at) * deep;
+      at = Math.max(at, Math.min(to, edges.maxX));
+    }
+    open += (edges.maxX - at) * deep;
+  }
+  return open;
+};
+const solidAlong = (block: Block, z: number, edges: MapBox): [number, number][] => {
+  if (block.shape === "box") return z > block.minZ && z < block.maxZ ? [[block.minX, block.maxX]] : [];
+  if (block.shape === "oval") {
+    const half = block.rx * Math.sqrt(Math.max(0, 1 - ((z - block.z) / block.rz) ** 2));
+    return half > 0 ? [[block.x - half, block.x + half]] : [];
+  }
+  const left = Math.min(block.minX, edges.minX) - 1;
+  const crossings = crossingsOf(block, { x: left, z }, 1, 0).map((off) => left + off);
+  const ends = block.shape === "outline" ? [left, ...crossings, block.maxX] : crossings;
+  return Array.from({ length: ends.length / 2 }, (_, i) => [ends[2 * i], ends[2 * i + 1]]);
 };
 const cutTo = (edges: MapBox, box: MapBox): MapBox => ({ minX: Math.max(edges.minX, box.minX), maxX: Math.min(edges.maxX, box.maxX), minZ: Math.max(edges.minZ, box.minZ), maxZ: Math.min(edges.maxZ, box.maxZ) });
 
