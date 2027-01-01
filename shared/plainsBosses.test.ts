@@ -537,7 +537,7 @@ describe("what the phone reads of a boss", () => {
 
 describe("a boss with a hall of its own stays in it, body and all", () => {
   const HALLS = [
-    { map: "ruins3", kind: GOLEM_KING_KIND, doorX: 3, inward: 1, middleZ: -1, drawnHalf: 1.42 },
+    { map: "ruins3", kind: GOLEM_KING_KIND, doorX: 3, inward: 1, middleZ: 1, drawnHalf: 1.42 },
     { map: "mountains3", kind: GREAT_YETI_KIND, doorX: -4, inward: 1, middleZ: 1, drawnHalf: 1.54 },
     { map: "caverns4", kind: CRYSTAL_SPIDER_KIND, doorX: 3, inward: -1, middleZ: 2, drawnHalf: 2.01 },
   ] as const;

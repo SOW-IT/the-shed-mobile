@@ -83,7 +83,7 @@ const QUIET_FRAMES = 6;
 // there, inside stomp range, where it saw stomps and no far move for the whole run (8 of the great-yeti's, 3 of the
 // golem-king's and 7 of the crystal-spider's CI failures, 13 to 16 Dec).
 export const BOSS_KEEPS = {
-  ruins3: { minX: 3, maxX: 17, minZ: -8, maxZ: 6 },
+  ruins3: { minX: 3, maxX: 16.25, minZ: -3, maxZ: 6.5 },
   mountains3: { minX: -4, maxX: 13, minZ: -8, maxZ: 10 },
   caverns4: { minX: -17, maxX: 2, minZ: -8, maxZ: 12 },
 };

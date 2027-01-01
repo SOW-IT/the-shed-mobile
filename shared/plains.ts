@@ -3669,24 +3669,34 @@ const STAIR = drawnLayout({ round: 2, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 1
 const CROSSROADS = drawnLayout({ round: 2, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
 /** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */
 const BULLS_CORNER = drawnLayout({ round: 2, w: 30, d: 20, boxes: [[0, 10, 18, 10]] });
-/** Two courts and the one doorway between them, 5 units wide (map-layouts.md, "The 21 layouts"). */
-const GATEHOUSE = drawnLayout({ round: 2, w: 28, d: 16, boxes: [[13, 0, 1.5, 5.5], [13, 10.5, 1.5, 5.5]] });
-/** Four rooms round a crossed wall, a doorway in each arm. */
-const FOUR_COURTS = drawnLayout({
-  round: 2,
-  w: 26,
-  d: 20,
-  boxes: [[12.25, 0, 1.5, 2.2], [12.25, 7.2, 1.5, 5.6], [12.25, 17.8, 1.5, 2.2], [0, 9.25, 3.6, 1.5], [8.6, 9.25, 8.8, 1.5], [22.4, 9.25, 3.6, 1.5]],
+const GATEHOUSE = drawnLayout({
+  round: 3,
+  w: 31,
+  d: 18.5,
+  crowd: 1.048,
+  outline: [[4.3, 0], [7.3, 0], [9.2, 0.6], [10.6, 2.5], [11.1, 4.9], [10.6, 7.4], [11.3, 8], [12.2, 8.9], [13.5, 9.1], [14.7, 8.4], [14.8, 7.9], [17, 7.9], [17.1, 8.4], [18.3, 9.1], [19.6, 8.9], [20.5, 8], [20.7, 6.4], [20.6, 3.9], [21.4, 1.6], [23.1, 0], [24.6, 0], [27.7, 0], [29.6, 1.4], [30.6, 3.9], [30.5, 6.6], [29.3, 9], [28.4, 9.7], [29.5, 10.5], [30.8, 12.8], [30.6, 15.3], [28.9, 17.4], [26.3, 18.3], [23.6, 17.8], [21.6, 16], [21.2, 15.9], [18.9, 16.6], [16, 17.2], [13.1, 16.6], [10.8, 15.9], [10.5, 15.9], [9.8, 16.5], [7.8, 17.9], [5.4, 18.2], [3.1, 17.4], [1.4, 15.7], [0, 11.6], [0, 7], [0.9, 6]],
 });
-/** The antechamber, a passage 6 units wide, and the hall the Golem King keeps to. */
-const THRONE_HALL = drawnLayout({ round: 2, w: 34, d: 14, boxes: [[14, 0, 6, 4], [14, 10, 6, 4]] });
+const FOUR_COURTS = drawnLayout({
+  round: 3,
+  w: 30,
+  d: 22,
+  outline: [[4.4, 0], [7.3, 0], [10.2, 0], [11.9, 1.1], [13.3, 3.1], [14, 2.7], [15.9, 2.5], [18.5, 1.1], [21.8, 0.6], [25.1, 1.1], [27.7, 2.5], [28.9, 4.5], [28.4, 6.4], [26.6, 8.1], [23.7, 9], [20.4, 9.1], [17.4, 8.3], [16.6, 7.9], [15.2, 8.1], [14.2, 9.2], [14, 10.9], [14.4, 12.5], [15.6, 13.4], [17, 13.4], [18.3, 13.3], [20.6, 12], [23.5, 11.6], [26.4, 12.1], [28.7, 13.4], [30, 14.9], [30, 18.3], [28.5, 19.9], [26.2, 21.2], [23.4, 21.6], [20.6, 21.2], [18.3, 19.9], [16.6, 18.9], [14.6, 18.6], [13.6, 18.8], [11.2, 20.4], [10.2, 21.1], [9.3, 21.9], [8.8, 22], [5.2, 22], [4.7, 21.9], [3.8, 21.1], [2.2, 19.8], [1.2, 18.1], [0.9, 16.1], [1.3, 14.2], [0.8, 11.9], [0.8, 11.2], [1.4, 8.3], [0.8, 6.6], [0.8, 4.7], [1.3, 3], [2.4, 1.5]],
+  curves: [[[9, 11.5], [8.6, 12.6], [7.5, 13], [6.4, 12.6], [6, 11.5], [6.4, 10.4], [7.5, 10], [8.6, 10.4]]],
+});
+const THRONE_HALL = drawnLayout({
+  round: 3,
+  w: 36,
+  d: 17,
+  crowd: 1.088,
+  outline: [[4.6, 0.1], [7.2, 0], [9.8, 0.1], [11.4, 1.4], [12.9, 4.3], [14.4, 5.8], [16.4, 6.2], [18.6, 5.8], [19.6, 4.9], [20.6, 3.2], [22.3, 2.5], [24.1, 3], [25, 4], [25.2, 4.5], [30.2, 4.5], [30.4, 4], [31.1, 3.1], [32.8, 2.5], [34.4, 3.2], [35.3, 4.8], [35.2, 6.7], [34.6, 8.4], [34.6, 8.9], [34.7, 9.7], [35.5, 11.8], [35.1, 14.1], [33.7, 15.5], [31.8, 15.7], [30.1, 15], [29.8, 15], [27.7, 15.8], [25.6, 15], [25.3, 15], [23.6, 15.6], [22, 15.7], [20.6, 14.8], [19.8, 13.2], [18.6, 11.9], [16.4, 11.8], [14.2, 12.5], [13, 13.5], [11.7, 14.8], [9.5, 16.4], [6.7, 16.8], [4.1, 16], [2.2, 14.1], [1.3, 11.6], [2, 8.6], [2, 8.2], [1.4, 4.7], [2, 2.8], [3.1, 1.3]],
+});
 /** The smallest map: no blocks, three gates a few steps apart, the shop and the bonfire between them. */
 const OUTPOST = drawnLayout({ round: 1, w: 18, d: 13 });
 // Their trees keep TREE_EDGE_CLEAR from every edge and wall, off the roads and away from the gates, start, signpost,
 // keeper and bonfire: The Ruins 2's four rooms have room for three, and The Outpost, all road, shop and bonfire, one.
-const TREES_RUINS1 = [[4, 4.4], [-4.6, -4.4], [-4.6, 4.4], [10.4, 2.2], [4, -2.4], [-9.4, -4.4]] as const;
-const TREES_RUINS2 = [[7.6, -4.4], [-9.4, -2.2], [-9.4, 6.2]] as const;
-const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6, 2.4], [13.4, 2.4]] as const;
+const TREES_RUINS1 = [[-9.6, -3], [-10.1, 5.6], [0.5, 5.3], [10.5, 5.6]] as const;
+const TREES_RUINS2 = [[-9.6, -2.6], [7, -3.2], [-9.6, 9]] as const;
+const TREES_RUINS3 = [[-12.2, -0.8], [-10.8, 4.4], [5.2, -0.4], [5.4, 3.5], [12.9, 0.1], [12.8, 3.2]] as const;
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
@@ -3931,12 +3941,12 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: GATEHOUSE.layout,
     recommended: [23, 27],
     monsters: ["hawk", "bat", "bat", "bat", "haggis", "skeleton", "cairn", "cairn"],
-    start: GATEHOUSE.at(23.2, 3.6),
+    start: GATEHOUSE.at(24.6, 3.4),
     portals: [
-      { to: "highlands2", ...GATEHOUSE.at(22, 0.6), side: "N", title: "The Highlands 2" },
-      { to: "ruins2", ...GATEHOUSE.at(0.8, 8), side: "W", title: "The Ruins 2" },
+      { to: "highlands2", ...GATEHOUSE.at(24.6, 0.6), side: "N", title: "The Highlands 2" },
+      { to: "ruins2", ...GATEHOUSE.at(0.8, 9.3), side: "W", title: "The Ruins 2" },
     ],
-    signpost: { ...GATEHOUSE.at(25.2, 3.4), quests: "ruins1" },
+    signpost: { ...GATEHOUSE.at(27.6, 3.6), quests: "ruins1" },
     trees: fieldTrees("ruins1", ["pine", "round"], TREES_RUINS1),
     maxKillsPerMinute: 20,
   },
@@ -3945,14 +3955,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FOUR_COURTS.layout,
     recommended: [27, 31],
     monsters: ["cairn", "cairn", "cairn", "cairn", "canopic-jar", "canopic-jar", "canopic-jar", "scarab", "scarab", "mummy", "mummy", "gargoyle"],
-    // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
-    start: FOUR_COURTS.at(21.4, 15.6),
+    start: FOUR_COURTS.at(26, 16.9),
     portals: [
-      { to: "ruins1", ...FOUR_COURTS.at(25.2, 15), side: "E", title: "The Ruins 1" },
-      { to: "ruins3", ...FOUR_COURTS.at(6, 19.2), side: "S", title: "The Ruins 3" },
-      { to: "outpost", ...FOUR_COURTS.at(6.4, 0.6), side: "N", title: "The Outpost" },
+      { to: "ruins1", ...FOUR_COURTS.at(29.2, 16.6), side: "E", title: "The Ruins 1" },
+      { to: "ruins3", ...FOUR_COURTS.at(7, 21.2), side: "S", title: "The Ruins 3" },
+      { to: "outpost", ...FOUR_COURTS.at(7.4, 0.6), side: "N", title: "The Outpost" },
     ],
-    signpost: { ...FOUR_COURTS.at(22.6, 12.6), quests: "ruins2" },
+    signpost: { ...FOUR_COURTS.at(26.2, 14.4), quests: "ruins2" },
     trees: fieldTrees("ruins2", ["pine", "round"], TREES_RUINS2),
     maxKillsPerMinute: 20,
   },
@@ -3961,14 +3970,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: THRONE_HALL.layout,
     recommended: [31, 35],
     monsters: ["gargoyle", "gargoyle", "gargoyle", "jackal", "jackal", "jackal", "asp", "asp", "stone-golem", "stone-golem", "ushabti"],
-    start: THRONE_HALL.at(5.6, 4.2),
+    start: THRONE_HALL.at(7.4, 4.2),
     // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
-    portals: [{ to: "ruins2", ...THRONE_HALL.at(7, 0.6), side: "N", title: "The Ruins 2" }],
-    signpost: { ...THRONE_HALL.at(3.8, 3), quests: "ruins3" },
+    portals: [{ to: "ruins2", ...THRONE_HALL.at(7.4, 0.6), side: "N", title: "The Ruins 2" }],
+    signpost: { ...THRONE_HALL.at(4.4, 3.2), quests: "ruins3" },
     trees: fieldTrees("ruins3", ["pine", "round"], TREES_RUINS3),
     maxKillsPerMinute: 20,
     // It wakes at the hall's far end and keeps to the hall: the antechamber and the passage are the hunters'.
-    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27, 7), keep: { minX: THRONE_HALL.at(20, 0).x, maxX: THRONE_HALL.at(34, 0).x, minZ: THRONE_HALL.at(0, 0).z, maxZ: THRONE_HALL.at(0, 14).z }, doorGap: 1.5 },
+    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27.7, 9.9), keep: { minX: THRONE_HALL.at(21, 0).x, maxX: THRONE_HALL.at(34.25, 0).x, minZ: THRONE_HALL.at(0, 5).z, maxZ: THRONE_HALL.at(0, 14.5).z }, doorGap: 1.5 },
   },
   mountains1: {
     title: "The Mountains 1",

@@ -336,7 +336,7 @@ describe("the Golem King (Q7, Q16)", () => {
     const field = newField("ruins3", START, 7);
     // You stand in the passage, a step and a half out of the hall, and it comes for you walking (its throws and slam
     // held off, which would stop it short): with no ground of its own it follows you down the passage.
-    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: at.z }, START));
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: 1 }, START));
     field.fighters.a.hp = 1e9;
     advance(field, (field.bossAt ?? 0) + STEP_MS);
     const king = field.monsters.find((m) => m.kind === GOLEM_KING_KIND);

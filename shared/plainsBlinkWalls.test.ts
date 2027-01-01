@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { DUNGEON_PLACES, isDungeonPlace } from "./world";
 import { addFighter, advance, askCast, BLINK_PAST, blinkEnd, edgesOf, inBounds, isDungeon, MONSTERS, moveTo, newField, newFighter, PLAINS, PLAINS_MAPS, pushEnd, spot2, STEP_MS, teleportEnd, TOUCH_RANGE, treesOf, wallsStopBlinks, type FieldEvent, type Monster, type MonsterKind, type PlainsMap, type Push } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { onWalledRuins } from "../test/walledRuins";
 import { isBlinkSkill, jobDistance, JOB_SKILL_IDS, JOB_SKILL_TABLE, upgradeFrom, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
 const T0 = 1_000_000;
@@ -67,6 +68,8 @@ const chaser = (kind: MonsterKind, at: Spot): Monster => ({ id: 100, kind, x: at
 const GATEHOUSE_WALL = { west: -1, east: 0.5, z: -5 };
 
 describe("where a blink lands", () => {
+  onWalledRuins();
+
   test("over a wall: its full distance, when that is open ground", () => {
     const from = { x: -2, z: GATEHOUSE_WALL.z };
     expect(gap(blinkEnd(from, going(EAST, 3.4), "ruins1"), { x: 1.4, z: from.z })).toBeLessThan(1e-9);
@@ -210,6 +213,8 @@ test("Blink's text names every map whose walls stop it", () => {
 });
 
 describe("in the room", () => {
+  onWalledRuins();
+
   test.each(BLINKS)("%s crosses The Ruins 1's wall, and phones are told the spot it lands on", (skill) => {
     const from = { x: -1.5, z: GATEHOUSE_WALL.z };
     const field = mageOn("ruins1", from, skill);

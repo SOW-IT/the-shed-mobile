@@ -5,6 +5,7 @@ import { clearWay } from "../../../shared/plainsGround";
 import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
+import { onWalledRuins } from "../../../test/walledRuins";
 import { blinkOwn, bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
@@ -394,27 +395,31 @@ describe("a blink over a wall that the phone and the room call differently", () 
     }
   });
 
-  test("a small error with no wall between still melts away, and so does one long after the room answered the blink", () => {
-    const at = { x: -2, z: -5 };
-    const own = blinkOwn(startOwn(fighter(at), 900), at, 1000);
-    expect(heardOwn(own, fighter({ x: -2.4, z: -5 }), 1000, 1200, "ruins1")).toMatchObject({ x: -2, fix: { z: 0 } });
-    // The end of The Ruins 1's wall (x -1 to 0.5, down to z -2.5) between the two.
-    const corner = { x: -1.1, z: -2.9 };
-    const round = fighter({ x: -0.6, z: -2.4 });
-    const blinked = blinkOwn(startOwn(fighter(corner), 900), corner, 1000);
-    // The room answered in time and agreed; much later it has you round the corner, as walking there does.
-    const settled = heardOwn(moveOwn(blinked, still("ruins1"), 3000), fighter(corner), 3000, 3000, "ruins1");
-    expect(heardOwn(settled, round, 3000, 3050, "ruins1")).toMatchObject(corner);
-    expect(heardOwn(settled, round, 3000, 3050, "ruins1").fix.x).toBeCloseTo(0.5, 6);
-    // It agreed just after the blink, and the next word is this one, after the 1.5 s: that eases too.
-    const agreed = heardOwn(moveOwn(blinked, still("ruins1"), 1050), fighter(corner), 1050, 1100, "ruins1");
-    const later = heardOwn(moveOwn(agreed, still("ruins1"), 3000), round, 3000, 3000, "ruins1");
-    expect(later).toMatchObject(corner);
-    expect(later.fix.x).toBeCloseTo(0.5, 6);
-    // Within the 1.5 s, a wall between still means you jump.
-    expect(heardOwn(moveOwn(agreed, still("ruins1"), 1200), round, 1200, 1250, "ruins1")).toMatchObject({ x: round.x, z: round.z });
-    // Its first word since the blink, on a link that dropped for two seconds: you jump.
-    expect(heardOwn(moveOwn(blinked, still("ruins1"), 3000), round, 3000, 3000, "ruins1")).toMatchObject({ x: round.x, z: round.z });
+  describe("beside a wall 1.5 thick", () => {
+    onWalledRuins();
+
+    test("a small error with no wall between still melts away, and so does one long after the room answered the blink", () => {
+      const at = { x: -2, z: -5 };
+      const own = blinkOwn(startOwn(fighter(at), 900), at, 1000);
+      expect(heardOwn(own, fighter({ x: -2.4, z: -5 }), 1000, 1200, "ruins1")).toMatchObject({ x: -2, fix: { z: 0 } });
+      // The end of The Ruins 1's wall (x -1 to 0.5, down to z -2.5) between the two.
+      const corner = { x: -1.1, z: -2.9 };
+      const round = fighter({ x: -0.6, z: -2.4 });
+      const blinked = blinkOwn(startOwn(fighter(corner), 900), corner, 1000);
+      // The room answered in time and agreed; much later it has you round the corner, as walking there does.
+      const settled = heardOwn(moveOwn(blinked, still("ruins1"), 3000), fighter(corner), 3000, 3000, "ruins1");
+      expect(heardOwn(settled, round, 3000, 3050, "ruins1")).toMatchObject(corner);
+      expect(heardOwn(settled, round, 3000, 3050, "ruins1").fix.x).toBeCloseTo(0.5, 6);
+      // It agreed just after the blink, and the next word is this one, after the 1.5 s: that eases too.
+      const agreed = heardOwn(moveOwn(blinked, still("ruins1"), 1050), fighter(corner), 1050, 1100, "ruins1");
+      const later = heardOwn(moveOwn(agreed, still("ruins1"), 3000), round, 3000, 3000, "ruins1");
+      expect(later).toMatchObject(corner);
+      expect(later.fix.x).toBeCloseTo(0.5, 6);
+      // Within the 1.5 s, a wall between still means you jump.
+      expect(heardOwn(moveOwn(agreed, still("ruins1"), 1200), round, 1200, 1250, "ruins1")).toMatchObject({ x: round.x, z: round.z });
+      // Its first word since the blink, on a link that dropped for two seconds: you jump.
+      expect(heardOwn(moveOwn(blinked, still("ruins1"), 3000), round, 3000, 3000, "ruins1")).toMatchObject({ x: round.x, z: round.z });
+    });
   });
 });
 

@@ -115,9 +115,9 @@ export const LOOKS = {
   dustyEvening: {
     prefix: "ruins-",
     fields: {
-      "field-ruins-1": {},
-      "field-ruins-2": { grade: 0.3, haze: 0.42 },
-      "field-ruins-3": { grade: 0.34, dim: 1, ramp: ["#4a3a5e", "#c68c64", "#ffe2b0"], sunny: ["rgba(255,160,84,0.75)", "rgba(56,28,100,0.5)"] },
+      "field-ruins-1": { haze: 0.3, veil: 0.18 },
+      "field-ruins-2": { grade: 0.28, haze: 0.3, veil: 0.18 },
+      "field-ruins-3": { grade: 0.3, haze: 0.24, veil: 0.14, dim: 1, ramp: ["#4a3a5e", "#c68c64", "#ffe2b0"], sunny: ["rgba(255,160,84,0.75)", "rgba(56,28,100,0.5)"] },
     },
     glowOwn: 0.4,
     ground: { grade: 0.24, dim: 0.97, quiet: 0.2, haze: 0.38, ramp: ["#4a3a4e", "#b48e5c", "#ffe8b4"], air: "#ffcf9c", warm: "#ffc266", keep: 0.08, warmFrom: 140, gateFrom: 256, ice: 0, own: true, from: 0.18, bend: 1.25, rich: 1.25, sunny: ["rgba(255,186,96,0.7)", "rgba(70,40,90,0.42)"] },

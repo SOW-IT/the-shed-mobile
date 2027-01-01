@@ -46,14 +46,13 @@ describe("walkToGate's way round (docs/plains/plans/map-layouts.md, the shared w
     expect(keysToward({ x: 0, z: 0 }, { x: 0.1, z: -0.1 })).toEqual([]);
   });
 
-  test("from The Ruins 2's start round its crossed wall to its Outpost gate, where a straight walk stops on the wall", async () => {
+  test("from The Ruins 2's far court round the colossus to its gate to The Ruins 1, where a straight walk stops on the wall", async () => {
     const ground = await plainsGround();
-    const { start } = PLAINS.ruins2;
-    expect(walk(ground, "ruins2", "outpost", start)).not.toBeNull();
-    // Straight at the gate, as the minimap walk did, it stands against the wall for good.
-    const gate = PLAINS.ruins2.portals.find((portal) => portal.to === "outpost");
+    const start = { x: 7, z: -3 };
+    expect(walk(ground, "ruins2", "ruins1", start)).not.toBeNull();
+    const gate = PLAINS.ruins2.portals.find((portal) => portal.to === "ruins1");
     const straight = { PLAINS: ground.PLAINS, wayRound: () => gate };
-    expect(walk(straight, "ruins2", "outpost", start)).toBeNull();
+    expect(walk(straight, "ruins2", "ruins1", start)).toBeNull();
   });
 
   test.each([

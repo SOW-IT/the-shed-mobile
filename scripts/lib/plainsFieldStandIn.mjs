@@ -23,9 +23,6 @@ export const STAND_IN_LOOKS = {
   highlands1: { sky: ["#dbe9f2", "#eef3f2"], far: "hills", hills: ["#8fbf6a", "#6fa457"], ground: ["#a9c867", "#93b558"], road: "#e2b47c", edge: "#9a7047", ink: "#33402f", bits: "heath" },
   highlands2: { sky: ["#dfe6ea", "#eef1ef"], far: "hills", hills: ["#8ea3ad", "#71899a"], ground: ["#a6c965", "#90b456"], road: "#a8a6a0", edge: "#6d6b66", ink: "#33402f", bits: "heath" },
   highlands3: { sky: ["#e3e8ea", "#f0efe8"], far: "peaks", hills: ["#90a1b2", "#71839a"], ground: ["#d7aa63", "#c4954f"], road: "#e8bf88", edge: "#9a7047", ink: "#3d3a32", bits: "dry" },
-  ruins1: { sky: ["#e9eeea", "#cbd8da"], far: "ruins", ground: ["#a8bd7a", "#9bb26f"], road: "#d2cdbf", edge: "#7c776a", ink: "#3c3f36", bits: "ruins" },
-  ruins2: { sky: ["#e6ebe6", "#c7d3d2"], far: "ruins", ground: ["#a4b976", "#97ad6b"], road: "#cfc9ba", edge: "#7a7466", ink: "#3c3f36", bits: "ruins" },
-  ruins3: { sky: ["#e2e3dc", "#c4c9c4"], far: "ruins", ground: ["#9fb170", "#92a565"], road: "#ccc5b4", edge: "#767062", ink: "#3c3f36", bits: "ruins" },
   outpost: { sky: ["#e3f0f5", "#c4e0ec"], far: "hills", hills: ["#86b864", "#6ea154"], ground: ["#9fcd68", "#8fbf5b"], road: "#e2b36d", edge: "#8d6838", ink: "#3d3a2c", bits: "meadow" },
   mountains1: { sky: ["#e2e8ee", "#f3f5f7"], far: "peaks", hills: ["#a9b7a6", "#93a493"], ground: ["#c5d0bb", "#b8c5ae"], road: "#dacdc7", edge: "#8a8f88", ink: "#3c4046", bits: "alpine" },
   mountains2: { sky: ["#e2e7ee", "#f2f4f7"], far: "peaks", hills: ["#aab4bd", "#8f9ba8"], ground: ["#d0d8cc", "#c3ccbf"], road: "#e3dcd8", edge: "#949aa0", ink: "#3c4046", bits: "alpine" },
@@ -62,17 +59,6 @@ const farRow = (look, width, horizon, random) => {
     }
     return shapes.join("");
   }
-  if (look.far === "ruins") {
-    const hills = `<path d="M0 ${n(horizon - 18)} Q${n(width * 0.25)} ${n(horizon - 46)} ${n(width * 0.5)} ${n(horizon - 22)} T${width} ${n(horizon - 28)} V${n(horizon)} H0 Z" fill="#8fa3a6"/>`;
-    const columns = [];
-    for (let x = 30 + random() * 40; x < width - 30; x += 120 + random() * 160) {
-      const tall = 18 + random() * Math.min(40, horizon - 40);
-      columns.push(random() < 0.3
-        ? `<path d="M${n(x)} ${n(horizon)} V${n(horizon - tall)} Q${n(x + 14)} ${n(horizon - tall - 16)} ${n(x + 28)} ${n(horizon - tall)} V${n(horizon)}" fill="none" stroke="#c9c5b8" stroke-width="7"/>`
-        : `<rect x="${n(x)}" y="${n(horizon - tall)}" width="9" height="${n(tall)}" fill="#d5d1c4" stroke="#3c3f36" stroke-width="1.5"/>`);
-    }
-    return hills + columns.join("");
-  }
   const shapes = [];
   for (let x = -20; x < width + 40; x += 34 + random() * 30) {
     const tall = 40 + random() * Math.min(60, horizon - 30);
@@ -89,11 +75,6 @@ const bit = (kind, x, y, random, ink) => {
     if (r < 0.2) return `<path d="M${n(x)} ${n(y - 7)} l2 5 6 1 -5 3 2 6 -5 -4 -5 4 2 -6 -5 -3 6 -1 Z" fill="#ef7a55" stroke="${ink}" stroke-width="1.2"/>`;
     if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="6" ry="4.5" fill="#f4efe6" stroke="${ink}" stroke-width="1.5"/>`;
     return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="4" ry="2.5" fill="#bdb3a4" stroke="${ink}" stroke-width="1.2"/>`;
-  }
-  if (kind === "ruins") {
-    const r = random();
-    if (r < 0.18) return `<path d="M${n(x - 22)} ${n(y)} l6 -9 h30 l-6 9 Z" fill="#cdc8ba" stroke="${ink}" stroke-width="1.5"/>`;
-    if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="4" ry="2.5" fill="#9c988e" stroke="${ink}" stroke-width="1"/>`;
   }
   if (kind === "alpine" || kind === "snowy") {
     const r = random();

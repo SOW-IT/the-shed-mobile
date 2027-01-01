@@ -14,7 +14,6 @@ const SUNS = {
 };
 const WALLS = {
   highlands1: 0.9, highlands2: 0.9, highlands3: 0.9,
-  ruins1: 1.3, ruins2: 1.3, ruins3: 1.3,
   mountains1: 1.2, mountains2: 1.2, mountains3: 1.2,
   desert2: 1.3, desert3: 1.3,
   terraces1: 0.8, terraces2: 0.8, terraces3: 0.8,
