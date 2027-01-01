@@ -4944,10 +4944,16 @@ level of the player. So it doesn't have to be that many monsters."
   up) is the kind at their level and the rest the kinds a level either side (`kindsNear`). With no kind at their level the
   kinds a level either side share the part; with none within a level (below or above the map's band, or a gap) the
   nearest kind or kinds take it all. A phone that can't see a kind is given the near kinds it can see.
-- **A quest's monsters stay in reach**: a kind that an unfinished quest of someone there still needs keeps 2 places, 1
-  each when there aren't twice as many places as such kinds. The room already holds each player's quests (from joining,
-  saves and claims), so it works them out itself (`questKindsWanted`, `Fighter.questKinds`); nothing new is sent or
-  saved. A quest accepted at the signpost reaches the room with the next save.
+- **A quest's monsters stay in reach**: half of a person's part (rounded) goes to the kinds their unfinished quests on
+  the map still need, split by how many of each are left; the rest follows the rule above. Each such kind keeps at least 2
+  places, 1 each when there aren't twice as many places as such kinds. Without this, a quest kind a few levels off had
+  only its 2 places and solo quests ran up to 68% longer on the pacing model; with it, and 11 quests re-split in the
+  next PR, none is more than 15% slower than before. The room already holds each player's quests (from joining, saves
+  and claims) and works out what is left itself (`questWantsOn`, `Fighter.questWants`); nothing new is sent or saved.
+- **A quest taken at the signpost**: the app takes it straight from Convex, so the room would only hear of it with the
+  next save, which needs a kill at least a minute after the last one (`CHECKPOINT_MS`). Instead the room reads the
+  player's quests again when they step away from the signpost (`rereadQuests`), so its monsters start coming back at
+  once. Released apps need nothing new.
 - **How many** (`monstersFor`): by the map's ground and `crowd` and the people there, and never more than 14 alone. The
   raise that fitted two of every kind and its spares is gone, so most maps hold fewer alone (The Plains 1 5, The Desert 1
   8, The Cloudtop 1 8). No map holds more than before at any party size (`plainsSpawnKinds.test.ts` pins both). The Beach 1
@@ -4999,4 +5005,14 @@ before) a map no longer holds every kind at once, so a sixth kind needs no more 
   maps is now quicker than on `main`.
 - **Quests climb on every map**: the first quest asks for the map's lowest-level monster, the last ordinary one for its
   highest, and none steps back down (`plainsMapRules.test.ts`). Every map on `main` already did; the six keep it.
+- **Eleven quests re-split** (same totals, same kinds, level order kept) where the spawn rule alone left them more than
+  15% slower solo on the pacing model, mostly small maps where each quest kind's two places take most of the room:
+  The dark woods 11 squirrels, 10 blue slimes, 27 ribboned pigs to 8, 16, 24; The hills are alive 11 deer, 10 bagpipes,
+  27 boars to 8, 16, 24; Fox trot 18 snow foxes, 6 snowmen, 6 yetis to 10, 10, 10; Stepping stones 9 stone golems,
+  3 blossom hares, 3 stray kites to 7, 4, 4; No strings attached 7, 17, 6 to 8, 13, 9; Hare today 11, 10, 27 to
+  13, 14, 21; Praying for rain 7 tile geckos, 17 dangos, 6 petal mantises to 5, 20, 5; Festival night 11, 10, 27 to
+  8, 16, 24; Counting sheep 9 cloud lambs, 4 sky snails, 3 sky rays to 4, 7, 5; Head in the clouds 7, 17, 6 to 7, 14,
+  9; Silver lining 9, 9, 22 to 10, 12, 18. Saves from before #1294 convert through `QUEST_GOALS_BEFORE`, where all
+  eleven already are, and later ones through their saved goal. Across every hunting map's 123 quests none is now more
+  than 15% slower solo than on `main`.
 - **Light**: lit bodies `desert-glow-worm`, `desert-glowcap` and `desert3-cave-wisp`. The Caverns aren't painted.

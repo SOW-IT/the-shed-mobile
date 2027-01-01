@@ -18,7 +18,7 @@ import {
   newField,
   newFighter,
   questAccepted,
-  questKindsWanted,
+  questWantsOn,
   removeFighter,
   sharesHere,
   unseenBy,
@@ -166,32 +166,41 @@ describe("with more people, everyone's level counts", () => {
 
 describe("a quest's monsters stay in reach", () => {
   test("a kind an unfinished quest still needs keeps two places, even far from your level", () => {
-    const shares = nearLevelShares(kindsOf("caverns4"), 7, [person("me", 65, { questKinds: ["pangolin"] })]);
-    expect(shares.get("pangolin")).toBe(2);
+    const shares = nearLevelShares(kindsOf("caverns4"), 7, [person("me", 65, { questWants: { pangolin: 1 } })]);
+    expect(shares.get("pangolin")).toBeGreaterThanOrEqual(2);
     expect(sum(shares)).toBe(7);
   });
 
+  test("the monsters someone's quests still need take half their part, split by how many are left, and the rest is near their level", () => {
+    const shares = nearLevelShares(kindsOf("caverns4"), 14, [person("me", 65, { questWants: { pangolin: 9, "cave-wisp": 3 } })]);
+    expect(Object.fromEntries(shares)).toEqual({ pangolin: 5, "cave-wisp": 2, stalagmite: 5, "cave-toad": 2 });
+    const none = nearLevelShares(kindsOf("caverns4"), 14, [person("me", 65)]);
+    expect(Object.fromEntries(none)).toEqual({ stalagmite: 9, "cave-toad": 5 });
+  });
+
   test("one place each when places are short", () => {
-    const shares = nearLevelShares(kindsOf("caverns4"), 5, [person("me", 65, { questKinds: ["pangolin", "cave-wisp", "spiderling"] })]);
+    const shares = nearLevelShares(kindsOf("caverns4"), 5, [person("me", 65, { questWants: { pangolin: 1, "cave-wisp": 1, spiderling: 1 } })]);
     expect([shares.get("pangolin"), shares.get("cave-wisp"), shares.get("spiderling")]).toEqual([1, 1, 1]);
     expect(sum(shares)).toBe(5);
   });
 
   test("the room reads the kinds from the quests it was given: taken, not ready, not claimed, and only what is still to beat", () => {
     const taken = questAccepted("sting-operation", T0, true);
-    expect(questKindsWanted("desert1", { "sting-operation": taken })).toEqual(Object.keys(QUESTS["sting-operation"].goal));
-    const [first, ...rest] = Object.entries(QUESTS["sting-operation"].goal) as [MonsterKind, number][];
-    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { [first[0]]: first[1], ...Object.fromEntries(rest.map(([kind]) => [kind, 0])) } } })).toEqual(rest.map(([kind]) => kind));
-    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, doneAt: T0 } })).toEqual([]);
-    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { ...QUESTS["sting-operation"].goal } } })).toEqual([]);
-    expect(questKindsWanted("desert2", { "sting-operation": taken })).toEqual([]);
-    expect(questKindsWanted("desert1", undefined)).toEqual([]);
+    const goal = QUESTS["sting-operation"].goal as Partial<Record<MonsterKind, number>>;
+    const [first, ...rest] = Object.entries(goal) as [MonsterKind, number][];
+    expect(questWantsOn("desert1", { "sting-operation": taken })).toEqual(goal);
+    expect(questWantsOn("desert1", { "sting-operation": { ...taken, progress: { [first[0]]: first[1], ...Object.fromEntries(rest.map(([kind]) => [kind, 1])) } } })).toEqual(Object.fromEntries(rest.map(([kind, count]) => [kind, count - 1])));
+    expect(questWantsOn("desert1", { "sting-operation": { ...taken, doneAt: T0 } })).toEqual({});
+    expect(questWantsOn("desert1", { "sting-operation": { ...taken, progress: { ...goal } } })).toEqual({});
+    expect(questWantsOn("desert1", { "sting-operation": taken, "shifting-sands": questAccepted("shifting-sands", T0, true) })).toEqual(Object.fromEntries([...new Set([...Object.keys(goal), ...Object.keys(QUESTS["shifting-sands"].goal)])].map((kind) => [kind, ((goal as Record<string, number>)[kind] ?? 0) + ((QUESTS["shifting-sands"].goal as Record<string, number>)[kind] ?? 0)])));
+    expect(questWantsOn("desert2", { "sting-operation": taken })).toEqual({});
+    expect(questWantsOn("desert1", undefined)).toEqual({});
   });
 
   test("in the room, a quest's kind a few levels off keeps its places among the near ones", () => {
-    const field = fieldWith("caverns4", [person("me", 65, { questKinds: ["pangolin"] })]);
+    const field = fieldWith("caverns4", [person("me", 65, { questWants: { pangolin: 9 } })]);
     beatAll(field, 30);
-    expect(sharesHere(field).get("pangolin")).toBe(2);
+    expect(sharesHere(field).get("pangolin")).toBeGreaterThanOrEqual(2);
     expect(regular(field).filter((m) => m.kind === "pangolin").length).toBeGreaterThanOrEqual(1);
   });
 });

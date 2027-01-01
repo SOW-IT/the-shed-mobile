@@ -283,6 +283,7 @@ type Player = {
   skillsAt: number;
   skillsDue?: boolean;
   quests?: Record<string, QuestState>;
+  atSignpost?: boolean;
   /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
   killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
@@ -805,6 +806,19 @@ export class PlainsRoom<Conn> {
     return visit !== undefined && [...this.players.values()].some((p) => p.id === userId && p.visit !== undefined && p.visit > visit);
   }
 
+  private async rereadQuests(player: Player) {
+    let joined: Joined | null;
+    try {
+      joined = await this.deps.join(player.id);
+    } catch {
+      return;
+    }
+    const f = this.field?.fighters[player.id];
+    if (!joined?.quests || !f) return;
+    player.quests = joined.quests;
+    f.questWants = questWantsOn(this.map, joined.quests);
+  }
+
   private async relearn(conn: Conn, player: Player) {
     const now = this.deps.now();
     if (now - player.skillsAt < SKILLS_GAP_MS) {
@@ -992,6 +1006,10 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
+      const f = field.fighters[player.id];
+      const atSign = f !== undefined && atSignpost(this.map, f);
+      if (player.atSignpost && !atSign) void this.rereadQuests(player);
+      player.atSignpost = atSign;
       if (player.partyDue && now - player.partyAt >= PARTY_GAP_MS) void this.refreshParty(conn, player);
       player.partyPeak = Math.max(player.partyPeak, 1 + matesIn(field, player.id).length);
       for (const [n, part] of splitAfterDeath(events, player.id).entries()) {

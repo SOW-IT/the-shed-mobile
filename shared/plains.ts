@@ -10433,7 +10433,7 @@ export const QUESTS = {
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "suitcase-mimic": 9, "clockwork-porter": 21, "fuse-sprite": 8 }, coins: 4, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "suitcase-mimic": 14, "clockwork-porter": 14, "fuse-sprite": 34 }, coins: 4, after: "blown-fuse" },
   "counting-sheep": { title: "Counting sheep", map: "cloudtop2", goal: { "cloud-lamb": 4, "sky-snail": 7, "sky-ray": 5 }, coins: 1 },
-  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 8, "sky-snail": 13, "sky-ray": 9 }, coins: 1, after: "counting-sheep" },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 7, "sky-snail": 14, "sky-ray": 9 }, coins: 1, after: "counting-sheep" },
   "silver-lining": { title: "Silver lining", map: "cloudtop2", goal: { "cloud-lamb": 10, "sky-snail": 12, "sky-ray": 18 }, coins: 1, after: "head-in-the-clouds" },
   "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop3", goal: { "sky-ray": 15, "sky-koi": 6, thunderhead: 6 }, coins: 1 },
   "steal-their-thunder": { title: "Something fishy", map: "cloudtop3", goal: { "sky-ray": 8, "sky-koi": 18, thunderhead: 7 }, coins: 1, after: "storm-in-a-teacup" },
