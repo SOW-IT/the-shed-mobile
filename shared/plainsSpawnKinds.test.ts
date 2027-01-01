@@ -21,6 +21,7 @@ import {
   questWantsOn,
   removeFighter,
   sharesHere,
+  unseenBy,
   type Field,
   type FieldEvent,
   type Fighter,
@@ -240,4 +241,9 @@ describe("nothing vanishes in front of anyone: the mix changes as monsters are b
     expect(added.length).toBeGreaterThan(0);
     expect(added.some((m) => away(m.kind, 65) <= 1)).toBe(true);
   });
+});
+
+test("a phone that can see none of a map's kinds still gets a map's worth to fight, and the room fills", () => {
+  const field = fieldWith("caverns1", [person("old", 49, { unseen: unseenBy(undefined, false, false, 0) })]);
+  expect(regular(field).length).toBe(monstersFor("caverns1", 1));
 });
