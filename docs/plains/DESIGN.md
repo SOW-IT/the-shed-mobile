@@ -5159,7 +5159,7 @@ The wall is layered sandstone: one `outline` of kind `mesa` round each map.
 | Map | Size | Shape | Landmark | Walk between its gates, before and after |
 | --- | --- | --- | --- | --- |
 | The Desert 1 | 38.5 by 20.5 | A valley bent round a mesa, the gates at its east end | The oasis: a green pool 7.7 by 5.4 with reeds and three palms on its island, open all the way round | 10.0, 11.1 |
-| The Desert 2 | 37 by 17.5 | Two basins and a pass 5.8 units wide between two mesas | A natural stone arch in the north mesa | West to east 30.7, 33.7; to The Caverns 2 from The Desert 1 26.8, 29.3, from The Desert 3 8.2, 9.7 |
+| The Desert 2 | 37 by 17.5 | Two basins and a pass 5.8 units wide at its narrowest between two mesas | A natural stone arch in the north mesa | West to east 30.7, 33.7; to The Caverns 2 from The Desert 1 26.8, 29.3, from The Desert 3 8.2, 9.7 |
 | The Desert 3 | 27.5 by 23.2 | A wide bowl with two coves in the east | The skull and ribs of a far older wyrm, in the rock between the coves | 11.8, 12.4 |
 
 - No map holds more monsters than before at any party size (`crowd` 1.02, 1.19 and 0.99).
