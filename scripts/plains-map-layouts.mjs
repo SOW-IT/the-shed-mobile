@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { curveShape } from "./lib/curveShape.mjs";
-import { isCurvedDrawing, kindsOf, layoutOf } from "./lib/drawnMap.mjs";
+import { isCurvedDrawing, kindsOf, layoutOf, outlineFirst } from "./lib/drawnMap.mjs";
 import { AREAS, BLOCK_KINDS, LAYOUTS, LEVELS, ROADS, TODAY, walkable, WORLD, WORLD_TODAY } from "../docs/plains/plans/map-layouts/layouts.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "../docs/plains/plans/map-layouts");
@@ -25,7 +25,7 @@ const curvesIn = (map) => {
   if (!isCurvedDrawing(map)) return [];
   const { layout } = layoutOf(map, drawnLayout);
   const kinds = kindsOf(map);
-  return layout.blocks.flatMap((block, i) => (curves.isCurve(block) ? [{ block, kind: kinds[i], fromLeft: layout.edges.minX, fromTop: layout.edges.minZ }] : []));
+  return outlineFirst(layout.blocks, kinds).flatMap(({ block, kind }) => (curves.isCurve(block) ? [{ block, kind, fromLeft: layout.edges.minX, fromTop: layout.edges.minZ }] : []));
 };
 
 const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

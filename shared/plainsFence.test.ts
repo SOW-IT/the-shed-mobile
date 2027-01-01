@@ -106,16 +106,18 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
   });
 
   test.each(PLAINS_MAPS)("%s: a tap on the sky walks you to the fence and no further", (map) => {
-    const field = quiet(map);
-    steer(field, "me", { stick: null, walkTo: { x: 2, z: -11 }, attack: false });
+    const from = underSky(map);
+    const field = quiet(map, from);
+    steer(field, "me", { stick: null, walkTo: { x: from.x, z: -11 }, attack: false });
     run(field, 12_000);
     expect(field.fighters.me.z).toBeCloseTo(FIELD_TOP, 9);
   });
 
   test("a knockback toward the sky slides you to the fence and stops there", () => {
     for (const map of PLAINS_MAPS) {
-      const from = { x: 1, z: FIELD_TOP + 0.3 };
-      const push = knockFor({ x: 1, z: FIELD_TOP + 2 }, from, 0, 5);
+      const { x } = underSky(map);
+      const from = { x, z: FIELD_TOP + 0.3 };
+      const push = knockFor({ x, z: FIELD_TOP + 2 }, from, 0, 5);
       expect(pushEnd(from, push, map).z).toBeGreaterThanOrEqual(FIELD_TOP);
       let at = from;
       let left: typeof push | null = push;
@@ -145,7 +147,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     const field = newField("plains1", T0, 3);
     field.monsters = [];
     field.respawns = Array.from({ length: 30 }, () => Infinity);
-    addFighter(field, newFighter("me", { level: 5, exp: 0 }, { x: 0, z: FIELD_TOP + 0.5 }, T0, undefined, {}, [{ id: "dash", level: 3 }]));
+    addFighter(field, newFighter("me", { level: 5, exp: 0 }, { x: underSky("plains1").x, z: FIELD_TOP + 0.5 }, T0, undefined, {}, [{ id: "dash", level: 3 }]));
     askCast(field, "me", "dash", "cast", UP);
     run(field, 1000);
     expect(field.fighters.me.z).toBeCloseTo(FIELD_TOP, 9);

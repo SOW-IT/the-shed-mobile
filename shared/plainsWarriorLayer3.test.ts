@@ -2,6 +2,7 @@
 // Thornwall and Rallying Cry, one under each of the Warrior's upgrades. Their numbers are the plan's (Tempest's rank 5,
 // which the plan doesn't give, and its six hits are decided without Daniel); the Warrior stays inside the 15% rule
 // (plainsTreePower.test.ts). Older phones: plainsRoom.test.ts ("the ninth round: the Warrior's layer 3").
+import "../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, CRYSTAL_SPIDER_KIND, HEAP_MS, litCrystals, MONSTERS, newField, newFighter, PLAINS, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {

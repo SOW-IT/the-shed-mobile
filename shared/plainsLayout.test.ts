@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type MonsterKind, type PlainsMap } from "./plains";
+import { openMeadow } from "../test/plainsFirstMeadow";
 import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
@@ -51,19 +52,22 @@ const MONSTERS_THEN: Partial<Record<PlainsMap, MonsterKind[]>> = { plains1: ["gr
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   test.each(Object.entries(BEFORE) as [PlainsMap, string][])("%s plays as it did before maps had layouts: a seeded hunt, to the last decimal, with the monsters it had then", (map, before) => {
+    const today = PLAINS.plains1;
+    PLAINS.plains1 = openMeadow();
     const listed = PLAINS[map].monsters;
     PLAINS[map].monsters = MONSTERS_THEN[map] ?? listed;
     try {
       expect(replay(map)).toBe(before);
     } finally {
       PLAINS[map].monsters = listed;
+      PLAINS.plains1 = today;
     }
   });
 
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
   // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
   // rock, and mesas cut off The Desert 3's: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2", "cloudtop", "cloudtop2", "cloudtop3"];
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2", "plains1", "plains2", "plains3", "cloudtop", "cloudtop2", "cloudtop3"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
@@ -107,6 +111,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
       expect(at.z).toBeGreaterThanOrEqual(minZ);
       expect(at.z).toBeLessThanOrEqual(maxZ);
       expect(isBlocked(PLAINS[map].layout, at), JSON.stringify(corner)).toBe(false);
+      if (PLAINS[map].layout.blocks.some((block) => block.shape === "outline")) continue;
       expect(Math.min(Math.abs(at.x - minX), Math.abs(at.x - maxX), Math.abs(at.z - minZ), Math.abs(at.z - maxZ)), JSON.stringify(corner)).toBeCloseTo(0, 6);
     }
   });

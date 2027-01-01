@@ -130,9 +130,9 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 
 | Map | Name | Size | Ground | Gates | What shapes it | Boss |
 | --- | --- | --- | --- | --- | --- | --- |
-| The Plains 1 | The Meadow | 22.8 × 17.3 | 100% | SW The Garden, NE The Plains 2 | Nothing: unchanged to the unit | |
-| The Plains 2 | The Long Meadow | 30 × 13 | 95% | W, E | A pond to walk round | |
-| The Plains 3 | Snail Hollow | 26 × 20 | 103% | W, E | A T: the road across the top, a hollow below | Giant Snail, in the hollow |
+| The Plains 1 | The Meadow | 26 × 20 | 100% | W The Garden, E The Plains 2 | An hourglass: two meadows and a waist, a farm on one bank and a spring pond on the other | |
+| The Plains 2 | The Long Meadow | 34 × 15 | 95% | W, E | An S between two hedge banks, with a willow pond and a brook to wade | |
+| The Plains 3 | Snail Hollow | 29 × 22 | 100% | W, E | A snail's curl: the road across the top, and a neck that winds round a giant shell into a round hollow | Giant Snail, in the hollow |
 | The Forest 1 | Three Clearings | 32 × 18 | 95% | W, E, S The Beach 1 | Three thickets leave three clearings | |
 | The Forest 2 | The Winding Wood | 32 × 16 | 110% | W The Forest 1, N The Forest 3 | Two thickets, one from the top, one from the bottom | |
 | The Forest 3 | The Great Tree | 26 × 20 | 124% | S The Forest 2, W The Highlands 1 | A ring round one huge tree | Giant Monkey, north of the tree |
@@ -171,7 +171,8 @@ well for map 2 or 3". Both gates are drawn as "to The Caverns (later)"; `plains-
   from the Yeti's shelf, wherever the Caverns are drawn. If `plains-caverns` joins The Desert 3 instead, nothing on
   the island moves.
 
-The Plains 1 is left exactly as it is: it is where everyone starts, and it gives the rest something to differ from.
+The Plains 1 was left exactly as it was until 1 Jan 2027, when Daniel asked for every map to be redrawn on curves. Its
+old 22.8 by 17.3 rectangle stays as `FIRST_LAYOUT`, the ground every map's monster count is measured against.
 
 ## The World map
 
@@ -340,7 +341,7 @@ the cap comes back to 20 if a frame costs over 10% more than The Plains 1 does n
 | --- | --- | --- |
 | `scripts/lib/plainsBossCheck.mjs` (`GATES`, `EDGES`) | Both gates and the map's edges, for all six boss checks | Reads them from the page per map, in groundwork |
 | `plains-flyers.web.mjs` (`GATES`) | All three gate spots | With the Ruins and Mountains |
-| `plains-pierce-charge.web.mjs` (`GATES`, `BOUNDS`), `plainsPierceNumbers.test.mjs` | The Plains 1's gates and edges | Never: The Plains 1 doesn't change |
+| `plains-pierce-charge.web.mjs` | The Plains 1's gates, edges and walls | Reads them from `shared/plains.ts` since The Plains was redrawn on curves (1 Jan 2027) |
 | `plains-top-fence.web.mjs` | Walks straight up in The Plains 1, The Forest 3 and The Beach 2 | Starts under open sky in the two that change |
 | `plains-beach`, `-highlands`, `-ruins`, `-outpost`, `-mountains`, `-desert`, `-portal-level` (web) | Walk to a gate by holding keys in a fixed direction | Each in its area's PR; a shared `walkToGate` helper uses the route finder |
 | `plains-mountains.ios.yaml`, `plains-outpost.ios.yaml`, `plains-ruins.ios.yaml` | Taps at fixed screen points after a teleport | Checked on the simulator in their area's PR |

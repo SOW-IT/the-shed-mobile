@@ -149,6 +149,8 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   const h = canvas.height = ground.height;
   const c = canvas.getContext("2d");
   c.drawImage(ground, 0, 0);
+  const painted = kinds && c.getImageData(0, 0, w, h).data;
+  const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
   const x = (v) => (v - art.minX) * w / (art.maxX - art.minX);
   const y = (v) => (v - art.minZ) * h / (art.maxZ - art.minZ);
   const unit = w / (art.maxX - art.minX);
@@ -185,6 +187,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       }
     }
     c.putImageData(pixels, 0, 0);
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {
@@ -349,7 +352,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   if (region === "beach") globalThis.paintSea({ c, w, shore: y(horizonZ), deep, unit, seed: place });
   const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));
   if (ponds.length > 0) globalThis.paintPonds({ c, ponds, x, y, unit, deep, seed: place });
-  await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows });
+  await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });
   for (const patch of snow) {
     // Clip to the precise ellipse the room uses to slow a walker.
     c.save();

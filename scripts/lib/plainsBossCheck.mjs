@@ -332,16 +332,20 @@ const clearGate = async (page, minusZ) => {
   return true;
 };
 
+const LOOK_AHEAD = 0.45;
 /**
  * Which way the walk up steps from `me`, and the `dead` keysFor takes for it: at the boss, or the next turn round what
  * the map's layout has in the way, by the room's own route finder. Straight at it, the Great Tree's stump in The Forest
  * 3 held a Warrior 12 units from the Giant Monkey until its time ran out (CI, 19 Dec; #1184's ran out on its rim too).
  */
-export const wayUpTo = ({ PLAINS, wayRound }, map, me, boss) => {
+export const wayUpTo = ({ PLAINS, wayRound, clearWay }, map, me, boss) => {
   const stop = wayRound(PLAINS[map].layout, me, boss);
   const dx = stop.x - me.x;
   const dz = stop.z - me.z;
-  if (stop === boss) return { dx, dz, dead: NEAR / 2 };
+  if (stop === boss) {
+    const ahead = Math.abs(dx) > Math.abs(dz) ? { x: me.x + Math.sign(dx) * LOOK_AHEAD, z: me.z } : { x: me.x, z: me.z + Math.sign(dz) * LOOK_AHEAD };
+    return { dx, dz, dead: clearWay(PLAINS[map].layout, ahead, boss) ? NEAR / 2 : TURN_CLOSE };
+  }
   return { dx, dz, dead: Math.max(Math.abs(dx), Math.abs(dz)) > TURN_CLOSE ? TURN_CLOSE : TURN_EXACT };
 };
 

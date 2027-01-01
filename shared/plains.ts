@@ -65,7 +65,7 @@ import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSki
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, isDungeonPlace, WALK_SPEED, WILFRED_CAMP, type DungeonDoor, type DungeonPlace } from "./world";
-import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
+import { drawnLayout, FENCE_Z, FIELD_TOP, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
@@ -3584,20 +3584,40 @@ const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
+const MEADOW = drawnLayout({
+  round: 1,
+  w: 26,
+  d: 20,
+  outline: [[0, 14.4], [2.2, 13], [5.6, 12.2], [8.4, 10.7], [9.2, 8.3], [7.7, 6], [4.4, 5.25], [1.3, 4.1], [0, 2.4], [2.6, 0], [6, 0], [10.2, 0], [12.8, 1.4], [15.6, 1.2], [18.4, 0], [22, 0], [26, 1.4], [26, 4.9], [24.4, 6.9], [21.2, 7.7], [18.4, 9], [17.2, 11.2], [18.4, 12.6], [21.4, 12.9], [24.6, 13.8], [26, 16.6], [24.6, 20], [21, 20], [16.6, 20], [13.9, 18.5], [11, 18.5], [7.8, 20], [3, 20], [0, 18.4]],
+  curves: [[[15.9, 11], [16.6, 9.5], [18.6, 9], [20.6, 9.6], [21.4, 11.2], [20, 12.4], [17.8, 12.7], [16.2, 12.2]]],
+});
 /**
  * Each map's quest signpost, a few steps from where you arrive, with that
  * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
  * map's, not on the previous map's portal to the area").
  */
-const SIGNPOST_SPOT = { x: -7.6, z: 5.0 };
+const SIGNPOST_SPOT = MEADOW.at(4.4, 14.7);
 
 /**
  * The maps drawn in docs/plains/plans/map-layouts/layouts.mjs, in the drawings' own units from their top left corner.
  * The Long Meadow's pond is trimmed to leave 5 units of ground above and below it, the plan's narrowest way through
  * (the orchestrator, 13 Dec: "if moving or trimming the water a little does it without changing the map's look").
  */
-const LONG_MEADOW = drawnLayout({ round: 1, w: 30, d: 13, ovals: [[15, 6.5, 3, 1.5]] });
-const SNAIL_HOLLOW = drawnLayout({ round: 2, w: 26, d: 20, boxes: [[0, 12, 7, 8], [19, 12, 7, 8]] });
+const LONG_MEADOW = drawnLayout({
+  round: 2,
+  w: 34,
+  d: 15,
+  crowd: 1.03,
+  outline: [[0, 5.6], [0.9, 3], [3.4, 1.2], [5.7, 0], [14.4, 0], [17.2, 1.5], [19.5, 3.6], [22, 5.3], [24.6, 4.9], [26, 2.8], [28, 0.9], [31.2, 0.7], [33.4, 2.8], [34, 6], [34, 9.2], [32.6, 10.1], [31.5, 12.4], [31.2, 15], [26.4, 15], [23, 15], [20, 13.3], [17.2, 11.6], [13.4, 9.6], [10.8, 9.9], [9, 11.9], [7.6, 14.2], [2.9, 15], [2.5, 12.6], [1.6, 10.3], [0, 9]],
+  curves: [[[9.9, 10.6], [10.9, 8.8], [13.1, 8.5], [14.8, 7.9], [17, 8.5], [18.2, 10.2], [17.2, 12.2], [13.6, 12.4], [11.6, 13], [10.2, 12.2]]],
+});
+const SNAIL_HOLLOW = drawnLayout({
+  round: 3,
+  w: 29,
+  d: 22,
+  outline: [[0, 4.2], [1.2, 1.9], [4, 0.5], [8, 0], [12, 0], [15, 1.1], [18, 1], [21, 0], [25, 0], [28, 1.4], [29, 4], [29, 7], [26.4, 7.9], [22.8, 7], [19, 6.6], [16, 7.4], [14.6, 9.6], [15.6, 11.8], [18.4, 12.4], [21.6, 12.6], [24.2, 14], [25.4, 16.8], [24.2, 19.8], [20.8, 21.6], [16.4, 22], [11.6, 21.5], [8.5, 19], [7.4, 15.6], [7, 12.2], [5.2, 9.7], [2, 9], [0, 7.4]],
+  curves: [[[13.9, 9.6], [14.2, 8], [15.2, 7], [17, 6.5], [18.8, 6.8], [19.9, 7.9], [20.5, 10], [20.2, 12], [18.9, 12.8], [16, 12.7], [14.8, 12.2], [14.1, 11.1]]],
+});
 const THREE_CLEARINGS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.35, boxes: [[0, 11, 10, 7], [22, 11, 10, 7], [11, 0, 10, 6]] });
 const WINDING_WOOD = drawnLayout({ round: 1, w: 32, d: 16, crowd: 1.1, boxes: [[9, 0, 4, 10], [19, 6, 4, 10]] });
 const GREAT_TREE = drawnLayout({ round: 2, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
@@ -3716,16 +3736,16 @@ const QUARRY_GROUND: DungeonGround = {
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
     title: "The Plains 1",
-    layout: FIRST_LAYOUT,
+    layout: MEADOW.layout,
     recommended: [1, 3],
     monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout", "blue-snail"],
-    start: { x: -9.4, z: 6.4 },
+    start: MEADOW.at(2.4, 16.4),
     portals: [
-      { to: "garden", ...NEAR_GATE, title: "The Garden" },
-      { to: "plains2", ...FAR_GATE, title: "The Plains 2" },
+      { to: "garden", ...MEADOW.at(0.8, 16.4), side: "W", title: "The Garden" },
+      { to: "plains2", ...MEADOW.at(25.2, 3.2), side: "E", title: "The Plains 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "plains1" },
-    trees: fieldTrees("plains1", ["round"], [[-6, -3.2], [-1.6, -4.4], [6.6, -3.6], [-2.6, 1.8], [3.6, 2], [6.4, 1], [-6.6, 2.4]]),
+    trees: fieldTrees("plains1", ["round"], [[-1.2, -2.8], [6.4, -3.6], [-5.0, 7.5], [7.8, 8.45]]),
     maxKillsPerMinute: 60,
   },
   plains2: {
@@ -3733,13 +3753,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LONG_MEADOW.layout,
     recommended: [3, 6],
     monsters: ["blue-snail", "blue-snail", "blue-snail", "blue-snail", "ladybug", "ladybug", "red-snail", "red-snail", "hedgehog"],
-    start: { x: -12.5, z: -1.5 },
+    start: LONG_MEADOW.at(2.6, 7.5),
     portals: [
-      { to: "plains1", ...LONG_MEADOW.at(0.8, 6.5), side: "W", title: "The Plains 1" },
-      { to: "plains3", ...LONG_MEADOW.at(29.2, 6.5), side: "E", title: "The Plains 3" },
+      { to: "plains1", ...LONG_MEADOW.at(0.8, 7.5), side: "W", title: "The Plains 1" },
+      { to: "plains3", ...LONG_MEADOW.at(33.2, 7.5), side: "E", title: "The Plains 3" },
     ],
-    signpost: { ...LONG_MEADOW.at(3.6, 4.2), quests: "plains2" },
-    trees: fieldTrees("plains2", ["round"], [[-10.5, 1.4], [-7, -4.4], [-7.5, 1.2], [7.2, -4.4], [7.5, 1], [10.8, -4.3], [10.5, 1.4]]),
+    signpost: { ...LONG_MEADOW.at(4.2, 4.9), quests: "plains2" },
+    trees: fieldTrees("plains2", ["round"], [[-11.4, 2.2], [-8.4, -4.5], [-3.6, -4.5], [13.0, -3.7], [6.4, 3.2], [10.8, 2.9]]),
     maxKillsPerMinute: 40,
   },
   plains3: {
@@ -3747,15 +3767,15 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: SNAIL_HOLLOW.layout,
     recommended: [6, 9],
     monsters: ["hedgehog", "hedgehog", "hedgehog", "stump", "stump", "stump", "leaf-pile", "leaf-pile", "mushroom"],
-    start: { x: -10.5, z: -2 },
+    start: SNAIL_HOLLOW.at(2.5, 5.8),
     portals: [
-      { to: "plains2", ...SNAIL_HOLLOW.at(0.8, 6), side: "W", title: "The Plains 2" },
-      { to: "forest1", ...SNAIL_HOLLOW.at(25.2, 6), side: "E", title: "The Forest 1" },
+      { to: "plains2", ...SNAIL_HOLLOW.at(0.8, 5.8), side: "W", title: "The Plains 2" },
+      { to: "forest1", ...SNAIL_HOLLOW.at(28.2, 4.6), side: "E", title: "The Forest 1" },
     ],
-    signpost: { ...SNAIL_HOLLOW.at(3.6, 8.6), quests: "plains3" },
-    trees: fieldTrees("plains3", ["autumn"], [[-8.6, -4.4], [-1.6, -4.4], [2.6, -4.4], [8.6, -4.4], [-5.6, 0.4], [5.6, 0.4]]),
+    signpost: { ...SNAIL_HOLLOW.at(4.2, 7.6), quests: "plains3" },
+    trees: fieldTrees("plains3", ["autumn"], [[-7.1, -4.1], [-2.1, -4.1], [9.5, -4.4], [6.7, 8.9], [-2.6, 9.4]]),
     maxKillsPerMinute: 30,
-    boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: BOSS_DROP_CHANCE, at: SNAIL_HOLLOW.at(13, 16.4) },
+    boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: BOSS_DROP_CHANCE, at: SNAIL_HOLLOW.at(16.8, 17.2) },
   },
   forest1: {
     title: "The Forest 1",

@@ -3,7 +3,7 @@ import { artOf, inBounds } from "../../../shared/plains";
 import { depthOf, fixedCamera, flatPoint, inSight, inView, laneOnScreen, originCamera, plainsCamera, plainsScale, plainsSight, SEEN_AREA, sightAround, sightCell, TILT } from "./plainsCamera";
 
 const ART = artOf("plains1");
-const bottomEdge = inBounds({ x: 0, z: 99 }, "plains1");
+const bottomEdge = inBounds({ x: 6, z: 99 }, "plains1");
 
 test("someone at the map's bottom edge is drawn above the HUD's bottom strip", () => {
   const cam = plainsCamera(1280, 800, bottomEdge, ART, 60);
