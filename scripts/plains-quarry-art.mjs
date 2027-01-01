@@ -1,102 +1,10 @@
 #!/usr/bin/env node
-import { clippedTo } from "./lib/curveShape.mjs";
-import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
-
-const { PLAINS } = await load("shared/plains.ts");
-const { PICTURE_SCALE } = await load("shared/plainsLayout.ts");
+import { creature as picture, drawPictures } from "./lib/drawPictures.mjs";
 
 const INK = "#232338";
-const SLABS = ["#7d86a3", "#8790ad", "#747d9a", "#828ba8"];
-const SLAB_LINE = "#5b6380";
-const ROCK = ["#555e7d", "#4d5573", "#5f6888", "#49506c"];
-const ROCK_LINE = "#3a4059";
 const IRON = "#5a6076";
 const IRON_LIGHT = "#8b93ab";
 const IRON_DARK = "#3c4157";
-const GOLD = "#f7c25a";
-const CRYSTAL = ["#8fe0e6", "#b6a4f2", "#8fc7f5"];
-
-const quarryField = () => {
-  const { layout, dungeon } = PLAINS.quarry;
-  const { art, edges, blocks } = layout;
-  const { across, down } = PICTURE_SCALE;
-  const width = Math.round((art.maxX - art.minX) * across);
-  const height = Math.round((art.maxZ - art.minZ) * down);
-  const px = (x) => (x - art.minX) * across;
-  const pz = (z) => (z - art.minZ) * down;
-  const random = seeded(5050);
-  const pick = (from) => from[Math.floor(random() * from.length)];
-  const rooms = [...dungeon.chambers.map((chamber) => chamber.box), dungeon.hall.box];
-  const horizon = pz(edges.minZ);
-
-  const slabs = [];
-  for (let z = edges.minZ, row = 0; z < edges.maxZ; z += 1.5, row++) {
-    for (let x = edges.minX - random() * 1.6; x < edges.maxX; ) {
-      const wide = 1.7 + random() * 1.3;
-      const [a, b, w, h] = [px(x), pz(z), wide * across, 1.5 * down];
-      slabs.push(`<path d="M${a + 7} ${b + 4} L${a + w - 9} ${b + 2 + random() * 5} L${a + w - 4} ${b + h - 7} L${a + 4 + random() * 6} ${b + h - 4} Z" fill="${pick(SLABS)}" stroke="${SLAB_LINE}" stroke-width="3" stroke-linejoin="round"/>`);
-      if (random() < 0.3) slabs.push(`<path d="M${a + w * 0.3} ${b + h * 0.25} l${w * 0.14} ${h * 0.2} l-${w * 0.05} ${h * 0.24}" fill="none" stroke="${SLAB_LINE}" stroke-width="3" opacity="0.7"/>`);
-      x += wide;
-    }
-  }
-
-  const pebbles = [];
-  for (let i = 0; i < 110; i++) {
-    const box = pick(rooms);
-    const a = px(box.minX + 0.5 + random() * (box.maxX - box.minX - 1));
-    const b = pz(box.minZ + 0.9 + random() * (box.maxZ - box.minZ - 1.4));
-    pebbles.push(`<ellipse cx="${a}" cy="${b}" rx="${4 + random() * 6}" ry="${3 + random() * 3}" fill="${pick(ROCK)}" opacity="0.75"/>`);
-  }
-
-  const boxes = blocks.filter((block) => block.shape !== "oval");
-  const rocks = boxes.map((box) => {
-    const parts = [`<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${ROCK_LINE}"/>`];
-    let row = 0;
-    for (let z = box.minZ + 0.05; z < box.maxZ - 0.15; z += 0.95, row++) {
-      const high = Math.min(0.9, box.maxZ - z - 0.05) * down;
-      for (let x = box.minX - (row % 2 ? 0.7 : 0); x < Math.min(box.maxX, art.maxX) - 0.1; x += 1.45) {
-        const from = px(Math.max(x + 0.05, box.minX + 0.05));
-        const to = px(Math.min(x + 1.38, box.maxX - 0.05));
-        if (to - from > 9 && high > 9) parts.push(`<rect x="${from}" y="${pz(z)}" width="${to - from}" height="${high}" rx="9" fill="${pick(ROCK)}"/><path d="M${from + 8} ${pz(z) + 7} H${to - 10}" stroke="#7f89ab" stroke-width="4" opacity="0.5" stroke-linecap="round"/>`);
-      }
-    }
-    return clippedTo(box, px, pz, parts.join(""), `stroke="${INK}" stroke-width="8" stroke-linejoin="round"`);
-  });
-  const outlines = `<path d="${boxes.filter((box) => box.shape === "box").map((box) => `M${px(box.minX) - 3} ${pz(box.minZ) - 3} H${px(box.maxX) + 3} V${pz(box.maxZ) + 3} H${px(box.minX) - 3} Z`).join(" ")}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
-  const lips = rooms.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${0.5 * down}" fill="${INK}" opacity="0.28"/>`).join("");
-
-  const cluster = (x, z, size = 1) => {
-    const a = px(x);
-    const b = pz(z);
-    const tint = pick(CRYSTAL);
-    const spike = (dx, tall, lean) => `<path d="M${a + (dx - 11) * size} ${b} L${a + (dx - 9 + lean) * size} ${b - tall * 0.7 * size} L${a + (dx + lean) * size} ${b - tall * size} L${a + (dx + 11 + lean) * size} ${b - tall * 0.66 * size} L${a + (dx + 11) * size} ${b} Z" fill="${tint}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M${a + (dx - 3) * size} ${b - 6} L${a + (dx - 2 + lean) * size} ${b - tall * 0.8 * size}" stroke="#fff" stroke-width="4" opacity="0.6" stroke-linecap="round"/>`;
-    return `<ellipse cx="${a}" cy="${b - 18}" rx="${105 * size}" ry="${62 * size}" fill="${tint}" opacity="0.2"/>${spike(-20, 46, -9)}${spike(20, 52, 9)}${spike(0, 78, 0)}<ellipse cx="${a}" cy="${b + 2}" rx="${40 * size}" ry="${9 * size}" fill="${ROCK_LINE}" stroke="${INK}" stroke-width="4"/>`;
-  };
-  const { hall } = dungeon;
-  const low = boxes.reduce((most, box) => (box.maxX - box.minX > 10 && box.maxZ - box.minZ > 10 ? box : most), boxes[0]);
-  const crystals = [
-    ...[2.6, 7.4, 12.2].map((z) => cluster(hall.box.minX - 1.8, hall.box.minZ + z, 1.1)),
-    ...[[2.4, 4], [6.6, 7.4], [10.8, 4.6], [4, 11.6], [9.4, 12.6]].map(([x, z]) => cluster(low.minX + x + 1, low.minZ + z, 1.25)),
-  ].join("");
-
-  const wall = [`<rect width="${width}" height="${horizon}" fill="${ROCK_LINE}"/>`];
-  for (let y = 3, row = 0; y < horizon - 8; y += 48, row++)
-    for (let x = row % 2 ? -50 : 0; x < width; x += 102) wall.push(`<rect x="${x}" y="${y}" width="96" height="44" rx="10" fill="${pick(ROCK)}"/>`);
-  for (let x = 90; x < width - 60; x += 330) {
-    wall.push(`<rect x="${x}" y="0" width="26" height="${horizon}" fill="#8a6446" stroke="${INK}" stroke-width="5"/><path d="M${x + 13} 26 l52 -30 M${x + 13} 26 l-52 -30" stroke="${INK}" stroke-width="20"/><path d="M${x + 13} 26 l52 -30 M${x + 13} 26 l-52 -30" stroke="#8a6446" stroke-width="11"/>`);
-  }
-  wall.push(`<rect y="${horizon - 12}" width="${width}" height="14" fill="${IRON_DARK}" stroke="${INK}" stroke-width="4"/>`);
-
-  const lamps = rooms.flatMap((box) => [box.minX + 0.8, box.maxX - 0.8].map((x) => {
-    const a = px(x);
-    const b = pz(box.minZ + 1);
-    return `<ellipse cx="${a}" cy="${b}" rx="${across * 3}" ry="${down * 2.5}" fill="url(#glow)"/><rect x="${a - 14}" y="${b - 32}" width="28" height="34" rx="6" fill="${GOLD}" stroke="${INK}" stroke-width="4"/><path d="M${a - 19} ${b - 32} h38 l-10 -13 h-18 Z M${a - 17} ${b + 2} h34 v8 h-34 Z" fill="${IRON}" stroke="${INK}" stroke-width="4"/><path d="M${a} ${b - 26} q10 12 3 20 h-6 q-7 -8 3 -20 Z" fill="#fff4cb"/>`;
-  })).join("");
-  const at = { x: px(hall.boss.x), z: pz(hall.boss.z) };
-  const plinth = `<ellipse cx="${at.x}" cy="${at.z}" rx="${across * 6.2}" ry="${down * 4.6}" fill="url(#glow)"/><ellipse cx="${at.x}" cy="${at.z + 8}" rx="${across * 2.8}" ry="${down * 1.9}" fill="${ROCK_LINE}" stroke="${INK}" stroke-width="7"/><ellipse cx="${at.x}" cy="${at.z}" rx="${across * 2.6}" ry="${down * 1.7}" fill="${ROCK[2]}" stroke="${INK}" stroke-width="6"/><ellipse cx="${at.x}" cy="${at.z}" rx="${across * 2}" ry="${down * 1.26}" fill="none" stroke="${GOLD}" stroke-width="8" stroke-dasharray="26 18" opacity="0.8"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffdf94" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc766" stop-opacity="0"/></radialGradient></defs><rect width="${width}" height="${height}" fill="${SLAB_LINE}"/>${slabs.join("")}${pebbles.join("")}${plinth}${lips}${outlines}${rocks.join("")}${crystals}${wall.join("")}${lamps}</svg>`;
-  return { svg, width, height };
-};
 
 const plain = (body) => `<g stroke="none">${body}</g>`;
 const FLAMES = {
@@ -125,7 +33,6 @@ const lamp = `<path d="M48 34 q0 -20 16 -20 t16 20" fill="none" stroke-width="7"
 
 const creature = (name, body, size) => picture(name, body, INK, size);
 await drawPictures([
-  { name: "field-quarry.jpg", ...quarryField() },
   creature("quarry-lantern.png", lantern({ flame: "gold" })),
   creature("quarry-lantern-shut.png", lantern({ flame: "gold", shut: true })),
   creature("quarry-lantern-dying.png", lantern({ flame: "gold", eyes: "cross" })),

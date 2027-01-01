@@ -32,6 +32,9 @@ const grades = {
   desert: [null, "#994b54", "#ffc25c"],
 };
 
+const DUNGEONS = ["temple", "cellar", "quarry"];
+export const litField = (map, name) => (DUNGEONS.includes(map) ? name.replace(".jpg", ".webp") : name);
+
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 
 async function fieldHashes(page) {
@@ -66,13 +69,13 @@ async function fieldHashes(page) {
       ] : undefined,
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
-      map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
+      ...(DUNGEONS.includes(map) ? { dungeon: true } : {}), map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
       ground: GROUNDS[region], kinds, horizonZ: field.layout.edges.minZ - 0.8,
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
     };
-    if (page) save("lit/" + name, await page.evaluate(paint, input));
-    hashes[map] = { input: digest(JSON.stringify(input)), image: digest(readFileSync(asset("lit/" + name))) };
+    if (page) save("lit/" + litField(map, name), await page.evaluate(paint, input));
+    hashes[map] = { input: digest(JSON.stringify(input)), image: digest(readFileSync(asset("lit/" + litField(map, name)))) };
   }
   return hashes;
 }
@@ -135,7 +138,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, portals, trees, snow, fire }) {
+async function paint({ dungeon, trails, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -148,6 +151,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
   const h = canvas.height = ground.height;
   const c = canvas.getContext("2d");
   c.drawImage(ground, 0, 0);
+  if (dungeon) return canvas.toDataURL("image/webp", 0.72);
   const painted = kinds && c.getImageData(0, 0, w, h).data;
   const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
   const sea = shadows.blocks.find((block, i) => block.shape === "outline" && kinds[i] === "water");

@@ -1,102 +1,10 @@
 #!/usr/bin/env node
-import { clippedTo } from "./lib/curveShape.mjs";
-import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
-
-const { PLAINS } = await load("shared/plains.ts");
-const { PICTURE_SCALE } = await load("shared/plainsLayout.ts");
+import { creature as picture, drawPictures } from "./lib/drawPictures.mjs";
 
 const INK = "#1f2d38";
-const SLAB = ["#7fa9a3", "#87b1aa", "#77a19c", "#8db7ae"];
-const SLAB_LINE = "#5d8784";
-const WALL_TOP = "#3f5f6b";
-const WALL_FACE = "#567c86";
-const WALL_LINE = "#34505b";
-const WATER = "#2f7f93";
 const MOSS = "#5f9e6b";
 const CORAL = "#ef8f73";
 const GOLD = "#f2c75c";
-
-const templeField = () => {
-  const { layout, dungeon } = PLAINS.temple;
-  const { art, edges, blocks } = layout;
-  const across = PICTURE_SCALE.across;
-  const down = PICTURE_SCALE.down;
-  const width = Math.round((art.maxX - art.minX) * across);
-  const height = Math.round((art.maxZ - art.minZ) * down);
-  const px = (x) => (x - art.minX) * across;
-  const pz = (z) => (z - art.minZ) * down;
-  const random = seeded(4711);
-  const rooms = [...dungeon.chambers.map((chamber) => chamber.box), dungeon.hall.box];
-  const insideRoom = (x, z, margin) => rooms.some((box) => x > box.minX + margin && x < box.maxX - margin && z > box.minZ + margin && z < box.maxZ - margin);
-  const slabs = [];
-  for (let row = 0; row * 1.5 < edges.maxZ - edges.minZ; row++) {
-    const z = edges.minZ + row * 1.5;
-    for (let x = edges.minX - (row % 2) * 1.1; x < edges.maxX; x += 2.2) {
-      slabs.push(`<rect x="${px(x) + 2}" y="${pz(z) + 2}" width="${2.2 * across - 4}" height="${1.5 * down - 4}" rx="7" fill="${SLAB[Math.floor(random() * SLAB.length)]}"/>`);
-      if (random() < 0.13) slabs.push(`<path d="M${px(x + 0.4)} ${pz(z + 0.3)} l${20 + random() * 26} ${9 + random() * 9} l${10 + random() * 16} ${-6 - random() * 5}" fill="none" stroke="${SLAB_LINE}" stroke-width="2.5"/>`);
-    }
-  }
-  const scattered = [];
-  for (let i = 0; i < 260; i++) {
-    const x = edges.minX + random() * (edges.maxX - edges.minX);
-    const z = edges.minZ + random() * (edges.maxZ - edges.minZ);
-    if (!insideRoom(x, z, 0.7)) continue;
-    const a = px(x);
-    const b = pz(z);
-    const kind = random();
-    if (kind < 0.24) scattered.push(`<ellipse cx="${a}" cy="${b}" rx="${22 + random() * 38}" ry="${7 + random() * 11}" fill="#a8dfe0" opacity="0.3"/><ellipse cx="${a - 6}" cy="${b - 2}" rx="${10 + random() * 14}" ry="3" fill="#e8ffff" opacity="0.38"/>`);
-    else if (kind < 0.6) scattered.push(`<g fill="${MOSS}" opacity="0.72"><ellipse cx="${a}" cy="${b}" rx="13" ry="4"/><ellipse cx="${a + 11}" cy="${b + 3}" rx="8" ry="3"/><ellipse cx="${a - 9}" cy="${b + 3}" rx="7" ry="2.5"/></g>`);
-    else if (kind < 0.74) scattered.push(`<path d="M${a} ${b} q-6 -8 0 -14 M${a} ${b} q5 -8 11 -11 M${a} ${b} q-9 -4 -13 -10" fill="none" stroke="${CORAL}" stroke-width="4" stroke-linecap="round" opacity="0.8"/>`);
-    else scattered.push(`<ellipse cx="${a}" cy="${b}" rx="6" ry="3.5" fill="#c7dcd3" stroke="${SLAB_LINE}" stroke-width="1.5"/>`);
-  }
-  const emblem = (box, size) => {
-    const a = px((box.minX + box.maxX) / 2);
-    const b = pz((box.minZ + box.maxZ) / 2);
-    const rx = size * across;
-    const ry = size * down;
-    const petals = Array.from({ length: 12 }, (_, n) => {
-      const turn = (n * Math.PI) / 6;
-      return `<ellipse cx="${a + Math.cos(turn) * rx * 0.74}" cy="${b + Math.sin(turn) * ry * 0.74}" rx="${rx * 0.1}" ry="${ry * 0.1}" fill="${n % 2 ? GOLD : "#d6ece4"}"/>`;
-    }).join("");
-    const swirl = Array.from({ length: 40 }, (_, n) => {
-      const turn = n * 0.32;
-      const reach = 0.05 + n * 0.012;
-      return `${n === 0 ? "M" : "L"}${a + Math.cos(turn) * rx * reach} ${b + Math.sin(turn) * ry * reach}`;
-    }).join(" ");
-    return `<g opacity="0.5"><ellipse cx="${a}" cy="${b}" rx="${rx}" ry="${ry}" fill="none" stroke="#d6ece4" stroke-width="7"/><ellipse cx="${a}" cy="${b}" rx="${rx * 0.6}" ry="${ry * 0.6}" fill="#5e918f" stroke="${GOLD}" stroke-width="5"/><path d="${swirl}" fill="none" stroke="#d6ece4" stroke-width="6" stroke-linecap="round"/>${petals}</g>`;
-  };
-  const boxes = blocks.filter((block) => block.shape !== "oval");
-  const paths = (inset) => boxes.filter((box) => box.shape === "box").map((box) => `M${px(box.minX) + inset} ${pz(box.minZ) + inset} H${px(box.maxX) - inset} V${pz(box.maxZ) - inset} H${px(box.minX) + inset} Z`).join(" ");
-  const faces = boxes.map((box) => clippedTo(box, px, pz, `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${pz(box.maxZ) - pz(box.minZ)}" fill="${WALL_TOP}"/>`, `stroke="${INK}" stroke-width="8" stroke-linejoin="round"`)).join("");
-  const outlines = `<path d="${paths(-3)}" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>`;
-  const wallStones = [];
-  for (const box of boxes) {
-    const stones = [];
-    for (let z = box.minZ + 0.25; z < box.maxZ - 0.3; z += 1.05) {
-      for (let x = Math.max(box.minX, art.minX) + 0.15 + random() * 0.4; x < box.maxX - 0.9; x += 1.55) {
-        stones.push(`<rect x="${px(x)}" y="${pz(z)}" width="${Math.min(1.35, box.maxX - x - 0.1) * across}" height="${0.8 * down}" rx="6" fill="${random() < 0.5 ? "#456874" : "#3b5a66"}" stroke="${WALL_LINE}" stroke-width="2"/>`);
-      }
-    }
-    wallStones.push(clippedTo(box, px, pz, stones.join("")));
-  }
-  const lips = rooms.map((box) => `<rect x="${px(box.minX)}" y="${pz(box.minZ)}" width="${px(box.maxX) - px(box.minX)}" height="${0.42 * down}" fill="${INK}" opacity="0.2"/>`).join("");
-  const horizon = pz(edges.minZ);
-  const pillars = Array.from({ length: 18 }, (_, n) => {
-    const a = ((n + 0.5) * width) / 18;
-    const broken = n % 5 === 3;
-    const top = broken ? horizon * 0.52 : 18;
-    return `<rect x="${a - 23}" y="${top}" width="46" height="${horizon - top}" fill="${WALL_FACE}" stroke="${INK}" stroke-width="4"/><path d="M${a - 9} ${top + 8} V${horizon - 14} M${a + 9} ${top + 8} V${horizon - 14}" stroke="${WALL_LINE}" stroke-width="4"/>${broken ? "" : `<rect x="${a - 33}" y="6" width="66" height="18" rx="5" fill="#6d949b" stroke="${INK}" stroke-width="4"/>`}<rect x="${a - 32}" y="${horizon - 20}" width="64" height="20" rx="4" fill="#6d949b" stroke="${INK}" stroke-width="4"/>`;
-  }).join("");
-  const ripples = Array.from({ length: 80 }, () => `<path d="M${random() * width} ${20 + random() * (horizon - 40)} q14 -7 28 0 t28 0" fill="none" stroke="#7fd0d8" stroke-width="3" opacity="${0.25 + random() * 0.35}"/>`).join("");
-  const lamps = rooms.flatMap((box) => [box.minX + 0.55, box.maxX - 0.55].map((x) => {
-    const a = px(x);
-    const b = pz(box.minZ + 0.75);
-    return `<ellipse cx="${a}" cy="${b}" rx="${across * 2.5}" ry="${down * 2.2}" fill="url(#glow)"/><path d="M${a - 13} ${b} h26 l-5 15 h-16 Z" fill="#8d6b3b" stroke="${INK}" stroke-width="3"/><path d="M${a} ${b - 27} q15 17 7 27 h-14 q-9 -10 7 -27 Z" fill="${GOLD}" stroke="${INK}" stroke-width="3"/>`;
-  })).join("");
-  const halls = `<ellipse cx="${px(dungeon.hall.boss.x)}" cy="${pz(dungeon.hall.boss.z)}" rx="${across * 2.6}" ry="${down * 1.7}" fill="#5e918f" stroke="${GOLD}" stroke-width="7"/>${dungeon.hall.arms.map((arm) => `<ellipse cx="${px(arm.x)}" cy="${pz(arm.z)}" rx="${across * 0.95}" ry="${down * 0.72}" fill="#4c7a80" stroke="#d6ece4" stroke-width="5"/>`).join("")}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffe9a3" stop-opacity="0.62"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient><linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#174d63"/><stop offset="1" stop-color="${WATER}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="${SLAB_LINE}"/>${slabs.join("")}${dungeon.chambers.map((chamber) => emblem(chamber.box, 2.5)).join("")}${emblem({ ...dungeon.hall.box, minZ: dungeon.hall.box.minZ + 5 }, 3.9)}${scattered.join("")}${halls}${lips}${outlines}${faces}${wallStones.join("")}<rect width="${width}" height="${horizon}" fill="url(#deep)"/>${ripples}${pillars}<rect y="${horizon - 5}" width="${width}" height="9" fill="${INK}"/>${lamps}</svg>`;
-  return { svg, width, height };
-};
 
 const plain = (body) => `<g stroke="none">${body}</g>`;
 
@@ -151,7 +59,6 @@ const ANGRY = { eyes: "wide", glow: "#ff6a3d", crown: "#d8564a", cracks: true, b
 
 const creature = (name, body) => picture(name, body, INK);
 const PICTURES = [
-  { name: "field-temple.jpg", ...templeField() },
   creature("temple-idol-asleep.png", idol(SEALED)),
   creature("temple-idol.png", idol(AWAKE)),
   creature("temple-idol-dying.png", idol({ ...AWAKE, beaten: true })),

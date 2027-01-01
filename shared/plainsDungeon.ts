@@ -137,7 +137,8 @@ export const dungeonRefusal = (me: string, leader: string | null, members: reado
   return elsewhere ? { why: "needHere", name: elsewhere.name } : null;
 };
 
-export type DungeonGround = { chambers: readonly { box: Box; arrive: Spot }[]; hall: { box: Box; arrive: Spot; boss: Spot; arms: readonly Spot[] } };
+type DungeonRoom = { box: Box; arrive: Spot; painted: readonly Box[] };
+export type DungeonGround = { chambers: readonly DungeonRoom[]; hall: DungeonRoom & { boss: Spot; arms: readonly Spot[] } };
 export type DungeonStage = "chamber" | "onward" | "rest" | "boss" | "won" | "lost";
 export type DungeonStart = { id: string; level: number; size: number; over?: boolean; copy?: number; since?: number };
 export type DungeonRun = {
@@ -217,7 +218,11 @@ const beside = (at: Spot, n: number): Spot => ({ x: at.x + ((n % 4) - 1.5) * 0.9
 export const dungeonArrival = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround, n: number): Spot =>
   beside(roomNow(run, ground).arrive, n);
 
-const roomNow = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround) => (run.chamber >= ground.chambers.length ? ground.hall : ground.chambers[Math.max(0, run.chamber)]);
+const roomNow = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround): DungeonRoom => (run.chamber >= ground.chambers.length ? ground.hall : ground.chambers[Math.max(0, run.chamber)]);
+export const otherRooms = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround): readonly Box[] => {
+  const here = roomNow(run, ground);
+  return [...ground.chambers, ground.hall].flatMap((room) => (room === here ? [] : room.painted));
+};
 export const isWithParty = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround, { x, z }: Spot) => {
   const { box } = roomNow(run, ground);
   return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
@@ -248,6 +253,7 @@ const mayReturn = (run: DungeonRun, now: number) => Object.keys(run.gone).filter
 export type DungeonKit = {
   ground: DungeonGround;
   random: () => number;
+  isOpen: (at: Spot) => boolean;
   topHp: (f: Fighter) => number;
   bar: number;
   spawn: (kind: MonsterKind, at: Spot, sealed?: boolean) => Monster;
@@ -291,8 +297,9 @@ const helpUp = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEve
 const spotIn = (field: Field, box: Box, kit: DungeonKit): Spot => {
   let best = { x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
   let bestGap = -1;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     const at = { x: box.minX + 0.8 + kit.random() * (box.maxX - box.minX - 1.6), z: box.minZ + 0.8 + kit.random() * (box.maxZ - box.minZ - 1.6) };
+    if (!kit.isOpen(at)) continue;
     const gap = Math.min(...Object.values(field.fighters).map((f) => Math.hypot(f.x - at.x, f.z - at.z)), Infinity);
     if (gap >= 4) return at;
     if (gap > bestGap) {

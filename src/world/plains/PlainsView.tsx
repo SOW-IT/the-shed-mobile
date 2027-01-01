@@ -96,7 +96,7 @@ import { ArtImage } from "./ArtImage";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
-import { DownRings, TempleHud, TempleRun } from "./Temple";
+import { DownRings, OtherRooms, TempleHud, TempleRun } from "./Temple";
 import { templeSignSpot } from "./templeSign";
 import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
 import { BobbingSignpostMark } from "./SignpostMark";
@@ -1631,6 +1631,7 @@ const TOP_DEPTH = 100_000;
 const LABEL_GRAIN = 8;
 const grained = (value: number) => Math.round(value * LABEL_GRAIN) / LABEL_GRAIN;
 
+const DARK_BETWEEN: Record<DungeonPlace, string> = { temple: colours.templeEdge, cellar: colours.cellarEdge, quarry: colours.quarryEdge };
 const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: PlainsMap }) {
   const mood = useMood();
   const art = artOf(map);
@@ -1749,6 +1750,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
         <>
+          {isDungeonPlace(map) ? <OtherRooms frames={frames} cam={flat} dungeon={map} colour={DARK_BETWEEN[map]} /> : null}
           {isDungeon(map) ? <DownRings frames={frames} cam={flat} /> : null}
           {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
           {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
