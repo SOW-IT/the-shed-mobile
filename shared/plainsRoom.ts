@@ -807,11 +807,7 @@ export class PlainsRoom<Conn> {
   }
 
   private questWantsOf(player: Player) {
-    const unsaved: Partial<Record<MonsterKind, number>> = {};
-    for (const { killsBy = {} } of [...player.unsent, player.pending]) {
-      for (const [kind, n] of Object.entries(killsBy) as [MonsterKind, number][]) unsaved[kind] = (unsaved[kind] ?? 0) + n;
-    }
-    return questWantsOn(this.map, player.quests, unsaved);
+    return questWantsOn(this.map, player.quests, [...player.unsent.map((sent) => sent.killedAt ?? {}), player.killedAt]);
   }
 
   private async relearn(conn: Conn, player: Player) {

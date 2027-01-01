@@ -5378,14 +5378,15 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined, unsaved: Kills = {}): Partial<Record<MonsterKind, number>> => {
+export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined, unsaved: readonly KillTimes[] = []): Partial<Record<MonsterKind, number>> => {
   const wanted: Partial<Record<MonsterKind, number>> = {};
   for (const id of questsOn(map)) {
     const saved = quests?.[id];
     if (!saved || saved.doneAt !== undefined || questReady(id, saved)) continue;
-    const progress = questProgress(id, saved, unsaved) ?? {};
+    const progress = questProgress(id, saved, {}) ?? {};
     for (const [kind, count] of questTargetsOf(id, saved)) {
-      const left = count - (progress[kind] ?? 0);
+      const since = unsaved.reduce((sum, times) => sum + (times[kind] ?? []).filter((at) => at >= saved.acceptedAt).length, 0);
+      const left = count - (progress[kind] ?? 0) - since;
       if (left > 0) wanted[kind] = (wanted[kind] ?? 0) + left;
     }
   }

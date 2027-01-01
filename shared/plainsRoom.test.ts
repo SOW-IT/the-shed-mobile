@@ -2086,6 +2086,22 @@ describe("the map room", () => {
       expect(me.questWants).toEqual(others);
     });
 
+    test("a kill from before its quest was taken counts for nothing toward it", async () => {
+      const { "green-snail": snails = 0, ...others } = QUESTS["snail-trouble"].goal;
+      const { room, join, step, field } = setup({ joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: snails - 1, acceptedAt: Number.MAX_SAFE_INTEGER, progress: { "green-snail": snails - 1 } } } }) });
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
+      f.monsters = [{ ...f.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(f.monsters.filter((m) => m.hp > 0)).toEqual([]);
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
+    });
+
     test("refuses when the quest is not ready yet", async () => {
       const { room, join, field, claims, to } = setup({
         joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } } }),
