@@ -4970,3 +4970,33 @@ each area's maps are redrawn in their own PR. How to draw one is in
 - You slide along a curve and come to rest where it stops you: a step never carries you back the way you came.
 - The way round turns only at the corners that stick out, one for about every 60 degrees of bend.
 - Rectangles, ovals and maps without an outline walk exactly as they did.
+
+## The last six levels, and quests that climb every map (1 Jan 2027, `feat/plains-six-levels`)
+
+Daniel decided the six levels still without a monster get one we already have. With near-level spawning (the section
+before) a map no longer holds every kind at once, so a sixth kind needs no more places.
+
+| Map | Lv. | Gains | From |
+| --- | --- | --- | --- |
+| The Desert 1 | 47-52 | Glow-worm 49 | The Caverns 1 and 2 |
+| The Desert 2 | 52-57 | Glowcap 54 | The Caverns 2, up the sinkhole |
+| The Desert 3 | 57-62 | Cave wisp 61 | The Caverns 4 |
+| The Caverns 2 | 50-55 | Cave slug 55 | The Caverns 3 |
+| The Caverns 3 | 55-60 | Vulture 57 | The Desert 2 and 3 |
+| The Caverns 4 | 60-65 | Dust devil 62 | The Desert 3 |
+
+- **Every level from 9 to 75 now has an ordinary monster on every hunting map whose band holds it**
+  (`plainsNewMonsters.test.ts`).
+- **The glow-worm and older apps**: it got its move in 2.17.224, and The Desert 1's round is older, so an app from before
+  2.17.224 no longer sees glow-worms at all (`KNOWN_SINCE`), instead of raising the round and turning today's apps away.
+  Those apps can't reach The Caverns anyway. A map whose kinds an app can see none of still fills for it
+  (`foughtHere`).
+- **Shared moves**: the glowcap (barrage) now shares The Desert 2 with the vulture, and the dust devil (lunge) The Caverns
+  4 with the spiderling; `plainsNewMonsters.test.ts` lists both as moved in.
+- **Quests**: each of the six maps' chains is split again by what a lone player with that quest taken meets at its level
+  (its kinds keep their places), two or three kinds a quest, climbing. Totals, coins and EXP are unchanged. A save from
+  before #1294 converts through `QUEST_GOALS_BEFORE`, later ones through their saved goal. Solo, every quest on these
+  maps is now quicker than on `main`.
+- **Quests climb on every map**: the first quest asks for the map's lowest-level monster, the last ordinary one for its
+  highest, and none steps back down (`plainsMapRules.test.ts`). Every map on `main` already did; the six keep it.
+- **Light**: lit bodies `desert-glow-worm`, `desert-glowcap` and `desert3-cave-wisp`. The Caverns aren't painted.

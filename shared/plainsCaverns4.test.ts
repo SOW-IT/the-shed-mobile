@@ -86,13 +86,13 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
   });
 
   test("the most of the easiest; five quests climbing its levels (it spans 5 levels, 15 Dec), paying 1 coin each", () => {
-    expect(PLAINS.caverns4.monsters).toEqual(["pangolin", "pangolin", "pangolin", "cave-wisp", "cave-wisp", "cave-wisp", "spiderling", "spiderling", "cave-toad", "stalagmite"]);
+    expect(PLAINS.caverns4.monsters).toEqual(["pangolin", "pangolin", "pangolin", "cave-wisp", "cave-wisp", "cave-wisp", "dust-devil", "spiderling", "spiderling", "cave-toad", "stalagmite"]);
     expect(questsOn("caverns4").map((id) => [QUESTS[id].goal, QUESTS[id].coins])).toEqual([
-      [{ pangolin: 9, "cave-wisp": 3, spiderling: 3 }, 1],
-      [{ "cave-wisp": 18, spiderling: 6, "cave-toad": 6 }, 1],
-      [{ "cave-wisp": 10, spiderling: 29, "cave-toad": 9 }, 1],
-      [{ spiderling: 11, "cave-toad": 32, stalagmite: 11 }, 1],
-      [{ spiderling: 13, "cave-toad": 13, stalagmite: 40 }, 1],
+      [{ pangolin: 7, "cave-wisp": 4, "dust-devil": 4 }, 1],
+      [{ "cave-wisp": 10, "dust-devil": 10, spiderling: 10 }, 1],
+      [{ "dust-devil": 14, spiderling: 20, "cave-toad": 14 }, 1],
+      [{ "dust-devil": 18, spiderling: 18, "cave-toad": 18 }, 1],
+      [{ spiderling: 19, "cave-toad": 19, stalagmite: 28 }, 1],
     ]);
   });
 

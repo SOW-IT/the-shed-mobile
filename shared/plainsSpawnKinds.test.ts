@@ -21,6 +21,7 @@ import {
   questKindsWanted,
   removeFighter,
   sharesHere,
+  unseenBy,
   type Field,
   type FieldEvent,
   type Fighter,
@@ -179,9 +180,10 @@ describe("a quest's monsters stay in reach", () => {
   test("the room reads the kinds from the quests it was given: taken, not ready, not claimed, and only what is still to beat", () => {
     const taken = questAccepted("sting-operation", T0, true);
     expect(questKindsWanted("desert1", { "sting-operation": taken })).toEqual(Object.keys(QUESTS["sting-operation"].goal));
-    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { scorpion: 9, antlion: 0, tumbleweed: 0 } } })).toEqual(["antlion", "tumbleweed"]);
+    const [first, ...rest] = Object.entries(QUESTS["sting-operation"].goal) as [MonsterKind, number][];
+    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { [first[0]]: first[1], ...Object.fromEntries(rest.map(([kind]) => [kind, 0])) } } })).toEqual(rest.map(([kind]) => kind));
     expect(questKindsWanted("desert1", { "sting-operation": { ...taken, doneAt: T0 } })).toEqual([]);
-    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { scorpion: 9, antlion: 3, tumbleweed: 3 } } })).toEqual([]);
+    expect(questKindsWanted("desert1", { "sting-operation": { ...taken, progress: { ...QUESTS["sting-operation"].goal } } })).toEqual([]);
     expect(questKindsWanted("desert2", { "sting-operation": taken })).toEqual([]);
     expect(questKindsWanted("desert1", undefined)).toEqual([]);
   });
@@ -225,4 +227,9 @@ describe("nothing vanishes in front of anyone: the mix changes as monsters are b
     expect(added.length).toBeGreaterThan(0);
     expect(added.some((m) => away(m.kind, 65) <= 1)).toBe(true);
   });
+});
+
+test("a phone that can see none of a map's kinds still gets a map's worth to fight, and the room fills", () => {
+  const field = fieldWith("caverns1", [person("old", 49, { unseen: unseenBy(undefined, false, false, 0) })]);
+  expect(regular(field).length).toBe(monstersFor("caverns1", 1));
 });
