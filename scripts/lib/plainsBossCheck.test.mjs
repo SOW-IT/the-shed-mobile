@@ -176,11 +176,10 @@ describe("wayUpTo", () => {
     return null;
   };
 
-  test("walks round the stump in The Forest 3 that held it when it walked straight at the boss", async () => {
+  test("walks round the tree in The Forest 3 that held it when it walked straight at the boss", async () => {
     const rules = await plainsGround();
-    // Where the Warrior and the Giant Monkey stood as the time ran out, 19 Dec's CI.
-    const from = { x: -0.4, z: 5.6 };
-    const boss = { x: -0.8, z: -6.5 };
+    const from = { x: -1.4, z: 10.2 };
+    const boss = { x: -1.8, z: -3.6 };
     expect(stepsTo("forest3", from, boss, (me) => ({ dx: boss.x - me.x, dz: boss.z - me.z, dead: NEAR / 2 }))).toBeNull();
     expect(stepsTo("forest3", from, boss, (me) => wayUpTo(rules, "forest3", me, boss))).not.toBeNull();
   });

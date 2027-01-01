@@ -3621,9 +3621,30 @@ const SNAIL_HOLLOW = drawnLayout({
   outline: [[0, 4.2], [1.2, 1.9], [4, 0.5], [8, 0], [12, 0], [15, 1.1], [18, 1], [21, 0], [25, 0], [28, 1.4], [29, 4], [29, 7], [26.4, 7.9], [22.8, 7], [19, 6.6], [16, 7.4], [14.6, 9.6], [15.6, 11.8], [18.4, 12.4], [21.6, 12.6], [24.2, 14], [25.4, 16.8], [24.2, 19.8], [20.8, 21.6], [16.4, 22], [11.6, 21.5], [8.5, 19], [7.4, 15.6], [7, 12.2], [5.2, 9.7], [2, 9], [0, 7.4]],
   curves: [[[13.9, 9.6], [14.2, 8], [15.2, 7], [17, 6.5], [18.8, 6.8], [19.9, 7.9], [20.5, 10], [20.2, 12], [18.9, 12.8], [16, 12.7], [14.8, 12.2], [14.1, 11.1]]],
 });
-const THREE_CLEARINGS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.35, boxes: [[0, 11, 10, 7], [22, 11, 10, 7], [11, 0, 10, 6]] });
-const WINDING_WOOD = drawnLayout({ round: 1, w: 32, d: 16, crowd: 1.1, boxes: [[9, 0, 4, 10], [19, 6, 4, 10]] });
-const GREAT_TREE = drawnLayout({ round: 2, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
+const THREE_CLEARINGS = drawnLayout({
+  round: 2,
+  w: 35,
+  d: 20,
+  crowd: 1.2,
+  outline: [[0, 4.5], [1, 3.1], [2.2, 1.5], [4, 0], [8.6, 0], [11, 1.2], [11.8, 3.8], [13.2, 6.2], [16, 7.4], [19.2, 7.6], [21.4, 6], [22.2, 3.4], [23.8, 1], [26.4, 0], [30.6, 0], [32.8, 1.3], [34.1, 2.9], [35, 4.2], [35, 7.6], [33.9, 9.7], [31.2, 10.9], [28, 10.8], [25.7, 12], [24.9, 14.8], [24.4, 17.6], [22.6, 20], [18.4, 20], [15.2, 19.4], [13.2, 17], [12.6, 14.4], [10.8, 12.8], [8.4, 13.1], [5.6, 13.5], [3.8, 13.7], [2.3, 13], [1.5, 11.4], [0.9, 9.8], [0, 7.5]],
+  curves: [[[13.4, 6.6], [14.2, 5.6], [17, 5.9], [20, 6.1], [21.2, 7], [20.4, 8.3], [17, 8.3], [14.4, 7.9]]],
+});
+const WINDING_WOOD = drawnLayout({
+  round: 2,
+  w: 35,
+  d: 17.5,
+  crowd: 1.04,
+  outline: [[0, 2.6], [1.6, 0.6], [4, 0], [6.8, 0], [8.8, 1.4], [9.2, 4.2], [8.7, 7.2], [9.8, 9.8], [12.4, 10.8], [14.8, 9.6], [15.4, 6.8], [14.6, 3.8], [15.6, 1.2], [18.4, 0], [24, 0], [28, 0], [32.4, 0], [34.4, 1.6], [35, 4.5], [34.2, 8], [35, 12], [34, 15.6], [31, 17.5], [28, 17.1], [26.4, 15], [26.8, 11.8], [25.8, 8.6], [23.2, 6.8], [20.9, 7.6], [20.2, 10], [20.9, 13], [19.6, 16.2], [16.4, 17.5], [10, 17.5], [5, 17.5], [2, 16], [0.6, 13], [1.2, 9.6], [0, 6.4]],
+  curves: [[[20.7, 9], [21.1, 7.2], [22.5, 6], [23.9, 5.6], [25.4, 6.2], [26.2, 7.6], [26.2, 9.6], [25.5, 11.7], [23.4, 12.6], [21.5, 11.7]]],
+});
+const GREAT_TREE = drawnLayout({
+  round: 3,
+  w: 29,
+  d: 24,
+  crowd: 1.02,
+  outline: [[0, 11], [1.4, 8.4], [1.7, 6.2], [1.9, 4.1], [2.8, 2.3], [4.2, 1.6], [5.8, 0.4], [7, 0], [12, 0], [17, 0], [21.4, 1], [25.2, 1.2], [27.5, 3.6], [27.2, 6.8], [25.4, 8.6], [23.6, 10.2], [23.1, 12.8], [23.9, 15], [26.6, 15.8], [28.3, 18.2], [27.8, 21.4], [24.9, 22.9], [20.6, 22.5], [17.6, 24], [12.4, 24], [9.6, 23.2], [6.2, 23.3], [3.2, 21.4], [2.2, 18.3], [0, 16]],
+  curves: [[[7.7, 12.6], [8, 11.3], [9.3, 9.7], [10.9, 8.4], [12.8, 7.9], [14.8, 8.3], [16.4, 9.5], [17.6, 11.2], [17.9, 12.6], [17.3, 14.4], [17.1, 16.2], [15.6, 17.9], [12.8, 18.2], [10, 17.9], [8.5, 16.2], [8.3, 14.4]]],
+});
 const LONG_SHORE = drawnLayout({
   round: 2,
   w: 37,
@@ -3793,14 +3814,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
     recommended: [9, 12],
     monsters: ["mushroom", "mushroom", "mushroom", "mushroom", "pinecone", "pinecone", "slime", "slime", "horned-mushroom"],
-    start: THREE_CLEARINGS.at(2.5, 5.6),
+    start: THREE_CLEARINGS.at(2.6, 6.1),
     portals: [
-      { to: "plains3", ...THREE_CLEARINGS.at(0.8, 5.5), side: "W", title: "The Plains 3" },
-      { to: "forest2", ...THREE_CLEARINGS.at(31.2, 5.5), side: "E", title: "The Forest 2" },
-      { to: "beach1", ...THREE_CLEARINGS.at(16, 17.2), side: "S", title: "The Beach 1" },
+      { to: "plains3", ...THREE_CLEARINGS.at(0.8, 6.1), side: "W", title: "The Plains 3" },
+      { to: "forest2", ...THREE_CLEARINGS.at(34.2, 5.8), side: "E", title: "The Forest 2" },
+      { to: "beach1", ...THREE_CLEARINGS.at(20.4, 19.2), side: "S", title: "The Beach 1" },
     ],
-    signpost: { ...THREE_CLEARINGS.at(3.6, 8.2), quests: "forest1" },
-    trees: fieldTrees("forest1", ["pine", "round"], [[-11.6, -4.4], [11.6, -4.4], [-1.6, 5.4], [2.4, 3.8]]),
+    signpost: { ...THREE_CLEARINGS.at(3.9, 8.8), quests: "forest1" },
+    trees: fieldTrees("forest1", ["pine", "round"], [[-12.1, -4.5], [11.1, -4.4], [-0.9, 7.4], [3.7, 6.2]]),
     maxKillsPerMinute: 20,
   },
   forest2: {
@@ -3808,13 +3829,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: WINDING_WOOD.layout,
     recommended: [12, 15],
     monsters: ["horned-mushroom", "horned-mushroom", "horned-mushroom", "horned-mushroom", "squirrel", "squirrel", "blue-slime", "blue-slime", "ribboned-pig"],
-    start: WINDING_WOOD.at(2.5, 4.1),
+    start: WINDING_WOOD.at(2.6, 4.4),
     portals: [
-      { to: "forest1", ...WINDING_WOOD.at(0.8, 4), side: "W", title: "The Forest 1" },
-      { to: "forest3", ...WINDING_WOOD.at(27.5, 0.6), side: "N", title: "The Forest 3" },
+      { to: "forest1", ...WINDING_WOOD.at(0.8, 4.4), side: "W", title: "The Forest 1" },
+      { to: "forest3", ...WINDING_WOOD.at(30, 0.6), side: "N", title: "The Forest 3" },
     ],
-    signpost: { ...WINDING_WOOD.at(3.6, 7), quests: "forest2" },
-    trees: fieldTrees("forest2", ["pine", "round"], [[-12.4, 2], [12.4, -3], [10.6, 4.4], [10.6, 0.4], [-9.6, 4.4]]),
+    signpost: { ...WINDING_WOOD.at(3.9, 7.4), quests: "forest2" },
+    trees: fieldTrees("forest2", ["pine", "round"], [[-12.6, 4.6], [13.5, -3.4], [13.1, 5.4], [12.9, 1], [-0.9, 5.9]]),
     maxKillsPerMinute: 20,
   },
   forest3: {
@@ -3822,15 +3843,15 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: GREAT_TREE.layout,
     recommended: [15, 18],
     monsters: ["ribboned-pig", "ribboned-pig", "ribboned-pig", "monkey", "monkey", "monkey", "tree-frog", "tree-frog", "snake"],
-    start: GREAT_TREE.at(13, 17.4),
+    start: GREAT_TREE.at(15, 21.4),
     portals: [
-      { to: "forest2", ...GREAT_TREE.at(13, 19.2), side: "S", title: "The Forest 2" },
-      { to: "highlands1", ...GREAT_TREE.at(0.8, 11), side: "W", title: "The Highlands 1" },
+      { to: "forest2", ...GREAT_TREE.at(15, 23.2), side: "S", title: "The Forest 2" },
+      { to: "highlands1", ...GREAT_TREE.at(0.8, 13.5), side: "W", title: "The Highlands 1" },
     ],
-    signpost: { ...GREAT_TREE.at(16.4, 18), quests: "forest3" },
-    trees: fieldTrees("forest3", ["palm"], [[-9.4, -4.4], [9.4, 8.4], [4.4, -4.4], [-6.4, 8.4], [9.4, 1], [-3, -3.8], [-8.8, 0.8]]),
+    signpost: { ...GREAT_TREE.at(18.3, 21.2), quests: "forest3" },
+    trees: fieldTrees("forest3", ["palm"], [[-7.9, -3.1], [9.3, -3], [4.1, -4.3], [10.1, 11.2], [-8.0, 11.5], [6.1, 10.9]]),
     maxKillsPerMinute: 20,
-    boss: { kind: GIANT_MONKEY_KIND, banner: GIANT_MONKEY_BANNER, drops: GIANT_MONKEY_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 20, at: GREAT_TREE.at(13, 4) },
+    boss: { kind: GIANT_MONKEY_KIND, banner: GIANT_MONKEY_BANNER, drops: GIANT_MONKEY_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 20, at: GREAT_TREE.at(13, 4.2) },
   },
   beach1: {
     title: "The Beach 1",

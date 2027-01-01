@@ -4997,24 +4997,6 @@ The first area on curved ground. Each map is one `outline` of hedge bank and one
   colours of painted flowers, leaves, brooks and landmarks (`keepPetals` in `scripts/lib/groundArt.mjs`): under the
   meadow's light they turned grey. Painted hedges bring their own shade, so only landmarks can take the bake's.
 
-## The Beach redrawn on curves (1 Jan 2027, `feat/plains-redraw-beach`)
-
-The sea is the wall: one `outline` of water round each map, and the white line of foam is its edge.
-
-| Map | Size | Shape | Landmark | Walk from its gate, before and after |
-| --- | --- | --- | --- | --- |
-| The Beach 1 | 37 by 14 | A shore that dips south round one cove and climbs north over another | A sea arch in the north cove, a rock pool at the head of the south one | 32.7, 34.9 to the other gate |
-| The Beach 2 | 36 by 14 | A broad head, a sandbar that dips south, and an islet over a ford | An old ship aground in the cove | 27.5, 28.9 to the islet |
-
-- Both are deeper than before (10) with about the same ground to walk on, so the coves have room for a real bend.
-- Neither holds more monsters than before with two people or more. Alone, The Beach 2 keeps 5 (`alone`) where its ground
-  gives 4, as The Beach 1 does, so a monster is as near you as the pace rule wants.
-- The ford is only painted: you walk over it at full speed. It has no foam line, because foam means the sea's edge.
-- Only the rock pool is a shape of its own. The arch and the wreck stand in the sea, a little in from its edge.
-- On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts
-  glints only on pixels that are painted as open water (`paintGlints` in `scripts/lib/groundArt.mjs`).
-- Plants keep 0.8 from the sea on The Beach (`plantGrows`).
-
 ## The last six levels, and quests that climb every map (1 Jan 2027, `feat/plains-six-levels`)
 
 Daniel decided the six levels still without a monster get one we already have. With near-level spawning (the section
@@ -5054,3 +5036,38 @@ before) a map no longer holds every kind at once, so a sixth kind needs no more 
   eleven already are, and later ones through their saved goal. Across every hunting map's 123 quests none is now more
   than 15% slower solo than on `main`.
 - **Light**: lit bodies `desert-glow-worm`, `desert-glowcap` and `desert3-cave-wisp`. The Caverns aren't painted.
+
+## The Forest redrawn on curves (1 Jan 2027, `feat/plains-redraw-forest`)
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Forest 1 | 35 by 20 | Three round clearings that meet at a stream | A giant fallen log the stream runs out from under | West to east 28.8, 32.3; west to the Beach 18.1, 22.2; east to the Beach 18.1, 18.3 |
+| The Forest 2 | 35 by 17.5 | An S round two thickets, with a ford between them | A cluster of giant toadstools on the second thicket | 31.2, 33.3 |
+| The Forest 3 | 29 by 24 | A ring round the tree, a wide ground north of it, a cove each side of an eastern headland | The Great Tree, nearly three times the ground it stood on before, crown and all | 13.8, 16.3 |
+
+- The Forest 1's gate to the Beach stays on the south side, a little east of the middle.
+- Each map holds as many monsters as before at every party size (`crowd` 1.2, 1.04 and 1.02), and a monster is as near
+  you as the pace rule wants: 1.06, 1.10 and 1.12 of the target for two people.
+- The streams are paint, a few inches deep: they don't slow or push anyone.
+- A curved map's painting brings its own walls, so the light draws none over it. The Forest's brings its ground details
+  too, so it gets no twigs or ferns on top (`OWN_DETAILS` in `scripts/lib/plainsBake.mjs`); The Beach keeps its shells and
+  driftwood. The light keeps the tan of the forest's roads, which its green had taken (`woods` in `keepPetals`).
+- Tests that used The Forest 1 only as open ground put the old rectangles back with `import "../test/openForest"`.
+
+## The Beach redrawn on curves (1 Jan 2027, `feat/plains-redraw-beach`)
+
+The sea is the wall: one `outline` of water round each map, and the white line of foam is its edge.
+
+| Map | Size | Shape | Landmark | Walk from its gate, before and after |
+| --- | --- | --- | --- | --- |
+| The Beach 1 | 37 by 14 | A shore that dips south round one cove and climbs north over another | A sea arch in the north cove, a rock pool at the head of the south one | 32.7, 34.9 to the other gate |
+| The Beach 2 | 36 by 14 | A broad head, a sandbar that dips south, and an islet over a ford | An old ship aground in the cove | 27.5, 28.9 to the islet |
+
+- Both are deeper than before (10) with about the same ground to walk on, so the coves have room for a real bend.
+- Neither holds more monsters than before with two people or more. Alone, The Beach 2 keeps 5 (`alone`) where its ground
+  gives 4, as The Beach 1 does, so a monster is as near you as the pace rule wants.
+- The ford is only painted: you walk over it at full speed. It has no foam line, because foam means the sea's edge.
+- Only the rock pool is a shape of its own. The arch and the wreck stand in the sea, a little in from its edge.
+- On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts
+  glints only on pixels that are painted as open water (`paintGlints` in `scripts/lib/groundArt.mjs`).
+- Plants keep 0.8 from the sea on The Beach (`plantGrows`).

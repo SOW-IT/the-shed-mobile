@@ -18,6 +18,8 @@ const load = async (file) => (await runnerImport(fileURLToPath(new URL(file, roo
 const url = (name) => "data:image/" + (name.endsWith(".jpg") ? "jpeg" : "png") + ";base64," + readFileSync(asset(name)).toString("base64");
 const save = (name, data) => writeFileSync(asset(name), Buffer.from(data.split(",")[1], "base64"));
 
+const OWN_DETAILS = ["forest"];
+
 // Light mask, shade, sunlight. Keep the midtones quiet for the actors.
 const grades = {
   plains: ["meadow", "#407970", "#ffe481"],
@@ -57,7 +59,7 @@ async function fieldHashes(page) {
     const kinds = drawing && kindsOf(drawing);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
-      trails: ["forest", "beach", "highlands", "outpost", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
+      trails: !(drawing && OWN_DETAILS.includes(region)) && ["forest", "beach", "highlands", "outpost", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
       relief: region === "ruins" || region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
@@ -188,7 +190,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       }
     }
     c.putImageData(pixels, 0, 0);
-    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: sea ? [...landmarks, sea] : landmarks, least: sea ? 0.7 : 0 });
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: sea ? [...landmarks, sea] : landmarks, least: sea ? 0.7 : 0, woods: region === "forest" });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {
@@ -348,7 +350,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
-  if (trails) globalThis.paintTrails({ c, region, map, ...trails, kinds, x, y, unit, deep, oval, pool });
+  if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, kinds, x, y, unit, deep });
   if (sea) globalThis.paintGlints({ c, w, h, painted, sea, from: y(horizonZ - 1.2), x, y, unit, deep, seed: place });
   const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));

@@ -22,6 +22,7 @@ const STEP_MS = 150;
 const SHORT_STEP_MS = 60;
 const ON_GATE = 0.5;
 const LAST_LEG = 0.5;
+const A_STEP = 0.33;
 const TIMER_SHOWS_MS = 1_000;
 const STUCK_MOVE = 0.03;
 const SMALL_PHONE = { width: 667, height: 375 };
@@ -107,7 +108,7 @@ const walkOntoPortal = async (page, to, onTimer = async () => {}) => {
       await stepWith(page, arrowKeys(me.x - gate.x, me.z - gate.z, minusZ), STEP_MS);
       continue;
     }
-    if (off > GATE_CLEAR + LAST_LEG) {
+    if (off > GATE_CLEAR + LAST_LEG + A_STEP) {
       const way = pathTo(ground, me, gate, { near: GATE_CLEAR + LAST_LEG });
       if (!way) {
         log.push(`no way from (${me.x.toFixed(1)}, ${me.z.toFixed(1)})`);

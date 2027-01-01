@@ -141,7 +141,7 @@ export function installGroundArt() {
     c.restore();
   };
 
-  globalThis.keepPetals = ({ c, w, h, painted, horizon, landmarks, x, y, least = 0 }) => {
+  globalThis.keepPetals = ({ c, w, h, painted, horizon, landmarks, x, y, woods = false, least = 0 }) => {
     const KEPT = 0.78;
     const inLandmark = curveMask(w, h, landmarks, x, y);
     const lit = c.getImageData(0, 0, w, h);
@@ -152,7 +152,9 @@ export function installGroundArt() {
       const blue = smooth(4, 30, b - g) * smooth(150, 200, b);
       const brook = smooth(18, 46, b - r) * smooth(190, 215, g);
       const white = smooth(228, 244, Math.min(r, g, b));
-      const keep = KEPT * Math.max(least, red, yellow, blue, brook, white, inLandmark?.[i + 3] ? 0.8 : 0);
+      const earth = (woods ? 0.7 : 0) * smooth(2, 14, r - g) * smooth(34, 58, r - b) * smooth(150, 200, r);
+      const grass = woods ? smooth(25, 37, g - r) : 0;
+      const keep = KEPT * Math.max(least, red, yellow, blue, brook, white, earth, inLandmark?.[i + 3] ? 0.8 * (1 - grass) : 0);
       for (let k = 0; k < 3; k++) lit.data[i + k] += (painted[i + k] - lit.data[i + k]) * keep;
     }
     c.putImageData(lit, 0, 0);

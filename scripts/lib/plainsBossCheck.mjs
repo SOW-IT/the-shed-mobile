@@ -339,14 +339,17 @@ const LOOK_AHEAD = 0.45;
  * 3 held a Warrior 12 units from the Giant Monkey until its time ran out (CI, 19 Dec; #1184's ran out on its rim too).
  */
 export const wayUpTo = ({ PLAINS, wayRound, clearWay }, map, me, boss) => {
-  const stop = wayRound(PLAINS[map].layout, me, boss);
+  const { layout } = PLAINS[map];
+  const stop = wayRound(layout, me, boss);
   const dx = stop.x - me.x;
   const dz = stop.z - me.z;
-  if (stop === boss) {
-    const ahead = Math.abs(dx) > Math.abs(dz) ? { x: me.x + Math.sign(dx) * LOOK_AHEAD, z: me.z } : { x: me.x, z: me.z + Math.sign(dz) * LOOK_AHEAD };
-    return { dx, dz, dead: clearWay(PLAINS[map].layout, ahead, boss) ? NEAR / 2 : TURN_CLOSE };
-  }
-  return { dx, dz, dead: Math.max(Math.abs(dx), Math.abs(dz)) > TURN_CLOSE ? TURN_CLOSE : TURN_EXACT };
+  const sideways = Math.abs(dx) > Math.abs(dz);
+  const openAfter = (x, z) => clearWay(layout, { x: me.x + Math.sign(x) * LOOK_AHEAD, z: me.z + Math.sign(z) * LOOK_AHEAD }, stop);
+  const straightOpen = sideways ? openAfter(dx, 0) : openAfter(0, dz);
+  const straightOnly = straightOpen && !openAfter(dx, dz);
+  const way = { dx: straightOnly && !sideways ? 0 : dx, dz: straightOnly && sideways ? 0 : dz };
+  if (stop === boss) return { ...way, dead: straightOpen ? NEAR / 2 : TURN_CLOSE };
+  return { ...way, dead: Math.max(Math.abs(dx), Math.abs(dz)) > TURN_CLOSE ? TURN_CLOSE : TURN_EXACT };
 };
 
 /**

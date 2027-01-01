@@ -83,6 +83,65 @@ roughly in the right place, and given to a second call to blend: asking for "sma
 > cut-and-paste in it. Blend it in and change nothing else: remove the straight seams, doubled lines and flat patches
 > round <the thing>. <The thing> stays exactly as small and as low as it is now.
 
+### The Forest, on curves (1 Jan 2027)
+
+As The Plains above, with the thicket's green below the guide. Two landmarks were too tall for their shapes in the first
+paintings: the toadstools were cut out, made smaller and blended in, and the Great Tree was cut out of a first painting,
+made to fit and pasted into the guide itself, so the next painting kept it where it was.
+
+#### The Forest 1, Three Clearings
+
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like <the finished field of The Plains 2> (a finished field of another area: copy its brush and finish, not its layout or its spring colours) but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a pale misty woodland sky with faint rows of distant fir trees, ending at the same straight horizon line.
+> - light green: the open ground of three forest clearings, soft cool mid green moss and grass, a little darker and bluer than a meadow.
+> - cream band: a worn earthen forest path, warm tan, with soft mossy edges.
+> - dark green: thick, dark old-forest thicket: a solid mass of rounded leafy bushes, ferns and the crowns of small firs packed together with no gaps, clearly raised above the ground, lit from the upper left, with a few mossy tree trunks and roots showing in the darker shaded foot along the edge that faces the clearing. EVERY part of the dark green is filled from edge to edge, right up to the horizon line, the corners and the bottom of the picture: no grass, no sky and no gaps inside it, and nothing rises above the horizon line. The leafy edge follows the dark line exactly.
+> - brown shape in the middle: one enormous ancient fallen log, lying on its side, filling the whole brown shape from end to end: rough brown bark, thick green moss and small ferns on its back, orange shelf fungus, and the round open hollow end at its left. It is the landmark of the place, as solid as a wall, and it stays wholly inside the brown shape.
+> - narrow pale blue band: it comes out from under the log, crosses the path and ends under the thicket. A very shallow trickling woodland stream you can walk through, only ankle deep: nearly clear water over sand and pebbles, no dark outline, with a pebbly ford and a few flat stepping stones where the path crosses it.
+> Flat on the ground, only where the guide is light green, never on the road: small drifts of white wood anemones at the top left, bluebells at the top right, a ring of tiny red and cream toadstools in the bottom clearing, moss patches, scattered pine needles and fallen leaves, short fern tufts close to the thicket, a few small flat pebbles.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the fallen log, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
+#### The Forest 2, The Winding Wood
+
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like <the finished field of The Forest 1> (the finished field of the map next door: same brush, same grass, same bushes; copy its look and not its layout) but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a pale misty woodland sky with faint rows of distant fir trees, ending at the same straight horizon line.
+> - light green: the open ground of an old winding wood, deep cool green moss and grass, a little darker and mossier than the map next door.
+> - cream band: a worn earthen forest path, warm tan, with soft mossy edges. At its right end it turns up and ends at the horizon line.
+> - dark green: thick, dark old-forest thicket: a solid mass of rounded leafy bushes, ferns and the crowns of small firs packed together with no gaps, clearly raised above the ground, lit from the upper left, with a few mossy tree trunks and roots showing in the darker shaded foot along the edge that faces the clearing. EVERY part of the dark green is filled from edge to edge, right up to the horizon line, the corners and the bottom of the picture: no grass, no sky and no gaps inside it, and nothing rises above the horizon line. The leafy edge follows the dark line exactly. The whole dark bottom of the picture is one unbroken mass of bushes.
+> - red shape: a cluster of giant old toadstools, three huge and two smaller, growing tight together and filling the whole red shape from edge to edge: broad red caps with cream spots, thick cream stalks, ferns and moss round their feet. They are the landmark of the place, as solid as a wall, and every cap stays wholly inside the red shape.
+> - narrow pale blue band: it comes down from under the thicket at the top, crosses the path and ends under the thicket at the bottom. A very shallow trickling woodland stream you can walk through, only ankle deep: nearly clear water over sand and pebbles, no dark outline, with a wide pebbly ford and a few flat stepping stones where the path crosses it.
+> Flat on the ground, only where the guide is light green, never on the road: drifts of violet and pale blue flowers in the bottom left hollow, tiny glowing cream mushrooms in the far right cove, curled orange leaves, moss patches, short fern tufts close to the thicket, a few small flat pebbles by the stream.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the giant toadstools, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
+#### The Forest 3, The Great Tree
+
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like <the finished field of The Forest 1> (the finished field of the map next door: same brush, same grass, same bushes; copy its look and not its layout) but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a pale misty jungle sky with faint distant tall jungle trees, ending at the same straight horizon line.
+> - light green: the open ground of a warm jungle clearing, rich mossy green grass.
+> - cream band: a worn earthen path, warm tan, with soft mossy edges, that runs in a ring round the tree.
+> - dark green: thick, dark old-forest thicket: a solid mass of rounded leafy bushes, ferns and the crowns of small firs packed together with no gaps, clearly raised above the ground, lit from the upper left, with a darker shaded foot along the edge that faces the clearing. EVERY part of the dark green is filled from edge to edge, right up to the horizon line, the corners and the bottom of the picture: no grass, no sky and no gaps inside it, and nothing rises above the horizon line. The leafy edge follows the dark line exactly. Here it is jungle: broad shiny leaves, ferns and hanging vines among the round bushes, and a few red and orange jungle flowers deep inside it. No tree trunks and no roots in it. Nothing of it hangs out over the light green ground. The dark green at the left side, in both corners and along the bottom is filled with bushes too, as densely as at the right.
+> - the tree in the middle is painted already: ONE colossal ancient fig tree. Keep it exactly as it is, the same size, in the same place, with the same flat wide crown: it must not grow, rise or spread by one pixel. Only clean its cut edges, add a soft shade on the grass close round its roots, and match its brush to the rest. Plain grass shows between it and the ring path all the way round.
+> Flat on the ground, only where the guide is light green, never on the road: in the wide open ground above the ring path, a giant monkey's den: a low flat ring of trampled bare earth and straw, with a few banana skins and fallen red fruit, no taller than grass; a few big fallen leaves, soft flat patches of darker moss with no outline, small drifts of little red and orange flowers at the bottom left and little white flowers at the bottom right, short grass tufts.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the Great Tree, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
 ### The Beach, on curves (1 Jan 2027)
 
 A long map is painted in two halves, each about 16 by 9 with no filler: the left half first, then the right half on a
@@ -173,9 +232,6 @@ these fields are stand-ins drawn from their layouts by `node scripts/plains-fiel
 replaced. Paint each over its guide with the prompt below, cut it to the guide's size, and take it off this list.
 The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 
-- The Forest 1 (`field-forest-1.jpg`)
-- The Forest 2 (`field-forest-2.jpg`)
-- The Forest 3 (`field-forest-3.jpg`)
 - The Highlands 1 (`field-highlands-1.jpg`)
 - The Highlands 2 (`field-highlands-2.jpg`)
 - The Highlands 3 (`field-highlands-3.jpg`)
@@ -190,61 +246,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Desert 2 (`field-desert-2.jpg`)
 - The Desert 3 (`field-desert-3.jpg`)
 
-### The Forest 1, Three Clearings
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-1.jpg: muted forest green
-> grass in bands, a warm orange-tan dirt road with a darker edge, a few small red mushrooms and leaf tufts, misty
-> pine silhouettes behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the
-> horizon where the light blue sky meets the green, the road exactly where the cream band runs from the left edge to
-> the right edge with its fork straight down to the bottom edge, and a dense thicket exactly filling each dark green
-> block: tangled dark green undergrowth and bushes seen from above at the game's tilt, leafy and layered, with a
-> darker shadowed edge along its top and a few ferns at its rim, filling the block to the picture's edges. Apart
-> from the thickets, paint nothing that stands up off the ground (no single trees, fences, posts, big rocks,
-> buildings, people, animals): the game draws its own trees. The three clearings between the thickets are open
-> grass. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
-> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Forest 2, The Winding Wood
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-2.jpg: muted forest green
-> grass in bands, a warm orange-tan dirt road with a darker edge, a few small red mushrooms and leaf tufts, misty
-> pine silhouettes behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the
-> horizon where the light blue sky meets the green, the road exactly where the cream band winds from the left edge,
-> under the first block, over the second and up to the top edge, and a dense thicket exactly filling each dark green
-> block: tangled dark green undergrowth and bushes seen from above at the game's tilt, leafy and layered, with a
-> darker shadowed edge along its top and a few ferns at its rim, filling the block to the picture's edges. Apart
-> from the thickets, paint nothing that stands up off the ground (no single trees, fences, posts, big rocks,
-> buildings, people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The
-> purple rings are where the game draws its gates: paint plain road under them, no rings. The yellow square is where
-> the game draws a signpost: paint plain ground there, no square. Below the guide the canvas is plain filler: carry
-> the ground on down over it. Paint no text. Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use
-> Garden classic image generation, one picture. Look at the canvas and the two reference pictures first. Do not edit
-> any other file.
-
-### The Forest 3, The Great Tree
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-3.jpg: muted jungle green
-> grass in bands, a warm orange-tan dirt road with a darker edge, palm and jungle silhouettes behind the horizon.
-> Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light blue sky meets the
-> green, the road exactly where the cream band runs in from the left edge, round the ring and down to the bottom
-> edge, and the base of one huge ancient tree exactly filling the dark oval: a massive gnarled trunk foot with thick
-> roots spreading over the ground inside the oval and a deep shadow, seen from above at the game's tilt, its roots
-> never leaving the oval. Apart from that great tree's base, paint nothing that stands up off the ground (no other
-> trees, fences, posts, big rocks, buildings, people, animals): the game draws its own trees. Nothing in the guide
-> may move, grow or shrink. The purple rings are where the game draws its gates: paint plain road under them, no
-> rings. The yellow square is where the game draws a signpost: paint plain ground there, no square. Below the guide
-> the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a PNG at <out>, exactly as
-> wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the canvas and the two
-> reference pictures first. Do not edit any other file.
 
 ### The Highlands 1, The Stair
 

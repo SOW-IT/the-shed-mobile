@@ -1,3 +1,4 @@
+import "../test/openForest";
 // The Warrior's Charge (Daniel, 11 Dec 2026: "make it so the warrior becomes
 // invincible and the enemies are stunned and the charge itself is longer, so
 // bad i always get recoil"): nothing hurts or knocks the Warrior back from the

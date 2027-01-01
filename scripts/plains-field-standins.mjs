@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws stand-in painted fields for redrawn maps from their layouts (scripts/lib/plainsFieldStandIn.mjs), at their
 // guides' size, until agy paints them (Daniel, 14 Dec 2026: "Ship stand-ins now"):
-//   node scripts/plains-field-standins.mjs forest1 forest2 forest3 beach1 beach2 ruins1 ruins2 ruins3 outpost
-// writes assets/images/plains/field-<map>.jpg (forest1 is field-forest-1.jpg). Run it again if a layout changes;
+//   node scripts/plains-field-standins.mjs beach1 beach2 ruins1 ruins2 ruins3 outpost
+// writes assets/images/plains/field-<map>.jpg (beach1 is field-beach-1.jpg). Run it again if a layout changes;
 // once a map's field is painted, take it off docs/plains/art/guides/README.md's stand-in list.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

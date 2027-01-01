@@ -18,9 +18,6 @@ const seeded = (seed) => () => {
  * the road's edge, its sky and what stands behind the horizon, what lies about on the ground, and its blocks' paint.
  */
 export const STAND_IN_LOOKS = {
-  forest1: { sky: ["#f3ead2", "#cfe3e4"], far: "pines", ground: ["#7aa577", "#6a956a"], road: "#e0aa63", edge: "#9a6a36", ink: "#2f4030", bits: "forest" },
-  forest2: { sky: ["#f3ead2", "#cfe3e4"], far: "pines", ground: ["#76a274", "#668f66"], road: "#dca461", edge: "#966634", ink: "#2f4030", bits: "forest" },
-  forest3: { sky: ["#eef0d8", "#c8dfd6"], far: "palms", ground: ["#79a879", "#689768"], road: "#e3b06a", edge: "#9a6a36", ink: "#2f4030", bits: "jungle" },
   beach1: { sky: ["#9fd3ef", "#cfeaf6"], far: "sea", sea: "#5aa6d6", ground: ["#f7e2a6", "#efcf8c"], road: "#c9a477", edge: "#8a6a44", ink: "#3a3a40", bits: "shore" },
   beach2: { sky: ["#f49a86", "#fbc9a0"], far: "sea", sea: "#4f9bc8", ground: ["#f6ab9b", "#e98f80"], road: "#c98176", edge: "#8e4f4a", ink: "#463238", bits: "shore" },
   highlands1: { sky: ["#dbe9f2", "#eef3f2"], far: "hills", hills: ["#8fbf6a", "#6fa457"], ground: ["#a9c867", "#93b558"], road: "#e2b47c", edge: "#9a7047", ink: "#33402f", bits: "heath" },
