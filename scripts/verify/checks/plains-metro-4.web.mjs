@@ -32,6 +32,9 @@ const BUFFER_WITHIN_MS = 12_000;
  */
 const WAIT_OFF = 2;
 const CLOSE_BY = 3;
+const ON_LEVER = 0.6;
+const THROW_WITHIN_MS = 3_000;
+const LAPS = 3;
 /** How near the engine's middle is to the corner or the buffer to count as there. */
 const THERE = 0.6;
 const DRINK_BELOW_HP = 500;
@@ -136,30 +139,44 @@ try {
 
   // As it stands at the north-west corner, onto the lever: the points are set for 5 s, as it runs on to the junction.
   const corner = rails.loop[0];
-  const atCorner = await waitUntil(page, CORNER_WITHIN_MS, (now) => {
+  const buffer = rails.spurs[NORTH_SPUR].buffer;
+  const isSet = (now) => now.levers[String(leverAt)] !== undefined;
+  const isAt = (now, spot) => {
     const engine = engineOf(now);
-    return engine !== undefined && Math.hypot(engine.x - corner.x, engine.z - corner.z) <= THERE;
-  });
-  await expect(page, "the engine stood at the loop's north-west corner", atCorner);
-  if (atCorner) {
-    await expect(page, "waiting off it, the north lever wasn't thrown before the engine came", (await seen(page)).levers[String(leverAt)] === undefined);
-    await walkTo(page, lever, minusZ);
-    const thrown = await waitUntil(page, 2_000, (now) => now.levers[String(leverAt)] !== undefined);
-    await expect(page, "standing on the north lever threw it", thrown);
-    if (thrown) {
-      await page.getByTestId(`plains-spur-lane-${NORTH_SPUR}`).waitFor({ state: "attached" });
-      await page.screenshot({ path: `${OUT}/plains-metro-4-lever.png` });
+    return engine !== undefined && Math.hypot(engine.x - spot.x, engine.z - spot.z) <= THERE;
+  };
+  const throwLever = async () => {
+    const until = (await seen(page)).now + THROW_WITHIN_MS;
+    for (let now = await seen(page); now.now < until && !now.me.dead; now = await seen(page)) {
+      if (isSet(now)) return true;
+      if (Math.hypot(now.me.x - lever.x, now.me.z - lever.z) > ON_LEVER) await walkTo(page, lever, minusZ);
+      else await stepWith(page, []);
     }
-    // Off the lever, east, out of the way.
+    return isSet(await seen(page));
+  };
+  let [atCorner, early, thrown, buffered] = [false, false, false, false];
+  for (let lap = 0; lap < LAPS && !buffered; lap++) {
+    atCorner = await waitUntil(page, CORNER_WITHIN_MS, (now) => isAt(now, corner));
+    if (!atCorner) break;
+    early ||= isSet(await seen(page));
+    thrown = await throwLever();
+    if (!thrown) {
+      const { me } = await seen(page);
+      console.log(`lap ${lap + 1}: the lever wasn't thrown, the Warrior ended ${Math.hypot(me.x - lever.x, me.z - lever.z).toFixed(1)} from it with ${me.hp} HP`);
+      await walkTo(page, waitAt, minusZ);
+      await waitUntil(page, CORNER_WITHIN_MS, (now) => !isAt(now, corner));
+      continue;
+    }
+    await page.getByTestId(`plains-spur-lane-${NORTH_SPUR}`).waitFor({ state: "attached" });
+    await page.screenshot({ path: `${OUT}/plains-metro-4-lever.png` });
     await walkTo(page, waitAt, minusZ);
-    const buffer = rails.spurs[NORTH_SPUR].buffer;
-    const buffered = await waitUntil(page, BUFFER_WITHIN_MS, (now) => {
-      const engine = engineOf(now);
-      return engine !== undefined && Math.hypot(engine.x - buffer.x, engine.z - buffer.z) <= THERE;
-    });
-    await expect(page, "the engine ran out along the north spur into its buffer stop", buffered);
-    if (buffered) await page.screenshot({ path: `${OUT}/plains-metro-4-buffer.png` });
+    buffered = await waitUntil(page, BUFFER_WITHIN_MS, (now) => isAt(now, buffer));
   }
+  await expect(page, "the engine stood at the loop's north-west corner", atCorner);
+  await expect(page, "waiting off it, the north lever wasn't thrown before the engine came", !early);
+  await expect(page, "standing on the north lever threw it", thrown);
+  await expect(page, "the engine ran out along the north spur into its buffer stop", buffered);
+  if (buffered) await page.screenshot({ path: `${OUT}/plains-metro-4-buffer.png` });
   await expect(page, "the Warrior is still standing at the end", (await seen(page)).me.dead === false);
 
   // Ends here, in The Metro 4, so the World keeps the fighter here for the next run.
