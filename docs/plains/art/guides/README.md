@@ -550,6 +550,78 @@ The Terraces 4, on a clear spring festival night, in blue moonlight, with warm o
 >
 > Flat on the ground: short grass tufts, a few tiny pale flowers, and loose drifts of tiny fallen cherry petals, pink and white, scattered where the guide has them, straight on the ground with no patch or oval under them.
 
+### The Caverns 1 to 4 and The Lantern Camp, on curves (2 Jan 2027)
+
+Each map went through the same steps. A canvas drawn by script holds everything roughly as it should look (the cliff as
+upright rounded posts, the lip as a row of stones, the rock as dark ovals, the chasms, puddles, trail and landmark), and one
+call finishes it into flowstone. Asked only to trace, Gemini gave the canvas back almost unchanged: say that it is a
+placeholder and what each part has to become. The finish comes from a sheet of scraps (cliff, lip, chasm, floor) cut from a
+finished map. A whole finished map as the style picture put that map's walls into the next one.
+
+The foot of the cliff came down over the floor by up to 1.3 units here and there. Where that looked good the outline moved to
+the paint. Elsewhere the picture was stretched up or down column by column until the two met, which doesn't show in rock. A second
+call then finished the floor (The Caverns 1, 3 and 4), and one took out heaps of rock painted under the camp's stall and tent: the
+word "ledge" had put them there.
+
+The words every map shares:
+
+> The first picture is a half finished game background of a dark cave, seen from above at a tilt: a winding pale cave floor inside dark rock. All of it is still flat vector placeholder art: rows of identical posts, rows of identical pebbles, a pavement of identical ovals. Finish it as rich hand-painted storybook scenery. The second picture is a sheet of scraps cut from finished maps of the same cave, only to show the brush and the finish wanted for cliffs, rock lips, chasm edges and floor. Nothing in it is a layout, and its colours are not wanted: the layout and the colours come from the first picture alone.
+> <the map's colours>
+> Repaint these:
+> 1. The posts along the upper side of the cave floor become one continuous wet cliff of FLOWSTONE that rises to the top of the picture: melted-wax folds and rippled draperies of limestone flowing down in long smooth curves, broad bulging masses beside slender columns and fringes of stalactites, varied widths, crisp soft highlights on the upper left, deep shade in the folds, a dark shaded foot. Its foot ends EXACTLY on the dark line where the cave floor begins: no fold, drip, stalagmite or boulder of it comes down over the floor.
+> 2. The pebbles along the lower side become one continuous bulging LIP of smooth water-worn rock, long rounded masses of different lengths with a bright pale lit top edge.
+> 3. The pavement of dark ovals everywhere else becomes solid dark cave ROCK: large calm natural masses with ledges, clefts and folds, big shapes next to small ones, very dark with faint light on the upper edges, here and there stalagmites and broken columns. No ovals, no cobbles, no scales, no paving.
+> 4. The black shapes with stalagmite tips are bottomless CHASMS: pitch black, with a sheer rock edge.
+> 5. The cave floor gets a painterly worn stone surface: soft mottled patches and fine cracks, calm and clearly lighter than the rock. Remove the little outlined pebbles and put no loose stones on it. The pale band is a trail worn by feet: the same stone as the floor but a little paler and smoother, with soft broken irregular edges, no outline. The flecked patches are low velvety moss with feathered edges, in their own colour. The blue shapes are puddles: thin clear films of water lying flat on the stone, which shows through them, with a faint sheen, no outline and no rim.
+> <the map's own list>
+> Everything stays exactly where it is, to the pixel: the dark line where rock meets cave floor, the trail, the puddles, the chasms, the landmark and the framing. Nothing stands on the cave floor. No text, no border.
+
+The Caverns 1, in cool slate blue and violet limestone with warm daylight from the cave mouth at the far right:
+
+> 5. The dark round hollow with strings of light is a GLOW-WORM GROTTO: paint a deep natural hollow in the flowstone with an uneven rocky mouth fringed by small stalactites, its roof hung with dozens of hair-fine silk threads beaded with tiny shining blue green drops of uneven lengths, like a living curtain of stars, over a small still pool that mirrors them, with a soft turquoise glow on the rock round its mouth.
+
+The Caverns 2:
+
+> 6. The landmark is the MOLES' MINE in the upper wall at the left: an old timber mine entrance with a thick square frame of rough round logs, pitch dark inside, a small warm lit oil lantern hanging from its beam, built into the flowstone. To its left a battered iron mine cart heaped with glowing ice blue crystals, to its right a cluster of the same glowing blue crystals growing out of the rock with a pickaxe leaning beside it. They glow softly and tint the rock round them blue. The cart, crystals and pickaxe stand wholly on the rock ledge, above the dark line, never on the floor.
+> 7. The rails that bend out of the mine are a narrow old mine track, half sunk in the earth floor, rusty rails on worn sleepers, completely flat, ending in the trail.
+> 8. At the top in the middle is the SINKHOLE, a shaft up to the desert: a soft beam of warm daylight falls on the floor there, and thick brown tree roots hang down the wall on both sides of it.
+>
+> The colours: warm brown and umber limestone and packed earth floor, olive green moss, near black brown rock outside. Not blue, not violet.
+
+The Caverns 3:
+
+> 6. The landmark is THE GEODE, the big open ring in the middle: a giant split geode lying on the cave floor, like a broken crescent wall. Its outside is a rough lumpy grey stone rind, its inside a dense lining of glowing amethyst crystals, violet, lilac and white, with sharp facets, pointing into the hollow, their light spilling softly on the floor inside. Same crescent, same thickness, same opening at the lower left. Paint the floor inside it as smooth violet stone with tiny flat glints.
+> 7. The small clusters of violet crystals on the walls: amethysts growing out of the rock, wholly on the rock, above the dark line.
+> 8. The thin pale violet lines on the floor: fine veins of crystal in the stone, flat.
+>
+> The colours: cool indigo and periwinkle blue limestone, a pale periwinkle floor, violet crystals, near black indigo rock outside.
+
+The Caverns 4:
+
+> 6. The landmark is THE GREAT WEB at the top left: a deep black hollow in the flowstone wall, and stretched across it from edge to edge one enormous spider web of thick shining silver silk, with many spokes and sagging rings, beaded with bright dew drops, and a few long silk-wrapped cocoons hanging in it. It gleams faintly cold white against the black. Same place, same size, all of it above the dark line.
+> 7. The pale lines on the floor in the middle of the round hollow: old strands of spider silk stuck flat to the stone in the pattern of a web, thin, pale and torn, completely flat, fainter than the web on the wall.
+> 8. A few loose strands of silk cross the black chasm at the bottom.
+>
+> The colours: cold slate grey and blue black basalt, a pale ash grey floor, teal grey moss, near black rock outside. Not violet.
+
+The Lantern Camp:
+
+> This cave is NOT dark: it is a warm, cosy camp lit by many lanterns and a campfire, so the rock glows softly amber and rose where the light falls.
+> 6. The landmark is THE LANTERN PILLAR in the middle at the top: a giant old dripstone column from floor to roof, rippled like melted wax, with ropes slung round it and across to the walls, hung with many round glowing paper lanterns in amber, orange and red. Same place, same size, its foot on the dark line.
+> 7. At the top left a SHOP STALL set into the rock wall: a small wooden stall with a red and cream striped cloth awning, a wooden counter, swords and a golden helmet on the back wall, a lantern on each side. Nobody stands in it. All of it above the dark line. On the floor before it a flat round red rug with a stitched gold border.
+> 8. At the top right a small canvas TENT pitched on a ledge in the rock wall with a lantern inside, a rolled blue blanket beside it, all above the dark line.
+> 9. On the floor in the lower middle a CAMPFIRE: a low ring of stones with burning logs and a bright flame, and round it four small flat woven mats lying on the ground. Keep them in the same places.
+> 10. Small paper lanterns hang on the walls and on short wooden poles on the rock lip at the bottom, same number, same places.
+>
+> The colours: warm plum and rose brown limestone, a soft dusty rose floor, olive moss, dark wine coloured rock outside, amber lantern light. Not blue.
+
+The camp's floor, edited:
+
+> 1. The heaps of dark stacked rock slabs are wrong: the one at the left under the shop stall and the red rug, and the one at the right under the tent. There is no rock there and no step: it is flat ground. Remove them completely. Paint the same flat dusty rose cave floor there instead, with the same soft patches, running unbroken from the trail up to the foot of the pink cave wall behind, right up to the bottom edge of the stall's counter on the left and the bottom edge of the tent on the right. The red rug lies flat on that floor.
+> 2. The folded pink cave wall on both sides of each of those two bays comes down to meet the floor in a smooth curve, exactly as it does now round the lantern pillar.
+> 3. Remove the small loose pebbles on the floor.
+> 4. The moss is a little greyer and lower, flat on the stone.
+
 ## Stand-ins still to paint
 
 The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So

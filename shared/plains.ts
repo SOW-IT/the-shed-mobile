@@ -4306,6 +4306,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     // Two stalagmites, clear of the path between the gates, the campfire and Wilfred's stall.
     trees: fieldTrees("cavecamp", ["stalagmite"], [[8.9, -2.8], [8.4, 4.9]]),
+    trodden: [{ ...CAVE_CAMP.at(14, 9), rx: 22, rz: 15 }],
     maxKillsPerMinute: 0,
     keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
   },

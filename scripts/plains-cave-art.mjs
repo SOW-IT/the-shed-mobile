@@ -2,18 +2,12 @@
 // Draws the dark's pictures (docs/plains/plans/caverns.md, "How the dark is drawn"):
 //   light-edge.png      the soft edge of every light, from litShare in src/world/plains/caveLight.ts. Run this again if that changes.
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
-//   field-caverns-{1,2,3}.jpg The Caverns' fields, stand-ins drawn from their layouts in shared/plains.ts: rock where
-//                       the room has blocks, so the two can't disagree. Run this again if a layout changes. The Caverns
-//                       4's field is painted, so it's no longer drawn here: if its layout changes, repaint it from this
-//                       script's drawing (add caverns4 back to PICTURES for a stand-in to paint over).
-//   field-cave-camp.jpg The Lantern Camp's field, the same way, with its campfire, lanterns and Wilfred's rug.
 //   pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and 3's
 //                       monsters until their painted art comes. The mole, its mound and its claw are painted, so
 //                       they're no longer drawn here.
 //   The Caverns 4's cave wisp, spiderling, Crystal Spider, Wisp ember and Spider silk are painted, so they're no
 //                       longer drawn here.
 //   node scripts/plains-cave-art.mjs
-import { clippedTo } from "./lib/curveShape.mjs";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,10 +17,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "assets/images/plains");
 const { runnerImport } = await import("vite");
 const { litShare } = (await runnerImport(join(ROOT, "src/world/plains/caveLight.ts"), { configFile: false, logLevel: "silent" })).module;
-const { PLAINS } = (await runnerImport(join(ROOT, "shared/plains.ts"), { configFile: false, logLevel: "silent" })).module;
-const { PICTURE_SCALE } = (await runnerImport(join(ROOT, "shared/plainsLayout.ts"), { configFile: false, logLevel: "silent" })).module;
-const { CAMPFIRE } = (await runnerImport(join(ROOT, "shared/plainsFountain.ts"), { configFile: false, logLevel: "silent" })).module;
-const { WILFRED_CAMP } = (await runnerImport(join(ROOT, "shared/world.ts"), { configFile: false, logLevel: "silent" })).module;
 
 const INK = "#2b2740";
 const NAVY = "#0d1026";
@@ -74,98 +64,6 @@ const stalagmite = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="
 const crystal = ({ side, front, shine, ink, rays }) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="384">${rays ? `<g stroke="#e9ffff" stroke-width="11" stroke-linecap="round"><path d="M150 46 V14 M88 64 L70 36 M212 64 L230 36 M42 128 L14 112 M258 128 L286 112"/></g>` : ""}<g stroke="${ink}" stroke-width="${rays ? 11 : 7}" stroke-linejoin="round"><path d="M36 360 L48 214 L80 168 L116 214 L122 360 Z" fill="${side}"/><path d="M178 360 L186 236 L222 192 L254 240 L264 360 Z" fill="${side}"/><path d="M84 370 L98 138 L150 72 L202 138 L216 370 Z" fill="${front}"/></g><path d="M112 150 L148 100 L140 356 L98 356 Z" fill="${shine}"/></svg>`;
 
-/** A map of The Caverns from its layout: rock all round, its ground cut out, a path between its gates, daylight at its mouth. */
-const caveField = (map) => {
-  const spec = PLAINS[map];
-  const { art, edges, blocks } = spec.layout;
-  const W = Math.round((art.maxX - art.minX) * PICTURE_SCALE.across);
-  const H = Math.round((art.maxZ - art.minZ) * PICTURE_SCALE.down);
-  const px = (x) => (x - art.minX) * PICTURE_SCALE.across;
-  const pz = (z) => (z - art.minZ) * PICTURE_SCALE.down;
-  const random = seeded(map.length * 97 + 11);
-  const ground = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ) - 18}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ) + 18}" rx="26" fill="#8e86ac"/>`;
-  const sun = spec.cave?.daylight;
-  const daylight = sun
-    ? `<defs><radialGradient id="sun"><stop offset="0" stop-color="#f3dfa2" stop-opacity="0.95"/><stop offset="0.7" stop-color="#d9c39a" stop-opacity="0.5"/><stop offset="1" stop-color="#8e86ac" stop-opacity="0"/></radialGradient></defs><ellipse cx="${px(sun.x)}" cy="${pz(sun.z)}" rx="${sun.reach * PICTURE_SCALE.across}" ry="${sun.reach * PICTURE_SCALE.down}" fill="url(#sun)"/>`
-    : "";
-  const cracks = Array.from({ length: 60 }, () => {
-    const x = px(edges.minX) + random() * (px(edges.maxX) - px(edges.minX));
-    const y = pz(edges.minZ) + random() * (pz(edges.maxZ) - pz(edges.minZ));
-    const a = 14 + random() * 22;
-    return `<path d="M${x} ${y} l${a} ${-4 + random() * 8} l${a * 0.5} ${4 + random() * 6}" fill="none" stroke="#5f587c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }).join("");
-  const gates = spec.portals.filter((portal) => portal.side === "E" || portal.side === "W");
-  const pathZ = gates.length > 0 ? gates[0].z : (edges.minZ + edges.maxZ) / 2;
-  const path = `M${px(art.minX)} ${pz(pathZ)} C${px(edges.minX / 2)} ${pz(pathZ) + 22} ${px(edges.maxX / 2)} ${pz(pathZ) - 22} ${px(art.maxX)} ${pz(pathZ)}`;
-  const rock = blocks
-    .filter((block) => block.shape !== "oval")
-    .map((block) => {
-      const left = px(Math.max(block.minX, art.minX - 1));
-      const right = px(Math.min(block.maxX, art.maxX + 1));
-      const top = pz(Math.max(block.minZ, art.minZ - 1));
-      const bottom = pz(Math.min(block.maxZ, art.maxZ + 1));
-      const facets = Array.from({ length: Math.round((right - left) / 40) }, () => {
-        const x = left + random() * (right - left - 30);
-        const y = top + 10 + random() * Math.max(10, bottom - top - 40);
-        return `<path d="M${x} ${y} l26 10 l-8 24 l-28 -6 Z" fill="${random() > 0.5 ? "#5d567a" : "#443e5e"}"/>`;
-      }).join("");
-      return clippedTo(block, px, pz, `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#4f486b" stroke="${INK}" stroke-width="5"/>${facets}`, `stroke="${INK}" stroke-width="5"`);
-    })
-    .join("");
-  const stones = Array.from({ length: 34 }, () => {
-    const x = px(edges.minX + 0.6) + random() * (px(edges.maxX - 0.6) - px(edges.minX + 0.6));
-    const y = pz(edges.minZ + 0.6) + random() * (pz(edges.maxZ - 0.6) - pz(edges.minZ + 0.6));
-    const r = 6 + random() * 8;
-    return `<ellipse cx="${x}" cy="${y + r * 0.5}" rx="${r * 1.25}" ry="${r * 0.4}" fill="${INK}" opacity="0.25"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.68}" fill="#a49cc0" stroke="${INK}" stroke-width="2.5"/>`;
-  }).join("");
-  const roof = `M0 0 H${W} V${pz(edges.minZ) - 6} ${Array.from({ length: 21 }, (_, n) => `Q${W - n * (W / 21) - W / 42} ${pz(edges.minZ) + (n % 2 ? 18 : 2) + random() * 8} ${W - (n + 1) * (W / 21)} ${pz(edges.minZ) - 10 + random() * 12}`).join(" ")} Z`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#3e3856"/>${ground}${daylight}${cracks}<path d="${path}" fill="none" stroke="${INK}" stroke-width="64"/><path d="${path}" fill="none" stroke="#c9bfd6" stroke-width="57"/><path d="${path}" fill="none" stroke="#d8cfe2" stroke-width="32" stroke-dasharray="60 24"/>${stones}${rock}<path d="${roof}" fill="#4f486b" stroke="${INK}" stroke-width="4"/></svg>`;
-  return { svg, width: W, height: H };
-};
-
-/**
- * The Lantern Camp's field: a cave floor drawn as The Caverns' are, warmed by the light of its campfire (CAMPFIRE in
- * shared/plainsFountain.ts) and lanterns along its walls, and a rug where Wilfred keeps his stall (WILFRED_CAMP). A
- * stand-in until its painted art comes.
- */
-const campField = () => {
-  const { svg, width, height } = caveField("cavecamp");
-  const { art, edges } = PLAINS.cavecamp.layout;
-  const px = (x) => (x - art.minX) * PICTURE_SCALE.across;
-  const pz = (z) => (z - art.minZ) * PICTURE_SCALE.down;
-  const fire = { x: px(CAMPFIRE.x), y: pz(CAMPFIRE.z) };
-  const glow = `<defs><radialGradient id="warm"><stop offset="0" stop-color="#ffd27a" stop-opacity="0.75"/><stop offset="0.6" stop-color="#e8a25a" stop-opacity="0.3"/><stop offset="1" stop-color="#8e86ac" stop-opacity="0"/></radialGradient></defs>`;
-  const warmth = `<ellipse cx="${fire.x}" cy="${fire.y}" rx="${5 * PICTURE_SCALE.across}" ry="${5 * PICTURE_SCALE.down}" fill="url(#warm)"/>`;
-  const ring = Array.from({ length: 10 }, (_, n) => {
-    const a = (n / 10) * Math.PI * 2;
-    return `<ellipse cx="${fire.x + Math.cos(a) * 44}" cy="${fire.y + Math.sin(a) * 26}" rx="13" ry="9" fill="#a49cc0" stroke="${INK}" stroke-width="3"/>`;
-  }).join("");
-  const flames = `<path d="M${fire.x - 26} ${fire.y + 4} L${fire.x + 26} ${fire.y - 8} M${fire.x - 24} ${fire.y - 8} L${fire.x + 24} ${fire.y + 4}" stroke="#6b4a2e" stroke-width="10" stroke-linecap="round"/><path d="M${fire.x} ${fire.y - 62} Q${fire.x + 30} ${fire.y - 22} ${fire.x + 18} ${fire.y} Q${fire.x} ${fire.y + 8} ${fire.x - 18} ${fire.y} Q${fire.x - 30} ${fire.y - 22} ${fire.x} ${fire.y - 62} Z" fill="#ff9a3c" stroke="${INK}" stroke-width="3"/><path d="M${fire.x} ${fire.y - 34} Q${fire.x + 14} ${fire.y - 12} ${fire.x + 8} ${fire.y - 2} Q${fire.x} ${fire.y + 2} ${fire.x - 8} ${fire.y - 2} Q${fire.x - 14} ${fire.y - 12} ${fire.x} ${fire.y - 34} Z" fill="#ffe08a"/>`;
-  const lantern = (x, z) => {
-    const at = { x: px(x), y: pz(z) };
-    return `<ellipse cx="${at.x}" cy="${at.y}" rx="70" ry="44" fill="url(#warm)"/><path d="M${at.x} ${at.y} V${at.y - 70}" stroke="${INK}" stroke-width="5"/><rect x="${at.x - 13}" y="${at.y - 98}" width="26" height="32" rx="6" fill="#ffcf6b" stroke="${INK}" stroke-width="4"/><path d="M${at.x - 15} ${at.y - 98} H${at.x + 15}" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>`;
-  };
-  const lanterns = [
-    [edges.minX + 6.5, edges.minZ + 1.2],
-    [0, edges.minZ + 0.8],
-    [edges.maxX - 6.5, edges.minZ + 1.2],
-    [edges.minX + 6.5, edges.maxZ - 0.8],
-    [edges.maxX - 6.5, edges.maxZ - 0.8],
-  ]
-    .map(([x, z]) => lantern(x, z))
-    .join("");
-  const stall = { x: px(WILFRED_CAMP.x), y: pz(WILFRED_CAMP.z) };
-  const rug = `<ellipse cx="${stall.x}" cy="${stall.y + 10}" rx="96" ry="44" fill="#9b4a4a" stroke="${INK}" stroke-width="4"/><ellipse cx="${stall.x}" cy="${stall.y + 10}" rx="74" ry="30" fill="none" stroke="#e8c27a" stroke-width="5" stroke-dasharray="14 8"/><rect x="${stall.x + 70}" y="${stall.y - 36}" width="64" height="44" rx="6" fill="#8a6440" stroke="${INK}" stroke-width="4"/><path d="M${stall.x + 70} ${stall.y - 22} H${stall.x + 134}" stroke="${INK}" stroke-width="3"/>`;
-  const bedrolls = [
-    [CAMPFIRE.x + 3.4, CAMPFIRE.z + 1.4],
-    [CAMPFIRE.x + 3.6, CAMPFIRE.z - 1.6],
-  ]
-    .map(([x, z]) => `<rect x="${px(x) - 46}" y="${pz(z) - 16}" width="92" height="32" rx="16" fill="#5c7a9b" stroke="${INK}" stroke-width="4"/><rect x="${px(x) - 46}" y="${pz(z) - 16}" width="28" height="32" rx="12" fill="#e9e1cf" stroke="${INK}" stroke-width="4"/>`)
-    .join("");
-  const extras = `${glow}${warmth}${lanterns}${rug}${bedrolls}${ring}${flames}`;
-  return { svg: svg.replace(/<\/svg>$/, `${extras}</svg>`), width, height };
-};
-
 /**
  * Stand-ins for The Caverns 2's, 3's and 4's monsters and spoils until their painted art comes (listed in the PR): flat
  * shapes in the game's outline, facing left, on a 256 square (spoils 160 by 139).
@@ -205,10 +103,6 @@ const PICTURES = [
   { name: "dark-stalagmite.png", svg: stalagmite, width: 300, height: 384 },
   { name: "dark-crystal.png", svg: crystal({ side: "#56749a", front: "#6c8db3", shine: "#8fb0d0", ink: INK, rays: false }), width: 300, height: 384 },
   { name: "dark-crystal-lit.png", svg: crystal({ side: "#6fdfee", front: "#9bf3fb", shine: "#f2ffff", ink: "#ffffff", rays: true }), width: 300, height: 384 },
-  { name: "field-caverns-1.jpg", ...caveField("caverns1") },
-  { name: "field-caverns-2.jpg", ...caveField("caverns2") },
-  { name: "field-caverns-3.jpg", ...caveField("caverns3") },
-  { name: "field-cave-camp.jpg", ...campField() },
   ...[
     ["pale-newt.png", newt(false)],
     ["pale-newt-dying.png", newt(true)],
