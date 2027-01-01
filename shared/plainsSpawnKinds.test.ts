@@ -111,6 +111,11 @@ describe("alone, the kinds within a level of you, most of them the kind at your 
     }
   });
 
+  test("when two places for each quest monster fit exactly, each gets its two", () => {
+    const shares = nearLevelShares(kindsOf("mountains2"), 6, [person("me", 43, { questWants: { [kindsOf("mountains2")[0]]: 9, [kindsOf("mountains2")[1]]: 1, [kindsOf("mountains2")[2]]: 1 } })]);
+    for (const kind of kindsOf("mountains2").slice(0, 3)) expect(shares.get(kind), kind).toBe(2);
+  });
+
   test("on The Plains 2 at Lv. 4: ladybugs mostly, then blue snails and red snails a level either side", () => {
     expect(Object.fromEntries(nearLevelShares(kindsOf("plains2"), 5, [person("me", 4)]))).toEqual({ ladybug: 3, "blue-snail": 1, "red-snail": 1 });
   });

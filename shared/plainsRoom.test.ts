@@ -6,7 +6,7 @@ import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, ty
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, QUESTS_GAP_MS, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 const shut = vi.hoisted(() => new Set<string>());
 vi.mock("./closedPlaces", async (original) => {
@@ -2020,7 +2020,7 @@ describe("the map room", () => {
       step(1);
       expect(field().fighters.a.questWants).toEqual({});
       Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
-      step(1);
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(field().fighters.a.questWants).toEqual(QUESTS["snail-trouble"].goal);
     });
@@ -2038,7 +2038,7 @@ describe("the map room", () => {
       Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
       step(1);
       Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
-      step(1);
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(reads).toBe(2);
       expect(field().fighters.a.questWants).toEqual({});
@@ -2061,13 +2061,29 @@ describe("the map room", () => {
         step(1);
         await new Promise((resolve) => setTimeout(resolve, 0));
       };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
       for (let i = 0; i < 10; i++) await onAndOff();
       expect(reads).toBe(2);
       quests = { "snail-trouble": { kills: 0, acceptedAt: 1 } };
-      step(Math.ceil(QUESTS_GAP_MS / STEP_MS));
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(reads).toBe(3);
       expect(field().fighters.a.questWants).toEqual(QUESTS["snail-trouble"].goal);
+    });
+
+    test("a kill not saved yet counts toward what the quest still needs, so a finished kind gives up its places at once", async () => {
+      const { "green-snail": snails = 0, ...others } = QUESTS["snail-trouble"].goal;
+      const { room, join, step, field } = setup({ joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: snails - 1, acceptedAt: 1, progress: { "green-snail": snails - 1 } } } }) });
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
+      f.monsters = [{ ...f.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(me.questWants).toEqual(others);
     });
 
     test("refuses when the quest is not ready yet", async () => {
