@@ -89,21 +89,24 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     const { layout } = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
     const today = PLAINS.beach1;
     PLAINS.beach1 = { ...today, layout, trees: [] };
-    const [pool] = layout.blocks;
-    if (pool.shape !== "oval") throw new Error("the first block is the rock pool");
-    expect(isBlocked(layout, { x: pool.x, z: layout.edges.maxZ })).toBe(true);
-    let at = { x: pool.x - 6, z: layout.edges.maxZ };
-    const behind: { x: number; z: number }[] = [];
-    for (let i = 0; i < 80; i++) {
-      const next = walkStep(at, dir, 0.25, "beach1");
-      if (!next) throw new Error(`no step from ${JSON.stringify(at)}`);
-      at = next;
-      if (Math.abs(at.x - pool.x) < pool.rx / 2 && at.z > pool.z) behind.push(at);
-      expect(isBlocked(layout, at)).toBe(false);
-      expect(at.z).toBeLessThanOrEqual(layout.edges.maxZ);
+    try {
+      const [pool] = layout.blocks;
+      if (pool.shape !== "oval") throw new Error("the first block is the rock pool");
+      expect(isBlocked(layout, { x: pool.x, z: layout.edges.maxZ })).toBe(true);
+      let at = { x: pool.x - 6, z: layout.edges.maxZ };
+      const behind: { x: number; z: number }[] = [];
+      for (let i = 0; i < 80; i++) {
+        const next = walkStep(at, dir, 0.25, "beach1");
+        if (!next) throw new Error(`no step from ${JSON.stringify(at)}`);
+        at = next;
+        if (Math.abs(at.x - pool.x) < pool.rx / 2 && at.z > pool.z) behind.push(at);
+        expect(isBlocked(layout, at)).toBe(false);
+        expect(at.z).toBeLessThanOrEqual(layout.edges.maxZ);
+      }
+      expect(behind).toEqual([]);
+    } finally {
+      PLAINS.beach1 = today;
     }
-    PLAINS.beach1 = today;
-    expect(behind).toEqual([]);
   });
 
   test.each(ROCK_CORNERED)("%s: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", (map) => {
