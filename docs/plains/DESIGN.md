@@ -5014,3 +5014,25 @@ The sea is the wall: one `outline` of water round each map, and the white line o
 - On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts
   glints only on pixels that are painted as open water (`paintGlints` in `scripts/lib/groundArt.mjs`).
 - Plants keep 0.8 from the sea on The Beach (`plantGrows`).
+
+## The Highlands redrawn on curves (1 Jan 2027, `feat/plains-redraw-highlands`)
+
+Crags are the walls: one `outline` of cliff round each map and no shape of its own inside it, so every landmark stands up
+on the rock where nobody walks.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Highlands 1 | 31 by 19 | A deep U: down the east glen, along the shore, and a blind glen up the west side | A tarn up in the crag with a waterfall pouring into it | 28.2, 30.1 |
+| The Highlands 2 | 30 by 21 | Three lobes that meet at the crossroads | A circle of standing stones on the crag between the two northern ones | 24.7, 26.7 |
+| The Highlands 3 | 31 by 20 | An S: up the south glen, round the bull's corner, over a saddle and past the lower moor | A charging bull cut in the chalk of the hillside | 28, 28.4 |
+
+- Each holds as many monsters as before at every party size. Walls down the middle of a map leave more of it far from any
+  monster, so the ground is about the same as before rather than bigger, and `crowd` makes up the count.
+- The Giant Bull stands at least 5 units from the nearest wall each way, the length of his charge. Two of the map's six
+  trees are in his corner, as before.
+- The gravel at the foot of the crags and the heather are only painted: you walk over them at full speed.
+- Under the area's light the rocks, the tarn, the heather and the tan roads went green. On a map whose outline is a cliff
+  the light keeps their painted colours (`heath` in `keepPetals`, `WALLS_KEPT` in `scripts/plains-mood.mjs`), and The
+  Highlands 3 stays gold.
+- The bake draws no heather, turf or rock terraces of its own over these maps any more (`OWN_DETAILS`).
+- Tests that use The Highlands 2 and 3 as open ground put the old shapes back with `import "../test/openHighlands"`.
