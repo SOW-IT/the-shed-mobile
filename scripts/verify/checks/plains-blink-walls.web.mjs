@@ -15,6 +15,7 @@ const TIMEOUT_MS = 60_000;
 const QUIET_MS = 600;
 const QUIET_WAIT_MS = 20_000;
 const AGAINST_IT = 1e-6;
+const ROCK_BENDS = 1;
 const still = (path) => path.every((spot) => Math.hypot(spot.x - path[0].x, spot.z - path[0].z) < 0.02);
 
 const browser = await chromium.launch();
@@ -76,16 +77,21 @@ try {
     return window.path[0].z < window.seen.z - 1 && last.length > 3 && last.every((spot) => Math.abs(spot.z - window.seen.z) < 0.02);
   }, 400, { timeout: 10_000 });
   // The rock under the ledge you arrive on: the nearest one straight below.
-  const rock = await page.evaluate((against) => {
-    const { x, z, blocks } = window.seen;
-    const edge = blocks.find((b) => b.shape === "outline").points;
-    const crossings = edge.flatMap((a, i) => {
-      const b = edge[(i + 1) % edge.length];
-      return a.x > x === b.x > x ? [] : [a.z + ((x - a.x) / (b.x - a.x)) * (b.z - a.z)];
-    });
-    const [minZ, maxZ] = crossings.filter((at) => at > z - against).sort((a, b) => a - b);
-    return { minZ, maxZ };
-  }, 0.05);
+  const rockBelow = ({ x, z }) =>
+    page.evaluate(
+      (from) => {
+        const edge = window.seen.blocks.find((b) => b.shape === "outline").points;
+        const crossings = edge.flatMap((a, i) => {
+          const b = edge[(i + 1) % edge.length];
+          return a.x > from.x === b.x > from.x ? [] : [a.z + ((from.x - a.x) / (b.x - a.x)) * (b.z - a.z)];
+        });
+        const [minZ, maxZ] = crossings.filter((at) => at > from.z).sort((a, b) => a - b);
+        return { minZ, maxZ };
+      },
+      { x, z },
+    );
+  const against = await page.evaluate(() => ({ x: window.seen.x, z: window.seen.z - 0.05 }));
+  const rock = await rockBelow(against);
   if (!(Math.abs((await page.evaluate(() => window.seen.z)) - rock.minZ) < 0.05)) failures.push(`the rock under the ledge stops the Mage at its edge (z ${rock.minZ})`);
   await page.screenshot({ path: `${OUT}/plains-blink-walls-1-above.png` });
   const key = await page.waitForFunction(() => {
@@ -127,7 +133,8 @@ try {
   if (after.dead) failures.push("the Mage fell before the room could be seen to agree");
   if (!(room.landed?.z > rock.maxZ)) failures.push(`the room lands the Warp past the rock (z ${rock.maxZ}; it said ${JSON.stringify(room.landed)})`);
   if (!(apart < 0.5)) failures.push(`the page shows the Mage where the room has them (page ${after.x.toFixed(2)}, ${after.z.toFixed(2)}; room ${JSON.stringify(where)}; hurt at ${hurts.join(", ") || "no time"})`);
-  if (!(after.z > rock.maxZ - AGAINST_IT)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
+  const beside = await rockBelow({ x: after.x, z: against.z - ROCK_BENDS });
+  if (!(after.z > beside.maxZ - AGAINST_IT)) failures.push(`the Mage is past the rock (z ${beside.minZ} to ${beside.maxZ} at x ${after.x.toFixed(2)}, where a bump may have moved them) and stays there (got z ${after.z.toFixed(2)})`);
   console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the room landed the Mage at z ${room.landed?.z}, and the page shows them at z ${after.z.toFixed(2)}`);
   await toGarden();
 
