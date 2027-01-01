@@ -5193,3 +5193,33 @@ The wall is layered sandstone: one `outline` of kind `mesa` round each map.
   dune stands on open ground.
 - The light draws no mesas, dunes or oasis of its own any more, and keeps most of the painting's colours. The Desert 3
   keeps its violet dusk.
+
+## The Caverns redrawn on curves (2 Jan 2027, `feat/plains-redraw-caverns`)
+
+Five maps, The Caverns 1 to 4 and The Lantern Camp. Walls are flowstone (`outline` of kind `rock`): north of the ground you see
+a wet cliff up to the roof, south of it the lit lip of the rock, with black chasms beyond some of them. Each map has a colour
+of its own: slate blue, brown earth, periwinkle and violet, ash grey, and a warm rose camp.
+
+- **What a dark map's picture goes through:** the field is drawn at 30% over navy, and every light is a round window onto the
+  same picture at full strength. So a wall must read by its own light and dark: a pale lip, an ink line, a dark face.
+  `plains-light.mjs` no longer tints a curved cave, which would grey the paint; it still adds the drips, the gates' gleam and a
+  little sparkle at each crystal.
+- **A landmark with a light of its own** (`glow` in a cave's spec, beside `daylight`): a lamp that never goes out, drawn as a
+  crystal's is and costing nothing a frame. The glow-worm grotto (The Caverns 1), the moles' mine (2), The Geode (3) and the
+  great web (4). The room counts it as light too, as it does daylight, so auto-lock picks a monster in it and a pale newt that
+  wanders to the mine falls asleep there.
+- **Crystals:** as many as before (3, 3, 4 and 6), moved onto the trail. With every crystal lit, no spot on a trail is more than
+  3.6 units past a light.
+- **The Caverns 3:** the pocket in the middle is now The Geode itself, a split stone open at its west end. It is 1.65 thick at
+  its thinnest, so a blink over it always lands a full step away from where the phone first drew it.
+- **The Crystal Spider** keeps to a box 14 by 12.2 inside her round hollow (`keep`), with `hall` for the whole room and `door` E,
+  so nobody in a corner of the hollow is out of the fight. The five crystals ring her at 4.7 to 6.2 units.
+- **The Lantern Camp:** Wilfred's stall stands in the back wall at the west, the campfire is at (14.2, 13.6) on the drawing
+  with room all round it, and there is a quiet nook by a tent in the east. It is a
+  cave, so the meadow plants, butterflies, birds and the field fence the game drew over it are gone.
+- **Monsters:** as many as before at every party size or fewer. The nearest is 1.05 to 1.13 times as far as in The Plains 1 (was
+  1.08 to 1.18).
+- **Gate walks:** The Caverns 1 26.7 to 27.9 units. The Caverns 2 33.9 to 33.6 between the camp and The Caverns 3, 24.6 to 22.6 from the
+  camp to The Desert 2, 15.4 to 16.7 from The Caverns 3 to it. The Caverns 3 30.6 to 30.9. The Caverns 4, from its gate to where the spider wakes,
+  21.5 to 21.9. The camp 22.7 to 24.7.
+- **Older apps** hold the old walls. They are asked to update before they go in (`round` 5, 4, 2, 3 and 2).

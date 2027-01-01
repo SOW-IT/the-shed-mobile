@@ -37,7 +37,7 @@ import { distance, monster as resting, START } from "../test/plainsField";
 
 const EAST = Math.PI / 2;
 
-/** A spot on a map drawn as in docs/plains/plans/caverns/layouts.mjs: x right and z down from its top-left corner. */
+/** A spot on a map drawn as in docs/plains/plans/map-layouts/layouts.mjs: x right and z down from its top-left corner. */
 const on = (map: PlainsMap, x: number, z: number) => ({ x: PLAINS[map].layout.edges.minX + x, z: PLAINS[map].layout.edges.minZ + z });
 
 /** The Caverns 4 with no monsters but the test's, and none coming. */
@@ -98,7 +98,7 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
 
   test("six crystals, one in the antechamber and five in a ring round where the Crystal Spider wakes, each solid and 3 units clear of the rock", () => {
     const boss = PLAINS.caverns4.boss;
-    expect(boss).toMatchObject({ kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, at: on("caverns4", 10, 10) });
+    expect(boss).toMatchObject({ kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, at: on("caverns4", 10, 11) });
     const ring = crystals().slice(1);
     expect(ring).toHaveLength(5);
     for (const crystal of ring) {
@@ -112,15 +112,16 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
 
   test("the hollow is the spider's: it keeps to the round room west of the tunnel", () => {
     const keep = PLAINS.caverns4.boss?.keep;
-    expect(keep).toEqual({ minX: -17, maxX: 2, minZ: -8, maxZ: 12 });
-    for (const crystal of crystals().slice(1)) expect(crystal.x).toBeLessThan(keep?.maxX ?? 0);
+    expect(keep).toEqual({ minX: -14, maxX: 0, minZ: -3.75, maxZ: 8.5 });
+    expect(PLAINS.caverns4.boss).toMatchObject({ door: "E", hall: { minX: -17, maxX: 2, minZ: -8, maxZ: 12 } });
+    for (const crystal of crystals().slice(1)) expect(distance(crystal, { x: Math.min(keep?.maxX ?? 0, Math.max(keep?.minX ?? 0, crystal.x)), z: Math.min(keep?.maxZ ?? 0, Math.max(keep?.minZ ?? 0, crystal.z)) }), crystal.id).toBeLessThan(1);
   });
 });
 
 describe("the cave wisp", () => {
   test("it blinks every few seconds to a spot about 4 units off, never through rock, and phones are told when", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     field.monsters = [monster("cave-wisp", at)];
     const wisp = field.monsters[0];
     const spots: { x: number; z: number }[] = [{ x: wisp.x, z: wisp.z }];
@@ -144,7 +145,7 @@ describe("the cave wisp", () => {
 
   test("beside the rock between the hollow and the antechamber, its blinks never take it through to the other side", () => {
     let blinks = 0;
-    for (const [x, z] of [[19.6, 4], [19.6, 16], [24.4, 4], [24.4, 16], [22, 8], [22, 12]]) {
+    for (const [x, z] of [[18.9, 12], [18, 15.4], [26.2, 12], [26.2, 15], [21, 8.4], [24.4, 8.6]]) {
       for (let n = 0; n < 40; n++) {
         const field = quiet();
         const from = on("caverns4", x, z);
@@ -162,7 +163,7 @@ describe("the cave wisp", () => {
 
   test("it keeps its distance from whoever it chases and throws sparks at them", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", { x: at.x + 1, z: at.z });
     field.monsters = [{ ...monster("cave-wisp", at), chasing: "me", nextBlinkAt: Number.POSITIVE_INFINITY }];
     const wisp = field.monsters[0];
@@ -173,7 +174,7 @@ describe("the cave wisp", () => {
 
   test("a spark leads a fighter locked on to it along the way they step, not the way lock-on turns them to face (Fable on #984)", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", { x: at.x - 3, z: at.z });
     const me = field.fighters.me;
     me.input.stick = { x: 0, z: 1 };
@@ -189,7 +190,7 @@ describe("the cave wisp", () => {
 
   test("a spark leads a walker once and the wisp blinks away after impact", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", { x: at.x - 3, z: at.z });
     const me = field.fighters.me;
     me.input.stick = { x: 1, z: 0 };
@@ -211,7 +212,7 @@ describe("the cave wisp", () => {
 
   test("it is a light: seen in the dark, and it lights what is near it", () => {
     const field = quiet();
-    const wisp = monster("cave-wisp", on("caverns4", 28, 10));
+    const wisp = monster("cave-wisp", on("caverns4", 28.6, 9));
     const bug = monster("boulder-bug", { x: wisp.x + 2, z: wisp.z }, 0, 8);
     const far = monster("boulder-bug", { x: wisp.x + 3, z: wisp.z + 4 }, 0, 9);
     field.monsters = [wisp, bug, far];
@@ -223,7 +224,7 @@ describe("the cave wisp", () => {
   test("with no clear way anywhere, it stays where it is", () => {
     const field = quiet();
     // In the middle of the rock between the hollow and the antechamber, where only a knock could put it.
-    const from = on("caverns4", 22, 3);
+    const from = on("caverns4", 22.5, 14);
     expect(isBlocked(PLAINS.caverns4.layout, from)).toBe(true);
     field.monsters = [{ ...monster("cave-wisp", from), nextBlinkAt: field.now }];
     run(field, STEP_MS);
@@ -255,7 +256,7 @@ describe("the cave wisp", () => {
 describe("webs", () => {
   test("the spiderling's web slows whoever it catches for 3 s, as the Great Yeti's breath does", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", { x: at.x + 4.5, z: at.z });
     field.monsters = [{ ...monster("spiderling", at), chasing: "me", nextMoveAt: 0 }];
     const events = run(field, 1500);
@@ -267,7 +268,7 @@ describe("webs", () => {
 
   test("up close it pounces instead, 3 units at you", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", { x: at.x + 2.5, z: at.z });
     field.monsters = [{ ...monster("spiderling", at), chasing: "me", nextMoveAt: 0 }];
     const events = run(field, 1200);
@@ -431,7 +432,7 @@ describe("your own light", () => {
 
   test("the room counts it so: a monster 4 units off is in a helmeted fighter's light and out of a bare one's", () => {
     const field = quiet();
-    const at = on("caverns4", 28, 10);
+    const at = on("caverns4", 28.6, 9);
     fighter(field, "me", at);
     const bug = monster("boulder-bug", { x: at.x + 4, z: at.z });
     field.monsters = [bug];

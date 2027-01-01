@@ -339,7 +339,7 @@ export const CELLAR_LEADER = 388;
 export const CELLAR_FRIEND = 389;
 export const QUARRY_LEADER = 390;
 export const QUARRY_FRIEND = 391;
-export const LANTERN_CAMP_LAST = { lastPlace: "cavecamp", lastX: -1.5999999999999996, lastZ: 1.1999999999999993 };
+export const LANTERN_CAMP_LAST = { lastPlace: "cavecamp", lastX: -5.6, lastZ: -4.8 };
 const QUARRY_NAMES = { [QUARRY_LEADER]: "Opal Sweep", [QUARRY_FRIEND]: "Rocky Sweep" };
 export const PLAINS_ONE_LAST = { lastPlace: "plains1", lastX: -9.4, lastZ: 6.4 };
 const CELLAR_NAMES = { [CELLAR_LEADER]: "Coco Sweep", [CELLAR_FRIEND]: "Benny Sweep" };
@@ -418,8 +418,8 @@ export const CAVERNS_DEEP_LEVEL = 55;
 // at once. The Crystal helmet is Lv. 65, so neither can wear it.
 export const CRYSTAL_SPIDER_FIGHTER = 251;
 export const CAVERNS_FOUR_IOS_PERSON = 252;
-// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 57 Warriors, high enough to teleport
-// to every map redrawn so far, The Desert 3 the highest, apart from the Lv. 7 one plains-teleport signs in as.
+// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 60 Warriors, high enough to teleport
+// to every map redrawn so far, The Caverns 4 the highest, apart from the Lv. 7 one plains-teleport signs in as.
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
@@ -676,7 +676,7 @@ const plainsRows = (now) => [
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   // In Dragonscale, The Desert's own set: in the Runed set a Lv. 57 Warrior could fall to The Desert 3's vultures while
   // the iOS check waits there, and the defeated dialog would take its taps (Fable on #958).
-  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: 57, gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, jobSince: now - DAY })),
+  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: 60, gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, jobSince: now - DAY })),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),

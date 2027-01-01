@@ -38,13 +38,14 @@ const CAVERNS_2 = { kinds: ["firefly", "mole", "sand-worm", "pale-newt", "glowca
 const CAVERNS_3 = { kinds: ["cave-slug", "crystal-crab", "boulder-bug", "quartz-tortoise", "pangolin"], crystals: 4 };
 /**
  * The Caverns 2's way from its start, in the east chamber, to the sinkhole in the middle one's roof, as spots from its
- * top-left corner (docs/plains/plans/caverns/layouts.mjs): down the east chamber, west through the gap under the rock,
+ * top-left corner (docs/plains/plans/map-layouts/layouts.mjs): down the east chamber, west under the hanging rock,
  * then up the middle chamber.
  */
 const TO_SINKHOLE = [
-  { x: 28, z: 13 },
-  { x: 18.5, z: 13 },
-  { x: 16.5, z: 4 },
+  { x: 28, z: 9.4 },
+  { x: 25, z: 12.4 },
+  { x: 20.4, z: 10 },
+  { x: 17.4, z: 4 },
 ];
 
 const email = person(CAVERNS_DEEP_PERSON).email;

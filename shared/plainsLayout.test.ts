@@ -65,10 +65,10 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     }
   });
 
-  // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
+  // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/map-layouts/layouts.mjs), and cliffs
   // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
   // rock, and mesas cut off The Desert 3's: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "highlands3", "cavecamp", "desert1", "desert2", "desert3", "metro1", "metro2", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "ruins1", "ruins2", "ruins3", "outpost", "mountains1", "mountains2", "mountains3", "cloudtop", "cloudtop2", "cloudtop3", "terraces1", "terraces2", "terraces3", "terraces4"];
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "highlands3", "cavecamp", "desert1", "desert2", "desert3", "metro1", "metro2", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "ruins1", "ruins2", "ruins3", "outpost", "mountains1", "mountains2", "mountains3", "cloudtop", "cloudtop2", "cloudtop3", "terraces1", "terraces2", "terraces3", "terraces4", "caverns1", "caverns2"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);

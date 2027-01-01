@@ -23,6 +23,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [mountains.png](map-layouts/mountains.png) | The Mountains 1 to 3 |
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
 | [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
+| [caverns.png](map-layouts/caverns.png) | The Caverns 1 to 4 and The Lantern Camp, added when they were redrawn |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
@@ -160,6 +161,17 @@ The Blossom Terraces came later (26 Dec 2026) and were redrawn on curves with th
 | The Terraces 2 | The Twin Falls | 33 × 19 | 119% | E The Terraces 1, N The Terraces 3 | An hourglass: two gardens and a neck under a pagoda, a fall and a brook on each side of it | |
 | The Terraces 3 | The Lantern Walk | 24 × 28 | 118% | S The Terraces 2, N The Terraces 4 | An S between two long planted walls of lanterns, under a bell tower; the brook goes through one of them | |
 | The Terraces 4 | The Festival Ground | 29 × 20.5 | 115% | S The Terraces 3, E The Mountains 2 | Four leaves about a round stone floor, the oldest tree at the back, stalls on the banks | Paper Dragon, in the middle |
+
+The Caverns (13 and 14 Dec 2026) began in a plan of their own (`caverns/layouts.mjs`) and joined these drawings when they
+were redrawn on curves:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Caverns 1 | The Cave Mouth | 31 × 17 | 83% | E The Mountains 3, W The Lantern Camp | A tunnel that winds round two spurs of rock, a glow-worm grotto in the first | |
+| The Lantern Camp | | 28 × 18 | 95% | E The Caverns 1, W The Caverns 2 | A horseshoe round a pillar of dripstone hung with lanterns | |
+| The Caverns 2 | The Burrows | 35 × 21 | 122% | E The Lantern Camp, W The Caverns 3, N The Desert 2 | Three chambers round two fangs of rock, the moles' mine in the back wall | |
+| The Caverns 3 | The Crystal Ring | 31 × 21.8 | 118% | E The Caverns 2, W The Caverns 4 | A ring round The Geode, open at one end | |
+| The Caverns 4 | The Spider's Hollow | 34 × 20 | 125% | E The Caverns 3 | An arch over a black chasm, then a round hollow under a great web | Crystal Spider, in the hollow |
 
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 

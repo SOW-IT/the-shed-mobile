@@ -24,6 +24,7 @@ const TIMEOUT_MS = 60_000;
 const WHOLE_MAP = { width: 3300, height: 1300 };
 /** shared/plainsLayout.ts's PICTURE_SCALE: the ground is squashed this much front to back. */
 const TILT = 768 / 21.6 / (1376 / 24);
+const isDark = (map) => map.startsWith("caverns");
 /** The maps redrawn so far, with how many blocks each was drawn with. */
 export const NEAR_MAPS = [
   { map: "plains1", title: "The Plains 1", blocks: 2 },
@@ -39,6 +40,8 @@ export const NEAR_MAPS = [
   { map: "highlands3", title: "The Highlands 3", blocks: 1 },
   { map: "terraces1", title: "The Terraces 1", blocks: 1 },
   { map: "terraces2", title: "The Terraces 2", blocks: 1 },
+  { map: "caverns1", title: "The Caverns 1", blocks: 1 },
+  { map: "caverns2", title: "The Caverns 2", blocks: 1 },
 ];
 /** The other half. */
 export const FAR_MAPS = [
@@ -54,6 +57,9 @@ export const FAR_MAPS = [
   { map: "desert3", title: "The Desert 3", blocks: 1 },
   { map: "terraces3", title: "The Terraces 3", blocks: 1 },
   { map: "terraces4", title: "The Terraces 4", blocks: 1 },
+  { map: "caverns3", title: "The Caverns 3", blocks: 2 },
+  { map: "caverns4", title: "The Caverns 4", blocks: 1 },
+  { map: "cavecamp", title: "The Lantern Camp", blocks: 1 },
 ];
 
 const toGarden = async (page) => {
@@ -99,10 +105,10 @@ const waitForPicture = (page, id) =>
   }, id);
 
 /** Draws the traced layout over the field picture: the edges dashed white, each block red, each gate a purple ring. */
-const drawOverlay = (page) =>
-  page.evaluate(() => {
+const drawOverlay = (page, art) =>
+  page.evaluate((id) => {
     const ground = window.seenGround;
-    const field = document.querySelector('[data-testid="plains-field-art"]')?.getBoundingClientRect();
+    const field = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
     if (!ground || !field) return null;
     const { art } = ground;
     const px = (x) => field.left + ((x - art.minX) / (art.maxX - art.minX)) * field.width;
@@ -130,7 +136,7 @@ const drawOverlay = (page) =>
       return { to: gate.to, drawn: label ? label.left + label.width / 2 : null, traced: px(gate.x), unit: ux };
     });
     return { blocks: overlay.querySelectorAll("[data-block]").length, aspect: field.width / field.height, artAspect: (art.maxX - art.minX) / (art.maxZ - art.minZ), gates, round: ground.round };
-  });
+  }, art);
 
 /** Visits each of `maps` and holds its picture to its layout, then ends the process: 0 if every map passed. */
 export const checkMapLayouts = async (maps) => {
@@ -164,10 +170,11 @@ export const checkMapLayouts = async (maps) => {
       await toGarden(page);
       await teleportTo(page, map, title);
       await page.waitForFunction((count) => window.seenGround?.blocks?.length === count, blocks);
-      await waitForPicture(page, "plains-field-art");
+      const art = isDark(map) ? "plains-dark-ground" : "plains-field-art";
+      await waitForPicture(page, art);
       if (map === "forest1") await waitForPicture(page, "plains-canopy");
       await page.screenshot({ path: `${OUT}/plains-map-layouts-${map}.png` });
-      const drawn = await drawOverlay(page);
+      const drawn = await drawOverlay(page, art);
       await expect(page, `${title}: the page traced its layout and the field picture is on screen`, drawn !== null);
       if (!drawn) continue;
       await page.screenshot({ path: `${OUT}/plains-map-layouts-${map}-overlay.png` });
