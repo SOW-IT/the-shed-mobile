@@ -3894,8 +3894,8 @@ const CELLAR = drawnLayout({
 });
 const CELLAR_GROUND: DungeonGround = {
   chambers: [
-    { box: boxOn(CELLAR.at, 0.6, 0.2, 13.1, 10), arrive: CELLAR.at(7.1, 8.5), painted: [boxOn(CELLAR.at, -0.6, -4, 16, 15.1)] },
-    { box: boxOn(CELLAR.at, 0.6, 13.8, 13.3, 10.1), arrive: CELLAR.at(7.2, 22), painted: [boxOn(CELLAR.at, -0.6, 11.1, 16, 13.6)] },
+    { box: boxOn(CELLAR.at, 0.6, 0.2, 13.1, 10), arrive: CELLAR.at(7.1, 8.5), painted: [boxOn(CELLAR.at, -0.6, -4, 16, 15.3)] },
+    { box: boxOn(CELLAR.at, 0.6, 13.8, 13.3, 10.1), arrive: CELLAR.at(7.2, 22), painted: [boxOn(CELLAR.at, -0.6, 11.3, 16, 13.4)] },
   ],
   hall: {
     box: boxOn(CELLAR.at, 16.4, 4.9, 18.4, 17.6),
@@ -3915,14 +3915,14 @@ const QUARRY = drawnLayout({
 });
 const QUARRY_GROUND: DungeonGround = {
   chambers: [
-    { box: boxOn(QUARRY.at, 28.9, 0.2, 14.7, 10.8), arrive: QUARRY.at(36.5, 9.2), painted: [boxOn(QUARRY.at, 28.1, -4, 16.7, 15.9)] },
-    { box: boxOn(QUARRY.at, 0.6, 0.2, 14.7, 11), arrive: QUARRY.at(7.95, 9.3), painted: [boxOn(QUARRY.at, -0.6, -4, 16.7, 16.1)] },
-    { box: boxOn(QUARRY.at, 0.6, 15.3, 14.7, 13.4), arrive: QUARRY.at(7.95, 26.6), painted: [boxOn(QUARRY.at, -0.6, 12.1, 16.9, 18)] },
+    { box: boxOn(QUARRY.at, 28.9, 0.2, 14.7, 10.8), arrive: QUARRY.at(36.5, 9.2), painted: [boxOn(QUARRY.at, 28.1, -4, 16.7, 16.2)] },
+    { box: boxOn(QUARRY.at, 0.6, 0.2, 14.7, 11), arrive: QUARRY.at(7.95, 9.3), painted: [boxOn(QUARRY.at, -0.6, -4, 16.7, 16.4)] },
+    { box: boxOn(QUARRY.at, 0.6, 15.3, 14.7, 13.4), arrive: QUARRY.at(7.95, 26.6), painted: [boxOn(QUARRY.at, -0.6, 12.4, 16.9, 17.7)] },
   ],
   hall: {
     box: boxOn(QUARRY.at, 17.8, 14.9, 25.8, 17.6),
     arrive: QUARRY.at(30.7, 23.2),
-    painted: [boxOn(QUARRY.at, 16.3, 11.9, 28.5, 21.4), boxOn(QUARRY.at, 16.3, 3.2, 11.8, 8.7)],
+    painted: [boxOn(QUARRY.at, 16.3, 12.2, 28.5, 21.1), boxOn(QUARRY.at, 16.3, 3.2, 11.8, 9)],
     boss: QUARRY.at(30.7, 19.6),
     arms: [],
   },
