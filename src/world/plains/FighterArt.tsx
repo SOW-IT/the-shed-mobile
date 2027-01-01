@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
+import { ANCHOR } from "../anchor";
 import { BareView as View } from "../BareView";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
 import { healCircle, heldSwing, tempestOf, isJobSkillId, isLeapSkill, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
@@ -444,7 +445,7 @@ const Sword = ({ cam, hand, angle, look }: { cam: PlainsCamera; hand: { x: numbe
 };
 
 const styles = StyleSheet.create({
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
   platedName: { backgroundColor: colours.moodPlate, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },

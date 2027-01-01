@@ -2,6 +2,7 @@ import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
 import { dungeonFrom, type Look } from "@shared/world";
+import { ANCHOR } from "../anchor";
 import { Avatar, figureFor } from "../Person";
 import { garden, plains as colours } from "../palette";
 import { PersonShade } from "./FootShade";
@@ -33,7 +34,7 @@ export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsC
 });
 
 const styles = StyleSheet.create({
-  origin: { position: "absolute", left: 0, top: 0 },
+  origin: ANCHOR,
   tag: { position: "absolute", width: 160, alignItems: "center" },
   body: { position: "absolute", width: 2, height: 2 },
   tagText: { color: garden.ink, fontSize: 12, fontWeight: "800", backgroundColor: colours.signBoard, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: "hidden" },

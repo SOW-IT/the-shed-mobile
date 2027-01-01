@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
+import { ANCHOR } from "../anchor";
 import { garden, hud, plains as colours } from "../palette";
 import { HurtFlush, LitBody, moodArtOf, useDusk, useMood } from "./Mood";
 import { showsPain } from "./hurtLook";
@@ -300,7 +301,7 @@ const styles = StyleSheet.create({
   // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
   // which on web is no wider than its parent, and that has no width.
   bossLevel: { width: 200, fontSize: 11 },
-  label: { position: "absolute", left: 0, top: 0 },
+  label: ANCHOR,
   eyes: { position: "absolute" },
   eye: { position: "absolute", backgroundColor: colours.darkEyes },
   sleep: { position: "absolute", width: 40, color: garden.ink, fontSize: 13, fontWeight: "900", fontStyle: "italic" },

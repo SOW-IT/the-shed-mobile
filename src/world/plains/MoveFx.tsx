@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, plainKind } from "@shared/plains";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
@@ -553,10 +554,10 @@ const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from
 };
 
 const styles = StyleSheet.create({
-  centre: { position: "absolute", width: 0, height: 0 },
+  centre: { position: "absolute", width: 1, height: 1 },
   ring: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, alignItems: "center", justifyContent: "center" },
   lane: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, justifyContent: "center", overflow: "hidden" },
   dusk: { borderWidth: DUSK_RIM, borderColor: colours.duskRing, backgroundColor: colours.duskDisc },
   duskLane: { borderColor: colours.duskRing },
-  shot: { position: "absolute", left: 0, top: 0 },
+  shot: ANCHOR,
 });

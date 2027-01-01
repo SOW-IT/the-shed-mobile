@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { ANCHOR } from "../anchor";
 import { plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
 
@@ -49,6 +50,6 @@ export const ChirpMarks = ({ cam, at, chirp, height }: { cam: PlainsCamera; at: 
 };
 
 const styles = StyleSheet.create({
-  chirp: { position: "absolute", width: 0, height: 0 },
+  chirp: ANCHOR,
   arc: { position: "absolute", borderColor: colours.chirp },
 });
