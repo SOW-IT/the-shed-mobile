@@ -97,7 +97,7 @@ export const LOOKS = {
   highlandMorning: {
     prefix: "highlands-",
     fields: {
-      "field-highlands-1": {},
+      "field-highlands-1": { own: true },
       "field-highlands-2": { haze: 0.42, air: "#dcecf0", sunny: ["rgba(255,244,196,0.5)", "rgba(40,80,130,0.36)"] },
       "field-highlands-3": { grade: 0.24, air: "#ffe4b4", ramp: ["#54502c", "#c0a648", "#fff2ba"], sunny: ["rgba(255,196,96,0.68)", "rgba(110,64,40,0.34)"] },
     },

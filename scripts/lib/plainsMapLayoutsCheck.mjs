@@ -34,7 +34,7 @@ export const NEAR_MAPS = [
   { map: "forest3", title: "The Forest 3", blocks: 1 },
   { map: "beach1", title: "The Beach 1", blocks: 2 },
   { map: "beach2", title: "The Beach 2", blocks: 1 },
-  { map: "highlands1", title: "The Highlands 1", blocks: 2 },
+  { map: "highlands1", title: "The Highlands 1", blocks: 1 },
   { map: "highlands2", title: "The Highlands 2", blocks: 4 },
   { map: "highlands3", title: "The Highlands 3", blocks: 1 },
   { map: "terraces1", title: "The Terraces 1", blocks: 2 },

@@ -32,8 +32,8 @@
     "image": "9c2deb7caa1e543da677a5c6119f36bddc06e25ecfb30933d428e7cd917b0b81"
   },
   "highlands1": {
-    "input": "ac265c8b86fa8bc386e372bcd0bfbfd7b870a4df3525dad7a519d4a6c8a1b2dc",
-    "image": "828efd525d2fd2c1dcf7dcb279fd6247dca81f766e882be60ce33dfb07ad5c68"
+    "input": "61b00433280ae1f36cff040a37ba677b402c8c8f069085cc1aa59b1e5d09046a",
+    "image": "f089645889aa5e40b604b7bc222a0fa23cad046fce810b9bce40b76c3e5a7ef0"
   },
   "highlands2": {
     "input": "d28a10f0f6e058e05def2d4da19e8515d8ff7e334aaa4471fc9a83d9f5fb3f37",
@@ -159,7 +159,7 @@
     "input": "ce259a3c1bce186e1164e1cdd9601a312025e15e7ea222d48ea7e23574d933d3",
     "image": "df022417053dfb993f11fa459af59cb70247dbebe35956ecdfd5d20476761043"
   },
-  "recipe": "0aa0002ca87e55e74f7addc9a9113ed2b6dfba1859528b87f2afba6d94265ce5",
+  "recipe": "e609f37ed6793e91d7272d34c29d5e7e952c62445f518c52419eefae1fb47957",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

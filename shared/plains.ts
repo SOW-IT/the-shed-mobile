@@ -3637,11 +3637,13 @@ const SANDBAR = drawnLayout({
   crowd: 1.02,
   outline: [[0, 2.2], [2, 0.7], [5, 0], [9, 0], [11.4, 1.5], [11.7, 4], [11.2, 5.8], [12.6, 7], [15.4, 6.8], [18, 5.9], [20, 6.1], [21.4, 5.3], [21.7, 3], [23.4, 0.9], [26.4, 0], [30.8, 0], [33.9, 1.7], [35.2, 3.7], [33.9, 5.8], [35, 8.1], [33.2, 10.9], [29.6, 12], [26.2, 11.2], [24.2, 10.8], [22.8, 12.1], [19.9, 13.5], [17.5, 12.9], [14.8, 14], [11.9, 13.1], [9, 11.5], [7.2, 9.1], [5.3, 7.8], [2.4, 8.2], [0, 7.4]],
 });
-/**
- * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
- * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
- */
-const STAIR = drawnLayout({ round: 2, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
+const HIGH_TARN = drawnLayout({
+  round: 3,
+  w: 31,
+  d: 19,
+  crowd: 1.29,
+  outline: [[31, 2.4], [31, 6.4], [29.2, 8], [26.4, 9.2], [24.9, 11.4], [24.9, 14], [23, 16.8], [20, 18.1], [17, 19], [13, 19], [9.4, 17.6], [5.6, 17.8], [2, 16.9], [0, 15.2], [0, 11], [1.7, 9], [2.6, 6.4], [2, 3.4], [3.6, 0.9], [5.6, 0], [7.6, 0], [9.3, 1.6], [9.7, 4.6], [9.1, 7.2], [10, 9.8], [12.4, 11.3], [15.4, 11.6], [18.2, 10.7], [19.9, 8.4], [19.6, 5.6], [20.3, 2.7], [22.2, 0.7], [24.4, 0], [27, 0], [29.4, 0.9]],
+});
 /** Four rocky tors fill the corners, and the roads cross in the middle. */
 const CROSSROADS = drawnLayout({ round: 2, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
 /** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */
@@ -3859,16 +3861,16 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   highlands1: {
     title: "The Highlands 1",
-    layout: STAIR.layout,
+    layout: HIGH_TARN.layout,
     recommended: [18, 21],
     monsters: ["snake", "snake", "snake", "deer", "deer", "deer", "bagpipe", "bagpipe", "boar", "boar"],
-    start: STAIR.at(27.5, 4),
+    start: HIGH_TARN.at(28.2, 4.4),
     portals: [
-      { to: "forest3", ...STAIR.at(29.2, 4), side: "E", title: "The Forest 3" },
-      { to: "highlands2", ...STAIR.at(0.8, 13), side: "W", title: "The Highlands 2" },
+      { to: "forest3", ...HIGH_TARN.at(30.2, 4.4), side: "E", title: "The Forest 3" },
+      { to: "highlands2", ...HIGH_TARN.at(0.8, 13.1), side: "W", title: "The Highlands 2" },
     ],
-    signpost: { ...STAIR.at(26.4, 6.6), quests: "highlands1" },
-    trees: fieldTrees("highlands1", ["pine", "round"], [[0.8, -3.7], [4, -4.2], [7.5, -1.6], [-10, 3.6], [-3.5, 6.5], [-0.6, 6.5]]),
+    signpost: { ...HIGH_TARN.at(26.8, 6.8), quests: "highlands1" },
+    trees: fieldTrees("highlands1", ["pine", "round"], [[-9.6, -4], [-9.9, 1.9], [-9.8, 6], [-2.7, 7.3], [5.5, 5.5], [9.2, -3.3]]),
     maxKillsPerMinute: 20,
   },
   highlands2: {

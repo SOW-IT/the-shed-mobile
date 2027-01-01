@@ -38,7 +38,7 @@ export function trailSites(map, field, fire) {
 // Installed in the offline bake browser only. The small motifs use 60 drawing
 // units per map unit. Tall scenery is clipped to the actual impassable shape.
 export function installTrailArt() {
-  globalThis.paintTrails = ({ c, region, map, sites, blocks, edges, seed, kinds = [], x, y, unit, deep, oval, pool }) => {
+  globalThis.paintTrails = ({ c, region, map, sites, blocks, edges, seed, x, y, unit, deep, oval, pool }) => {
     const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const fill = (ink, path) => {
       c.fillStyle = ink;
@@ -377,32 +377,7 @@ export function installTrailArt() {
       });
     }
     if (region === "outpost") camp();
-    const coverCurve = (block, kind) => {
-      if (kind === "water" || region === "beach") return;
-      const [left, back] = [x(block.minX), y(block.minZ)];
-      const [width, height] = [x(block.maxX) - left, y(block.maxZ) - back];
-      const rows = Math.max(1, Math.round(height / (4.5 * deep)));
-      c.save();
-      c.clip(new Path2D(globalThis.curves.path(block, x, y)));
-      for (let row = 0; row < rows; row++) {
-        const top = back + (row * height) / rows;
-        c.save();
-        c.translate(left, top);
-        c.beginPath();
-        c.rect(0, 0, width, height / rows + 1);
-        c.clip();
-        if (region === "forest") forestWall(width, height / rows, kind === "greattree");
-        else if (region === "highlands") terrace(width, height / rows, left, top);
-        else mesa(width, height / rows);
-        c.restore();
-      }
-      c.restore();
-    };
-    for (const [i, block] of blocks.entries()) {
-      if (globalThis.curves.isCurve(block)) {
-        coverCurve(block, kinds[i]);
-        continue;
-      }
+    for (const block of blocks.filter((b) => !globalThis.curves.isCurve(b))) {
       const round = block.shape === "oval";
       const a = x(round ? block.x - block.rx : block.minX);
       const b = y(round ? block.z - block.rz : block.minZ);
