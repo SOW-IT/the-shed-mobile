@@ -460,30 +460,22 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(kindsAt(9.5)).toEqual([]);
   });
 
-  test("from one side of the skull to the other it goes round the rock, and every burrow it makes is over open sand", () => {
+  test("round the skull it burrows at someone in the clear, and never at someone with the rock between", () => {
     const { layout } = PLAINS.desert3;
-    const coves = [{ x: 8.2, z: -0.2 }, { x: 8.2, z: 7.1 }];
-    let burrows = 0;
-    for (const [from, at] of [coves, [...coves].reverse()]) {
-      expect(clearWay(layout, from, at)).toBe(false);
-      for (let id = 1; id <= 20; id++) {
-        const m = monster(SAND_WYRM_KIND, from, "a", { id, restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null });
-        const field = fieldWith("desert3", [{ id: "a", at }], m);
-        let burrowing = false;
-        for (let i = 0; i < 160; i++) {
-          Object.assign(field.fighters.a, at, { push: null, hp: 1e9 });
-          const before = { x: m.x, z: m.z };
-          advance(field, field.now + STEP_MS);
-          const now = m.move?.kind === "burrow";
-          if (now && !burrowing && m.move) {
-            burrows++;
-            expect(clearWay(layout, before, m.move.to)).toBe(true);
-          }
-          burrowing = now;
-        }
+    const spots: { x: number; z: number }[] = [];
+    for (let x = 3; x < 13; x += 1.5) for (let z = -6.5; z < 14; z += 1.5) if (!isBlocked(layout, { x, z })) spots.push({ x, z });
+    const seen = { open: 0, behindRock: 0 };
+    for (const from of spots) {
+      for (const at of spots) {
+        if (distance(from, at) < 7.2 || distance(from, at) > 8.8) continue;
+        const open = clearWay(layout, from, at);
+        const m = monster(SAND_WYRM_KIND, from, "a", { restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null });
+        advance(fieldWith("desert3", [{ id: "a", at }], m), START + STEP_MS);
+        seen[open ? "open" : "behindRock"]++;
+        expect(m.move?.kind, `${from.x}, ${from.z} at ${at.x}, ${at.z}`).toBe(open ? "burrow" : undefined);
       }
     }
-    expect(burrows).toBeGreaterThan(5);
+    expect(Math.min(seen.open, seen.behindRock)).toBeGreaterThan(50);
   });
 });
 
