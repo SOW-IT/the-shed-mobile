@@ -4,11 +4,10 @@ import { isBlocked } from "../../shared/plainsGround";
 import { lineUp, targetOf } from "./plainsLineUp.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 
-describe("lineUp's target, in The Ruins 2's four rooms", () => {
-  // From the south-east room, (1, 0.5) is nearer but across the crossed wall's middle; (8, 5) is in the same room.
-  const me = { x: 3, z: 5 };
-  const behind = { x: 1, z: 0.5 };
-  const open = { x: 8, z: 5 };
+describe("lineUp's target, in The Ruins 2's four courts", () => {
+  const me = { x: 6, z: 5 };
+  const behind = { x: 6, z: 0.5 };
+  const open = { x: 11, z: 7 };
 
   test("passes over a nearer monster across the wall for one in the same room", async () => {
     const ground = await plainsGround();
@@ -21,7 +20,7 @@ describe("lineUp's target, in The Ruins 2's four rooms", () => {
   });
 
   test("on a map with no walls, the nearest", async () => {
-    expect(targetOf(await plainsGround(), "plains1", me, [behind, open])).toBe(behind);
+    expect(targetOf(await plainsGround(), "outpost", { x: 0, z: 0 }, [{ x: 0, z: -3 }, { x: 5, z: 2 }])).toEqual({ x: 0, z: -3 });
   });
 });
 
@@ -102,10 +101,9 @@ test("a fighter that is defeated stops the check at once, and the failure says s
 describe("lineUp's `room`, for a check that pushes its monster back", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  // The Ruins 3's west edge is x = -17: where #1050's CI had its Mage and the mummy that could go no further.
-  const me = { x: -14.3, z: 2 };
-  const pinned = { x: -16.9, z: 2 };
-  const free = { x: -10, z: 2 };
+  const me = { x: -13.8, z: 3.2 };
+  const pinned = { x: -16.5, z: 3.2 };
+  const free = { x: -10, z: 3.2 };
 
   test("passes over a monster against the map's edge for one with ground behind it", async () => {
     const ground = await plainsGround();
@@ -116,11 +114,8 @@ describe("lineUp's `room`, for a check that pushes its monster back", () => {
 
   test("passes over one with a wall close behind it", async () => {
     const ground = await plainsGround();
-    const { blocks } = ground.PLAINS.ruins3.layout;
-    const wall = blocks.find((block) => block.shape === "box" && block.minX > -16);
-    const z = (wall.minZ + wall.maxZ) / 2;
-    const from = { x: wall.minX - 3, z };
-    const against = { x: wall.minX - 0.3, z };
+    const from = { x: -9, z: -6 };
+    const against = { x: -6.4, z: -6 };
     expect(targetOf(ground, "ruins3", from, [against])).toBe(against);
     expect(targetOf(ground, "ruins3", from, [against], 1)).toBeNull();
   });

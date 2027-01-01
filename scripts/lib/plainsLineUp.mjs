@@ -78,6 +78,7 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, 
   const turnRoom = Math.min(TURN_ROOM, (ahead.max - ahead.min) / 2);
   let aim = null;
   let last = null;
+  let beforeLast = null;
   let before = null;
   for (let tries = 0; tries < MAX_TRIES; tries++) {
     await failIfDown(page);
@@ -96,9 +97,14 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, 
       const place = places.find((spot) => spot.id === aim) ?? places[0];
       aim = place?.id ?? null;
       const goal = place ?? ground.PLAINS[map].start;
-      const stalled = last !== null && Math.hypot(seen.me.x - last.x, seen.me.z - last.z) < STALLED;
+      const backAt = (spot) => spot !== null && Math.hypot(seen.me.x - spot.x, seen.me.z - spot.z) < STALLED;
+      const stalled = backAt(last);
+      const swinging = !stalled && backAt(beforeLast);
+      beforeLast = last;
       last = seen.me;
-      await stepWith(page, keysTo(seen.me, ground.wayRound(ground.PLAINS[map].layout, seen.me, goal), stalled ? 0.02 : CLOSE));
+      const stop = ground.wayRound(ground.PLAINS[map].layout, seen.me, goal);
+      const keys = keysTo(seen.me, stop, stalled ? 0.02 : CLOSE);
+      await stepWith(page, swinging ? keysTo(seen.me, goal, CLOSE).slice(0, 1) : keys);
       continue;
     }
     const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";

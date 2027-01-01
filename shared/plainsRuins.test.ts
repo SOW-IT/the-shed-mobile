@@ -3,6 +3,7 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  inBounds,
   BOSS_FIRST_MAX_MS,
   BOSS_FIRST_MIN_MS,
   bossDropFor,
@@ -336,7 +337,7 @@ describe("the Golem King (Q7, Q16)", () => {
     const field = newField("ruins3", START, 7);
     // You stand in the passage, a step and a half out of the hall, and it comes for you walking (its throws and slam
     // held off, which would stop it short): with no ground of its own it follows you down the passage.
-    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: at.z }, START));
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: 1 }, START));
     field.fighters.a.hp = 1e9;
     advance(field, (field.bossAt ?? 0) + STEP_MS);
     const king = field.monsters.find((m) => m.kind === GOLEM_KING_KIND);
@@ -352,6 +353,27 @@ describe("the Golem King (Q7, Q16)", () => {
       expect(king.x).toBeGreaterThanOrEqual(keep.minX);
     }
     expect(king.chasing).toBeNull();
+  });
+
+  test.each([["north-west", 22.3 - 18, 3], ["north-east", 32.7 - 18, 3], ["south-east", 33.4 - 18, 15], ["south-west", 22 - 18, 15]])("its hall's %s scallop is no safe spot: it stays on its ground and still hurts you there", (_, x, drawnZ) => {
+    const { boss } = PLAINS.ruins3;
+    if (!boss?.keep || !boss.at) throw new Error("the Golem King has a hall");
+    const spot = { x, z: drawnZ - 8 };
+    expect(inBounds(spot, "ruins3")).toEqual(spot);
+    const field = newField("ruins3", START, 7);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, spot, START));
+    advance(field, (field.bossAt ?? 0) + STEP_MS);
+    const king = field.monsters.find((m) => m.kind === GOLEM_KING_KIND);
+    if (!king) throw new Error("the Golem King came");
+    Object.assign(king, { chasing: "a" });
+    field.monsters = [king];
+    let hurts = 0;
+    for (let t = 0; t < 30_000; t += STEP_MS) {
+      Object.assign(field.fighters.a, { ...spot, hp: 1e6, push: null });
+      hurts += ofKind(advance(field, field.now + STEP_MS), "hurt").length;
+      expect(king.x >= boss.keep.minX && king.x <= boss.keep.maxX && king.z >= boss.keep.minZ && king.z <= boss.keep.maxZ).toBe(true);
+    }
+    expect(hurts).toBeGreaterThan(1);
   });
 
   test("up close it slams a 3.2 ring round itself or throws boulders all round it, by turns; from 3 to 7 units off it throws them at you or, twice as often, all round it", () => {

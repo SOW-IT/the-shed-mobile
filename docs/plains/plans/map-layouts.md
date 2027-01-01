@@ -141,9 +141,9 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Highlands 1 | The High Tarn | 31 × 19 | 89% | E high The Forest 3, W low The Highlands 2 | A deep U between crags, round a tarn and its waterfall | |
 | The Highlands 2 | The Crossroads | 30 × 21 | 99% | E The Highlands 1, W The Highlands 3, S The Ruins 1 | Three lobes that meet at the crossroads, a crag with a stone circle between two of them | |
 | The Highlands 3 | The Bull's Corner | 31 × 20 | 97% | S The Highlands 2, W The Outpost | An S between crags, under a chalk bull | Giant Bull, at the broad corner |
-| The Ruins 1 | The Gatehouse | 28 × 16 | 109% | N The Highlands 2, W The Ruins 2 | Two courts, one doorway | |
-| The Ruins 2 | The Four Courts | 26 × 20 | 122% | E The Ruins 1, S The Ruins 3, N The Outpost | Four rooms round a crossed wall | |
-| The Ruins 3 | The Throne Hall | 34 × 14 | 109% | N The Ruins 2 | Antechamber, passage, hall | Golem King, kept in the hall |
+| The Ruins 1 | The Gatehouse | 31 × 18.5 | 104% | N The Highlands 2, W The Ruins 2 | A horseshoe of round courts about a twin-towered gatehouse | |
+| The Ruins 2 | The Four Courts | 30 × 22 | 122% | E The Ruins 1, S The Ruins 3, N The Outpost | Four round courts about a fallen colossus, two of them sharing an old shrine | |
+| The Ruins 3 | The Throne Hall | 36 × 17 | 100% | N The Ruins 2 | A round antechamber, a broken passage, a scalloped hall with a giant throne | Golem King, kept in the hall |
 | The Outpost | | 18 × 13 | 59% | E The Highlands 3, S The Ruins 2, N The Mountains 1 | Small; no monsters | |
 | The Mountains 1 | The Pass Road | 24 × 20 | 104% | W The Outpost, S | A switchback of three ledges | |
 | The Mountains 2 | The Horseshoe | 28 × 16 | 98% | N, N | Down and back up round a rock spur | |
