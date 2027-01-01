@@ -5922,7 +5922,7 @@ export const walkToward = (thing: { x: number; z: number; heading: number }, spo
 const TREE_SKIRT = 0.35;
 
 /** `keep`: the ground a boss won't leave. It goes round a trunk on the side that keeps it there, if one does. */
-const aroundTrees = (from: Spot, to: Spot, map: PlainsMap, keep?: MapBox): Spot => {
+export const aroundTrees = (from: Spot, to: Spot, map: PlainsMap, keep?: MapBox): Spot => {
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const length = Math.hypot(dx, dz);

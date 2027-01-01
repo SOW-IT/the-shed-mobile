@@ -1,6 +1,6 @@
 import "../../../test/openMeadow";
 import { expect, test } from "vitest";
-import { STEP_MS } from "../../../shared/plains";
+import { PLAINS, STEP_MS } from "../../../shared/plains";
 import { PlainsRoom, type Profile, type ServerMessage } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
 import { heardOwn, moveOwn, startOwn, type Own } from "./predict";
@@ -9,7 +9,7 @@ import { withProfiles } from "./roomWire";
 // One phone and the real room, joined by a line that is 150 ms each way and
 // jitters by up to 50 ms on the way down (in order, like a socket). Plains QA
 // on #750: with lag, stopping slid your fighter back about 42 px.
-const run = async (downJitter: (n: number) => number) => {
+const run = async (downJitter: (n: number) => number, lag = 150, upJitter: () => number = () => 0) => {
   let clock = 0;
   const ticks: (() => void)[] = [];
   const down: { at: number; message: ServerMessage }[] = [];
@@ -20,7 +20,7 @@ const run = async (downJitter: (n: number) => number) => {
     every: (_ms, tick) => ticks.push(tick),
     stop: () => undefined,
     send: (_conn, message) => {
-      lastDown = Math.max(lastDown, clock + 150 + downJitter(down.length));
+      lastDown = Math.max(lastDown, clock + lag + downJitter(down.length));
       down.push({ at: lastDown, message });
     },
     close: () => undefined,
@@ -36,10 +36,10 @@ const run = async (downJitter: (n: number) => number) => {
   field.monsters = [];
   field.respawns = Array.from({ length: 30 }, () => Infinity);
   const profiles = new Map<string, Profile>();
-  const say = (message: object) => up.push({ at: clock + 150, data: JSON.stringify({ ...message, at: clock }) });
+  const say = (message: object) => up.push({ at: Math.max(up.at(-1)?.at ?? 0, clock + lag + upJitter()), data: JSON.stringify({ ...message, at: clock }) });
   let own: Own | null = null;
   let stick: { x: number; z: number } | null = null;
-  const trail: { at: number; x: number }[] = [];
+  const trail: { at: number; x: number; z: number }[] = [];
   return {
     until: async (end: number, act: (t: number) => void = () => undefined) => {
       for (; clock <= end; clock += 2) {
@@ -61,15 +61,22 @@ const run = async (downJitter: (n: number) => number) => {
         }
         if (own && clock % 16 === 0) {
           own = moveOwn(own, { map: "plains1", stick, walkTo: null, swinging: false }, clock);
-          trail.push({ at: clock, x: own.x });
+          trail.push({ at: clock, x: own.x, z: own.z });
         }
       }
     },
-    walk: (on: boolean) => {
-      stick = on ? { x: 1, z: 0 } : null;
+    place: (spot: { x: number; z: number }) => {
+      if (!room.current || !own) throw new Error("the phone never joined");
+      Object.assign(room.current.fighters.me, spot);
+      own = { ...own, ...spot, fix: { x: 0, z: 0 }, history: [{ at: clock, ...spot }] };
+      down.length = 0;
+    },
+    walk: (on: boolean, way = { x: 1, z: 0 }) => {
+      stick = on ? way : null;
       say({ t: "input", stick, attack: false });
     },
     trail,
+    own: () => own,
     room: () => room.current?.fighters.me.x ?? NaN,
   };
 };
@@ -94,4 +101,49 @@ test.each([
   expect(Math.min(...after)).toBeGreaterThan(stopped - 0.05);
   expect(Math.max(...after)).toBeLessThan(stopped + 0.05);
   expect(phone.room()).toBeCloseTo(last(), 1);
+});
+
+const dice = (walk: number) => {
+  let seed = 1000 + walk * 7919;
+  const roll = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < 5; i++) roll();
+  return roll;
+};
+const WALKED_A_FRAME = 0.3;
+const SNAPPED: [number, number[]][] = [[20, [119, 456, 1106, 1330, 1335, 1517, 1852, 1863, 2279, 2745]], [60, [132, 147, 277, 776, 810, 885, 901, 1134, 1236, 1489, 1503, 1626, 2305, 2837, 2843, 2855, 2950, 2997]], [150, [145, 439, 589, 1304, 1425, 1741, 1910, 2091, 2284, 2739, 2887]]];
+
+test.each(SNAPPED)("walking straight at a trunk with %d ms of lag never snaps you round it", async (lag, walks) => {
+  const meadow = PLAINS.plains1;
+  const tree = { ...meadow.trees[0], x: 0, z: 1 };
+  PLAINS.plains1 = { ...meadow, trees: [tree] };
+  try {
+    for (const walk of walks) {
+      const roll = dice(walk);
+      const late = () => Math.floor(roll() * 50);
+      const phone = await run(late, lag, late);
+      await phone.until(1000);
+      const round = roll() * Math.PI * 2;
+      const start = { x: tree.x + Math.cos(round) * 1.2, z: tree.z + Math.sin(round) * 1.2 };
+      phone.place(start);
+      const from = phone.trail.length + 1;
+      let way = { x: 0, z: 0 };
+      let turnsAt = 1000;
+      await phone.until(5000, (t) => {
+        if (t >= turnsAt) {
+          const own = phone.own() ?? start;
+          const eighth = Math.round(Math.atan2(tree.z - own.z, tree.x - own.x) / (Math.PI / 4)) * (Math.PI / 4);
+          way = { x: Math.cos(eighth), z: Math.sin(eighth) };
+          turnsAt = t + 300 + Math.floor(roll() * 900);
+          phone.walk(true, way);
+        } else if (t % 100 === 0) phone.walk(true, way);
+      });
+      const steps = phone.trail.slice(from).map((spot, i) => Math.hypot(spot.x - phone.trail[from + i - 1].x, spot.z - phone.trail[from + i - 1].z));
+      expect(Math.max(...steps), `walk ${walk}`).toBeLessThan(WALKED_A_FRAME);
+    }
+  } finally {
+    PLAINS.plains1 = meadow;
+  }
 });
