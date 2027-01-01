@@ -5,6 +5,7 @@ import { failureLine } from "../../lib/checkError.mjs";
 import { curveShape } from "../../lib/curveShape.mjs";
 import { FENCE_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { arrowKeys, headFor, pathTo, standable } from "../../lib/plainsWalk.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
 const OUT = outFolder("check-plains-top-fence");
@@ -99,13 +100,38 @@ const openAbove = (ground, x, z) =>
   ground.trees.every((t) => Math.abs(t.x - x) >= TRUNK + CLEAR || t.z >= z);
 const openColumn = (ground, me) => {
   const { minX, maxX } = ground.edges;
-  for (let off = 0; off < maxX - minX; off += 0.25) for (const x of [me.x - off, me.x + off]) if (x > minX + 1 && x < maxX - 1 && openAbove(ground, x, me.z)) return x;
+  for (let off = 0; off < maxX - minX; off += 0.25) for (const x of [me.x - off, me.x + off]) if (x > minX + 1 && x < maxX - 1 && standable(ground, x, me.z) && openAbove(ground, x, me.z)) return x;
+  return null;
+};
+const nearestOpen = (ground, me) => {
+  for (let { z } = me; z > ground.edges.minZ + 1; z -= 0.5) {
+    const x = openColumn(ground, { x: me.x, z });
+    if (x !== null) return { x, z };
+  }
   throw new Error(`no open column to the fence from ${me.x.toFixed(1)}, ${me.z.toFixed(1)}`);
+};
+const WALK_STEP_MS = 120;
+const WALK_MS = 40_000;
+const walkTo = async (page, ground, to) => {
+  for (const until = Date.now() + WALK_MS; Date.now() < until && !(await defeated(page)); ) {
+    const me = await page.evaluate(() => window.seen.me);
+    const way = pathTo(ground, me, to, { near: 0.5 });
+    if (!way) throw new Error(`no way from ${me.x.toFixed(1)}, ${me.z.toFixed(1)} to open sky`);
+    if (way.length === 1) return;
+    const head = headFor(ground, way);
+    const keys = arrowKeys(head.x - me.x, head.z - me.z, true);
+    for (const key of keys) await page.keyboard.down(key);
+    await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), WALK_STEP_MS);
+    for (const key of keys) await page.keyboard.up(key);
+  }
 };
 const underOpenSky = async (page) => {
   await page.waitForFunction(() => window.seen?.me && window.seen.ground);
-  const { me, ground } = await page.evaluate(() => window.seen);
-  const x = openColumn(ground, me);
+  const { me: arrived, ground } = await page.evaluate(() => window.seen);
+  const open = nearestOpen(ground, arrived);
+  if (open.z < arrived.z) await walkTo(page, ground, open);
+  const { me } = await page.evaluate(() => window.seen);
+  const x = openColumn(ground, me) ?? open.x;
   if (Math.abs(x - me.x) < 0.2) return;
   const key = x > me.x ? "ArrowRight" : "ArrowLeft";
   await page.keyboard.down(key);
