@@ -69,14 +69,24 @@ try {
   await teleport("mountains1");
   await page.waitForFunction(() => window.seen !== null);
 
-  // The rock under the ledge you arrive on: the nearest one straight below.
-  const rock = await page.evaluate(() => {
-    const { x, z, blocks } = window.seen;
-    return blocks.filter((b) => b.shape === "box" && b.minX < x && b.maxX > x && b.minZ > z).sort((a, b) => a.minZ - b.minZ)[0];
-  });
   // Down against it: it stops you at its edge.
   await page.keyboard.down("ArrowDown");
-  await page.waitForFunction((edge) => Math.abs(window.seen.z - edge) < 0.05, rock.minZ, { timeout: 10_000 });
+  await page.waitForFunction((still) => {
+    const last = window.path.filter((spot) => spot.at > Date.now() - still);
+    return window.path[0].z < window.seen.z - 1 && last.length > 3 && last.every((spot) => Math.abs(spot.z - window.seen.z) < 0.02);
+  }, 400, { timeout: 10_000 });
+  // The rock under the ledge you arrive on: the nearest one straight below.
+  const rock = await page.evaluate((against) => {
+    const { x, z, blocks } = window.seen;
+    const edge = blocks.find((b) => b.shape === "outline").points;
+    const crossings = edge.flatMap((a, i) => {
+      const b = edge[(i + 1) % edge.length];
+      return a.x > x === b.x > x ? [] : [a.z + ((x - a.x) / (b.x - a.x)) * (b.z - a.z)];
+    });
+    const [minZ, maxZ] = crossings.filter((at) => at > z - against).sort((a, b) => a - b);
+    return { minZ, maxZ };
+  }, 0.05);
+  if (!(Math.abs((await page.evaluate(() => window.seen.z)) - rock.minZ) < 0.05)) failures.push(`the rock under the ledge stops the Mage at its edge (z ${rock.minZ})`);
   await page.screenshot({ path: `${OUT}/plains-blink-walls-1-above.png` });
   const key = await page.waitForFunction(() => {
     const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === "Warp, ready");

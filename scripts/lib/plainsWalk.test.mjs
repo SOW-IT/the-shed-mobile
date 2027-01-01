@@ -46,24 +46,22 @@ describe("a check's walk across a Plains map", () => {
     expect(found, map).toBeGreaterThan(0);
   });
 
-  test("goes round a wall where the straight line crosses one", () => {
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].layout.blocks.length > 0 && !PLAINS[map].dungeon))("on %s, goes round a wall where the straight line crosses one", (map) => {
+    const ground = groundOf(map);
+    const start = PLAINS[map].start;
     let rounded = 0;
-    for (const map of PLAINS_MAPS.filter((map) => PLAINS[map].layout.blocks.length > 0)) {
-      const ground = groundOf(map);
-      const start = PLAINS[map].start;
-      for (const to of spotsOf(ground, 2)) {
-        if (!standable(ground, to.x, to.z)) continue;
-        const length = Math.hypot(to.x - start.x, to.z - start.z);
-        let straight = true;
-        for (let t = 0; t <= length && straight; t += CELL / 4) straight = standable(ground, start.x + ((to.x - start.x) * t) / length, start.z + ((to.z - start.z) * t) / length);
-        if (straight) continue;
-        const way = pathTo(ground, start, to, { near: 1.2 });
-        if (way === null) continue;
-        rounded++;
-        expect(walkable(ground, way), `${map}: round to ${to.x}, ${to.z}`).toBe(true);
-      }
+    for (const to of spotsOf(ground, 2)) {
+      if (!standable(ground, to.x, to.z)) continue;
+      const length = Math.hypot(to.x - start.x, to.z - start.z);
+      let straight = true;
+      for (let t = 0; t <= length && straight; t += CELL / 4) straight = standable(ground, start.x + ((to.x - start.x) * t) / length, start.z + ((to.z - start.z) * t) / length);
+      if (straight) continue;
+      const way = pathTo(ground, start, to, { near: 1.2 });
+      if (way === null) continue;
+      rounded++;
+      expect(walkable(ground, way), `round to ${to.x}, ${to.z}`).toBe(true);
     }
-    expect(rounded).toBeGreaterThan(10);
+    expect(rounded).toBeGreaterThan(0);
   });
 
   test("walks out from a gate you stand beside, and never back in", () => {

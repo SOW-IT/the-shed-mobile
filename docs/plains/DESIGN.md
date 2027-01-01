@@ -5131,3 +5131,23 @@ open off one yard of trodden earth: the shop's, the mountain gate's under the wa
 - **Light:** the same lantern evening with less blue over the trodden earth, and a small pool under each painted lantern. The
   palisade keeps its painted wood (`WALLS_KEPT`) and the green of the wood behind it goes to night with the rest.
 - **Plants** keep off the yard (`trodden` on a map, read by `plantGrows`).
+
+## The Mountains redrawn on curves (1 Jan 2027, `feat/plains-redraw-mountains`)
+
+The wall is snow-capped rock and glacier ice: one `outline` of kind `ridge` round each map.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Mountains 1 | 28 by 22.2 | A switchback of three ledges, two fingers of ice between them | A woolly mammoth frozen in the lower finger | 48.0, 48.7 |
+| The Mountains 2 | 29 by 16.5 | A horseshoe round a spur, with a bay at each foot | A white shrine with prayer flags, up on the spur | North to north 29.3, 29.1; to The Terraces 4 from The Mountains 1 6.2, 6.5, from The Mountains 3 27.6, 28.1 |
+| The Mountains 3 | 29 by 18 | The pass, a gap between two ice horns, and a round shelf | The Great Yeti's den, a lit cave high in the peak at the shelf's north-east corner | 14.9, 7.0 and 7.2, as before |
+
+- No map holds more monsters than before at any party size (`crowd` 1.38, 1.22 and 1.21).
+- The Great Yeti's `keep` is the part of the shelf that is open from the fence to the bottom, 12.5 wide, so every lane of
+  his avalanche inside it still runs the whole way. `hall` adds the round east end: someone there is still on his shelf
+  and he fights on, and the lanes beside them still fall. `door: "W"` keeps him 1.6 clear of the pass and no other side.
+- Deep snow is drawn as a wind-blown drift inside the ellipse that slows you (`plainsBake.mjs`). The frozen pools, the
+  faint drifts, the pawprints and the patches of turf are paint: you walk over them at full speed.
+- The light draws no ice walls or peaks of its own over The Mountains any more (`areaArt.mjs` is gone) and keeps most of
+  the painting's colours. The Mountains 3 keeps its dusk; the rock outside fades into it (`walls` in `plainsMoods.mjs`) and
+  the den glows.

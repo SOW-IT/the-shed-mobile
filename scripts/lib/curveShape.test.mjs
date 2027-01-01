@@ -55,7 +55,7 @@ describe("a curved map in the picture tools and the web checks", () => {
   test("the guide and the stand-in draw every shape", () => {
     const { svg } = guideSvg(spec, CURVED_DRAWING);
     expect(svg.match(/stroke-width="3" stroke-linejoin="round"/g)).toHaveLength(6);
-    const standIn = standInSvg(spec, CURVED_DRAWING, STAND_IN_LOOKS.mountains1).svg;
+    const standIn = standInSvg(spec, CURVED_DRAWING, STAND_IN_LOOKS.desert1).svg;
     expect(standIn.match(/<clipPath id="curve/g)).toHaveLength(6);
     expect(standIn).not.toContain("NaN");
   });

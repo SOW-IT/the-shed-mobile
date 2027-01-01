@@ -202,9 +202,10 @@ describe("the walls that stay shut", () => {
     }
   });
 
-  test("The Mountains 3's cliff and The Metro 4's barrier, 2 units thick, hold a Mage right against them", () => {
-    // The cliff: x -6 to -4. The barrier: x 10 to 12.
-    expect(blinkEnd({ x: -6.2, z: -5 }, going(EAST, FURTHEST), "mountains3").x).toBeCloseTo(-6, 9);
+  test("The Mountains 3's ice horn and The Metro 4's barrier, 2 units thick, hold a Mage right against them", () => {
+    const inThePass = { x: -8.4, z: -5 };
+    expect(blinkEnd(inThePass, going(EAST, FURTHEST), "mountains3")).toEqual(pushEnd(inThePass, going(EAST, FURTHEST), "mountains3"));
+    expect(blinkEnd(inThePass, going(EAST, FURTHEST), "mountains3").x).toBeLessThan(-7);
     expect(blinkEnd({ x: 12.2, z: -5 }, going(-EAST, FURTHEST), "metro4").x).toBeCloseTo(12, 9);
   });
 });

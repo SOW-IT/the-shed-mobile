@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installTrailArt, trailSites } from "./trailArt.mjs";
-import { installAreaArt } from "./areaArt.mjs";
 import { GROUNDS, installGroundArt, PONDS } from "./groundArt.mjs";
 import { installShadowArt, shadowsOn } from "./shadowArt.mjs";
 import { curveShape } from "./curveShape.mjs";
@@ -27,7 +26,7 @@ const grades = {
   beach: ["sand", "#028e9e", "#ffedb8"],
   highlands: ["meadow", "#466890", "#edeb95"],
   ruins: ["sand", "#574371", "#ffc078"],
-  mountains: ["frost", "#6860ae", "#fff3ea"],
+  mountains: [null, "#6860ae", "#fff3ea"],
   outpost: [null, "#477199", "#ffedbc"],
   terraces: ["meadow", "#4d7a86", "#fff0b4"],
   desert: ["sand", "#994b54", "#ffc25c"],
@@ -60,7 +59,6 @@ async function fieldHashes(page) {
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
       trails: !(drawing && OWN_DETAILS.includes(region)) && ["forest", "beach", "highlands", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
-      relief: region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
         ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
@@ -96,7 +94,7 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs", "shadowArt.mjs", "groundArt.mjs", "curveShape.mjs", "drawnMap.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "trailArt.mjs", "shadowArt.mjs", "groundArt.mjs", "curveShape.mjs", "drawnMap.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
     sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
@@ -122,7 +120,6 @@ function warmStone() {
 
 export async function bake(page) {
   await page.evaluate(`globalThis.curves = (${curveShape})()`);
-  await page.evaluate(installAreaArt);
   await page.evaluate(installTrailArt);
   await page.evaluate(installShadowArt);
   await page.evaluate(installGroundArt);
@@ -138,7 +135,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, pond, portals, trees, snow, fire }) {
+async function paint({ trails, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, pond, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -154,7 +151,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   const painted = kinds && c.getImageData(0, 0, w, h).data;
   const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
   const sea = shadows.blocks.find((block, i) => block.shape === "outline" && kinds[i] === "water");
-  const crag = shadows.blocks.find((block, i) => block.shape === "outline" && ["cliff", "palisade"].includes(kinds[i]));
+  const crag = shadows.blocks.find((block, i) => block.shape === "outline" && ["cliff", "palisade", "ridge"].includes(kinds[i]));
   const x = (v) => (v - art.minX) * w / (art.maxX - art.minX);
   const y = (v) => (v - art.minZ) * h / (art.maxZ - art.minZ);
   const unit = w / (art.maxX - art.minX);
@@ -191,7 +188,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       }
     }
     c.putImageData(pixels, 0, 0);
-    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: sea || region === "ruins" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) });
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: region === "mountains" ? 0.95 : sea || region === "ruins" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) && region !== "mountains", frosty: region === "mountains" });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {
@@ -352,32 +349,46 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     c.restore();
   }
   if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
-  if (relief) globalThis.paintLandmarks({ c, w, map, ...relief, kinds, x, y, unit, deep });
   if (sea) globalThis.paintGlints({ c, w, h, painted, sea, from: y(horizonZ - 1.2), x, y, unit, deep, seed: place });
   const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));
   if (ponds.length > 0) globalThis.paintPonds({ c, ponds, x, y, unit, deep, seed: place });
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });
   for (const patch of snow) {
-    // Clip to the precise ellipse the room uses to slow a walker.
+    const [mid, level, rx, ry] = [x(patch.x), y(patch.z), unit * patch.rx, deep * patch.rz];
+    const waves = [[2, 0.03], [5, 0.025], [9, 0.015]].map(([count, tall]) => [count, tall, random() * 6.3]);
+    const rim = (grow, down = 0) => {
+      c.beginPath();
+      for (let i = 0; i < 176; i++) {
+        const turn = (i / 88) * Math.PI;
+        const reach = waves.reduce((sum, [count, tall, from]) => sum - tall * (0.5 + 0.5 * Math.sin(count * turn + from)), 1) * grow;
+        c.lineTo(mid + Math.cos(turn) * rx * reach, level + down + Math.sin(turn) * ry * reach);
+      }
+      c.closePath();
+    };
     c.save();
-    c.translate(x(patch.x), y(patch.z));
-    c.scale(unit * patch.rx, deep * patch.rz);
-    c.beginPath();
-    c.arc(0, 0, 1, 0, Math.PI * 2);
+    c.filter = `blur(${unit * 0.07}px)`;
+    c.fillStyle = "#4f70aecc";
+    rim(1.02, deep * 0.1);
+    c.fill();
+    c.filter = "none";
+    rim(1);
     c.clip();
-    const ridge = c.createLinearGradient(-0.14, -1, 0.14, 1);
-    for (const [at, colour] of [[0, "#a4bee8"], [0.14, "#f8ffff"], [0.42, "#ffffff"], [0.72, "#e2ecff"], [0.89, "#afc6ef"], [1, "#817bad"]]) ridge.addColorStop(at, colour);
-    c.fillStyle = ridge;
-    c.fillRect(-1, -1, 2, 2);
-    for (let i = 0; i < 12; i++) {
-      const a = random() * 2 - 1;
-      const b = random() * 1.6 - 0.8;
-      pool(a, b, 0.38, 0.07, "#869ad248", -0.18);
-      pool(a, b - 0.07, 0.38, 0.05, "#ffffffed", -0.18);
+    const bank = c.createLinearGradient(mid, level - ry, mid, level + ry);
+    for (const [at, colour] of [[0, "#ffffff"], [0.55, "#fbfdff"], [0.8, "#dbe8fa"], [1, "#a9c0e6"]]) bank.addColorStop(at, colour);
+    c.fillStyle = bank;
+    c.fillRect(mid - rx * 1.1, level - ry * 1.1, rx * 2.2, ry * 2.2);
+    for (const [left, right, crest, foot] of [[-0.95, 0.35, -0.62, 0.05], [-0.3, 1, -0.2, 0.5], [-0.8, 0.55, 0.2, 0.95]]) {
+      const [from, to, top, low] = [mid + left * rx, mid + right * rx, level + (crest + 0.1 * random()) * ry, level + foot * ry];
+      const lee = c.createLinearGradient(0, top, 0, low);
+      for (const [at, colour] of [[0, "#8fb0e4d0"], [0.4, "#b9cff060"], [1, "#dbe8fa00"]]) lee.addColorStop(at, colour);
+      c.fillStyle = lee;
+      c.beginPath();
+      c.moveTo(from, low);
+      c.bezierCurveTo(from + 0.25 * (to - from), top + 0.1 * ry, from + 0.5 * (to - from), top - 0.16 * ry, from + 0.68 * (to - from), top + 0.1 * ry);
+      c.quadraticCurveTo(from + 0.86 * (to - from), top + 0.42 * ry, to, low);
+      c.closePath();
+      c.fill();
     }
-    c.strokeStyle = "#919dd6";
-    c.lineWidth = 0.05;
-    c.stroke();
     c.restore();
   }
   if (region === "forest") {
@@ -419,7 +430,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
   if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
-  return canvas.toDataURL("image/jpeg", relief ? 0.81 : 0.85);
+  return canvas.toDataURL("image/jpeg", 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.

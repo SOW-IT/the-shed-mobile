@@ -20,9 +20,6 @@ const seeded = (seed) => () => {
 export const STAND_IN_LOOKS = {
   beach1: { sky: ["#9fd3ef", "#cfeaf6"], far: "sea", sea: "#5aa6d6", ground: ["#f7e2a6", "#efcf8c"], road: "#c9a477", edge: "#8a6a44", ink: "#3a3a40", bits: "shore" },
   beach2: { sky: ["#f49a86", "#fbc9a0"], far: "sea", sea: "#4f9bc8", ground: ["#f6ab9b", "#e98f80"], road: "#c98176", edge: "#8e4f4a", ink: "#463238", bits: "shore" },
-  mountains1: { sky: ["#e2e8ee", "#f3f5f7"], far: "peaks", hills: ["#a9b7a6", "#93a493"], ground: ["#c5d0bb", "#b8c5ae"], road: "#dacdc7", edge: "#8a8f88", ink: "#3c4046", bits: "alpine" },
-  mountains2: { sky: ["#e2e7ee", "#f2f4f7"], far: "peaks", hills: ["#aab4bd", "#8f9ba8"], ground: ["#d0d8cc", "#c3ccbf"], road: "#e3dcd8", edge: "#949aa0", ink: "#3c4046", bits: "alpine" },
-  mountains3: { sky: ["#e1e7ef", "#f2f4f7"], far: "peaks", hills: ["#b4bccb", "#9ba5b6"], ground: ["#dfe3e8", "#d2d7de"], road: "#eef0f3", edge: "#a3abb6", ink: "#3d424a", bits: "snowy" },
   desert1: { sky: ["#cfe6ef", "#f4ead2"], far: "hills", hills: ["#ecd29c", "#e4bf7a"], ground: ["#f3d898", "#eccb84"], road: "#e3ad6a", edge: "#a47a45", ink: "#4a3a2a", bits: "dry" },
   desert2: { sky: ["#d6e2df", "#f2e6cc"], far: "hills", hills: ["#e9c98e", "#e0b673"], ground: ["#f0cf8c", "#e8c27a"], road: "#e0a663", edge: "#9e7342", ink: "#4a3a2a", bits: "dry" },
   desert3: { sky: ["#c8b3ad", "#ecc9a6"], far: "hills", hills: ["#e9ae6c", "#df9a58"], ground: ["#efb675", "#e6a663"], road: "#d98d4e", edge: "#8e5a32", ink: "#4a3328", bits: "dry" },
