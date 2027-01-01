@@ -291,6 +291,32 @@ stones came back as paving. An earlier attempt given as a style picture came bac
 >
 > terrain: short dry wind-bent grass all leaning the same way, scuffed earth and a few hoof prints in the broad part at the top right, a few thistles no taller than the grass, a few small flat pebbles.
 
+### The Outpost, on curves (1 Jan 2027)
+
+One picture, on a canvas of its own size (it is 16 by 9 already). Everything was drawn into the canvas roughly as it
+should look: each stake of the palisade, its foot on the line where the wall is north of the ground and its tips on
+the line where it is south, the tent, the tower, the wagon, each lantern. It came back within 0.2 units the first time.
+The outline was then moved to the tent's foot and the wagon's canvas.
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, rich gentle shading, the same brush as the reference pictures (copy their look, not their layout). The place is a hunters' camp at dusk, a small sheltered hollow in a pine wood where travellers rest: cosy, warm, safe. No stripes or ruled bands across the grass: soft irregular patches.
+> What is in the guide:
+> - strip along the top: a dusk sky, blue violet above and peach at the horizon, a few first stars, far misty violet mountains and a dark row of pine tops, ending at the same straight horizon line.
+> - olive green: trodden evening grass, the open ground people walk on, soft and mossy near the walls.
+> - tan and pale tan: bare earth trodden smooth by many feet, the roads to the four gates and the wide yard between the shop and the fire, with soft uneven grassy edges, faint cart ruts, footprints and a little straw. Warm lantern and fire light lies on it.
+> - the row of brown pointed stakes that winds round the whole camp: a strong timber palisade of thick sharpened logs of uneven height, standing side by side with no gaps, bound with two bands of rope, on a low foot of rough dry stones. It is solid and taller than a person. Its foot, or its pointed tips along the near side at the bottom, follows the edge of the grass exactly, in every curve. Keep every stake row where the guide has one: top, left, right, and all along the bottom.
+> - dark green outside the palisade: a dark pine wood, filled with dense low undergrowth, ferns and pine trees standing where the guide has them. Never open grass: nobody can walk there.
+> - the red and cream striped tent at the top left: the camp's shop, a big round market tent with a scalloped awning, a wooden counter across its front and glowing shelves of helmets, swords and potion bottles inside, and a red banner on top. Same place, same size, same outline.
+> - the timber watchtower beside it with the blue grey roof, a lit window, crossed legs and a blue banner.
+> - lanterns: small iron and glass lanterns with warm yellow light and a soft glow on the wood round them, exactly where the guide has them.
+> - at the bottom, outside the palisade: a covered wagon with a cream canvas and two spoked wheels, crates, barrels, and a small cream tent with a warm light inside.
+> - the bonfire: a round ring of grey stones with crossed logs and a lively orange fire, on scorched earth. It is the heart of the camp. Same place and same size, the flames no taller than in the guide.
+> - three patterned woven rugs lying completely flat on the ground round the fire, with tassels: thin cloth, no shadow, no height.
+> - pale grey ovals in front of the shop: flat worn flagstones sunk level in the earth.
+> - small pale blue patches: shallow puddles that mirror the evening sky, ankle deep.
+> Flat on the ground, only on the olive green: short grass tufts, a few tiny white and yellow flowers, fallen pine needles, small flat pebbles, near the walls.
+> Keep the open ground calm: details are small, flat and low at the sides, since characters stand on it. Apart from the palisade, the tent, the tower and the bonfire, nothing stands up off the open ground: no benches, log seats, stools, posts, trees, bushes, crates, pots, cooking spits, people, animals or signs on the grass, the earth or the roads, because the game draws its own. No text, no border, no frame.
+
 ## Stand-ins still to paint
 
 The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So
@@ -302,7 +328,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Ruins 1 (`field-ruins-1.jpg`)
 - The Ruins 2 (`field-ruins-2.jpg`)
 - The Ruins 3 (`field-ruins-3.jpg`)
-- The Outpost (`field-outpost.jpg`)
 - The Mountains 1 (`field-mountains-1.jpg`)
 - The Mountains 2 (`field-mountains-2.jpg`)
 - The Mountains 3 (`field-mountains-3.jpg`)
@@ -354,23 +379,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 > along its top and rubble at its foot, square-edged and filling the block to the picture's edges. Apart from the
 > walls, paint nothing that stands up off the ground (no single trees, columns on the grass, posts, big rocks,
 > people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Outpost
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-outpost.jpg: bright meadow green grass in bands with a few small flowers, a warm
-> orange-tan dirt road with a darker edge, rolling green hills along the horizon. Paint it over the guide <canvas> and
-> keep EXACTLY its composition: the horizon where the light blue sky meets the green, and the roads exactly where the
-> cream bands run between the bottom gate, the top gate and the right edge, meeting in the middle. Paint two things
-> that the game stands on: a trader's canvas tent with a striped awning, a crate and a barrel, its front at 32% across
-> and 53% down the guide, where the game draws Daniel Kim in front of it; and a ring of grey stones round a small
-> campfire, centred at 66% across and 79% down, where the game heals you. Apart from those, paint nothing that stands
-> up off the ground (no trees, other tents, posts, big rocks, people, animals): the game draws its own trees.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
 > road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
 > no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
 > a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at

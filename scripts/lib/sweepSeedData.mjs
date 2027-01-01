@@ -343,7 +343,7 @@ export const LANTERN_CAMP_LAST = { lastPlace: "cavecamp", lastX: -1.599999999999
 const QUARRY_NAMES = { [QUARRY_LEADER]: "Opal Sweep", [QUARRY_FRIEND]: "Rocky Sweep" };
 export const PLAINS_ONE_LAST = { lastPlace: "plains1", lastX: -9.4, lastZ: 6.4 };
 const CELLAR_NAMES = { [CELLAR_LEADER]: "Coco Sweep", [CELLAR_FRIEND]: "Benny Sweep" };
-export const OUTPOST_LAST = { lastPlace: "outpost", lastX: 0.5999999999999996, lastZ: -2.5999999999999996 };
+export const OUTPOST_LAST = { lastPlace: "outpost", lastX: 0.6999999999999993, lastZ: -2.0999999999999996 };
 const TEMPLE_NAMES = { [TEMPLE_LEADER]: "Marnie Sweep", [TEMPLE_FRIEND]: "Teddy Sweep" };
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;

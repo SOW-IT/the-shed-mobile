@@ -5093,3 +5093,20 @@ on the rock where nobody walks.
   Highlands 3 stays gold.
 - The bake draws no heather, turf or rock terraces of its own over these maps any more (`OWN_DETAILS`).
 - Tests that use The Highlands 2 and 3 as open ground put the old shapes back with `import "../test/openHighlands"`.
+
+## The Outpost redrawn on curves (1 Jan 2027, `feat/plains-redraw-outpost`)
+
+A hunters' camp at dusk, 19.8 by 14.6, inside one winding palisade (`outline` of the new kind `palisade`). Three hollows
+open off one yard of trodden earth: the shop's, the mountain gate's under the watchtower, and the bonfire's.
+
+- **What stands is solid.** The shop's tent, the watchtower, the lanterns, the covered wagon and the camp tent are all
+  painted behind the palisade's line, where nobody walks. The rugs, flagstones, straw and puddles are flat.
+- **The spots that moved:** Daniel Kim to (-3.7, -3.3), in front of his counter; the bonfire to (3.4, 1.1), in the middle
+  of its own hollow with at least 4.3 units to the palisade all round; the start between them. Convex only checks that
+  you are in The Outpost, and an app with the old drawing is asked to update (`round` 2).
+- **No tree.** One that keeps the 3 unit rule would stand in the yard where people gather.
+- **Gate walks:** S to N 16 to 17.5 units, S to E 14.4 to 16.3, S to W 5.6 to 6.4, N to E 6.3 to 6.9, N to W 15.8 to
+  17.1, W to E 16.4 to 18.3. The longest is 13% longer.
+- **Light:** the same lantern evening with less blue over the trodden earth, and a small pool under each painted lantern. The
+  palisade keeps its painted wood (`WALLS_KEPT`) and the green of the wood behind it goes to night with the rest.
+- **Plants** keep off the yard (`trodden` on a map, read by `plantGrows`).

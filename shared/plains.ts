@@ -3390,6 +3390,7 @@ type MapSpec = {
   snow?: readonly SnowPatch[];
   /** Streams (The Terraces): open ground that carries you downhill, towards the bottom of the map. */
   streams?: readonly MapBox[];
+  trodden?: readonly (Spot & { rx: number; rz: number })[];
   /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
   snowfall?: number;
   keeper?: Spot;
@@ -3571,7 +3572,7 @@ export const STREAM_PACE = 0.7;
 const inStream = (map: PlainsMap, p: Spot, bank = 0) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX - bank && p.x <= stream.maxX + bank && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
 /** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
 const BARE_SHORE = 0.8;
-export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
+export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4) && !PLAINS[map].trodden?.some((yard) => ((p.x - yard.x) / yard.rx) ** 2 + ((p.z - yard.z) / yard.rz) ** 2 < 1) && (regionOf(map) !== "beach" || isClearBy(PLAINS[map].layout, p, BARE_SHORE));
 /**
  * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
  * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
@@ -3692,14 +3693,18 @@ const FOUR_COURTS = drawnLayout({
 });
 /** The antechamber, a passage 6 units wide, and the hall the Golem King keeps to. */
 const THRONE_HALL = drawnLayout({ round: 2, w: 34, d: 14, boxes: [[14, 0, 6, 4], [14, 10, 6, 4]] });
-/** The smallest map: no blocks, three gates a few steps apart, the shop and the bonfire between them. */
-const OUTPOST = drawnLayout({ round: 1, w: 18, d: 13 });
+/** The smallest map: four gates a few steps apart, the shop and the bonfire between them. */
+const OUTPOST = drawnLayout({
+  round: 2,
+  w: 19.8,
+  d: 14.6,
+  outline: [[0, 6.5], [0, 10.7], [1.5, 11.2], [2.2, 12.4], [2.2, 14.6], [6.7, 14.6], [6.8, 13.2], [7.5, 11.9], [8.8, 11.55], [10.2, 12.1], [11.1, 13.2], [13.3, 13.9], [15.6, 13.6], [17.3, 12.3], [18.1, 10.6], [18.3, 9.3], [19.8, 9], [19.8, 4.6], [18.7, 3.9], [18.9, 2.2], [18.2, 0], [13.6, 0], [12.6, 1], [11.5, 2.7], [10.1, 3.5], [9.1, 2.7], [8.5, 2.1], [7.9, 2.8], [6.2, 3.05], [4.5, 2.8], [3.9, 2], [2.6, 2.3], [1.5, 3.8], [1.4, 5.5]],
+});
 // Their trees keep TREE_EDGE_CLEAR from every edge and wall, off the roads and away from the gates, start, signpost,
-// keeper and bonfire: The Ruins 2's four rooms have room for three, and The Outpost, all road, shop and bonfire, one.
+// keeper and bonfire: The Ruins 2's four rooms have room for three, and The Outpost, all road, shop and bonfire, none.
 const TREES_RUINS1 = [[4, 4.4], [-4.6, -4.4], [-4.6, 4.4], [10.4, 2.2], [4, -2.4], [-9.4, -4.4]] as const;
 const TREES_RUINS2 = [[7.6, -4.4], [-9.4, -2.2], [-9.4, 6.2]] as const;
 const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6, 2.4], [13.4, 2.4]] as const;
-const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
 const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
@@ -4091,15 +4096,16 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: OUTPOST.layout,
     recommended: [30, null],
     monsters: [],
-    start: OUTPOST.at(9.6, 5.4),
+    start: OUTPOST.at(10.6, 5.9),
     // In the middle of the maps it joins (Daniel, 10 Dec): The Ruins 2 below, The Mountains 1 above, The Highlands 3 east.
     portals: [
-      { to: "ruins2", ...OUTPOST.at(4, 12.2), side: "S", title: "The Ruins 2" },
-      { to: "mountains1", ...OUTPOST.at(15, 0.6), side: "N", title: "The Mountains 1" },
-      { to: "highlands3", ...OUTPOST.at(17.2, 6.5), side: "E", title: "The Highlands 3" },
-      { to: "terraces1", ...OUTPOST.at(0.8, 7.6), side: "W", title: "The Terraces 1" },
+      { to: "ruins2", ...OUTPOST.at(4.45, 13.8), side: "S", title: "The Ruins 2" },
+      { to: "mountains1", ...OUTPOST.at(15.9, 0.6), side: "N", title: "The Mountains 1" },
+      { to: "highlands3", ...OUTPOST.at(19, 6.8), side: "E", title: "The Highlands 3" },
+      { to: "terraces1", ...OUTPOST.at(0.8, 8.6), side: "W", title: "The Terraces 1" },
     ],
-    trees: fieldTrees("outpost", ["pine", "round"], TREES_OUTPOST),
+    trees: [],
+    trodden: [{ ...OUTPOST.at(13.3, 9), rx: 4.3, rz: 3.7 }, { ...OUTPOST.at(6.4, 5.4), rx: 3.4, rz: 2.3 }, { ...OUTPOST.at(9.4, 7), rx: 9, rz: 1.5 }],
     maxKillsPerMinute: 0,
     keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },
   },
