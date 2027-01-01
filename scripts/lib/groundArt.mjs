@@ -152,8 +152,9 @@ export function installGroundArt() {
       const blue = smooth(4, 30, b - g) * smooth(150, 200, b);
       const brook = smooth(18, 46, b - r) * smooth(190, 215, g);
       const heather = (heath ? 1 : 0) * smooth(8, 34, r - g) * smooth(6, 30, b - g);
+      const earth = (heath ? 0.78 : 0) * smooth(2, 14, r - g) * smooth(34, 58, r - b) * smooth(140, 185, r);
       const white = smooth(228, 244, Math.min(r, g, b));
-      const keep = KEPT * Math.max(least, red, yellow, blue, brook, heather, white, inLandmark?.[i + 3] ? 0.8 : 0);
+      const keep = KEPT * Math.max(least, red, yellow, blue, brook, heather, earth, white, inLandmark?.[i + 3] ? 0.8 : 0);
       for (let k = 0; k < 3; k++) lit.data[i + k] += (painted[i + k] - lit.data[i + k]) * keep;
     }
     c.putImageData(lit, 0, 0);

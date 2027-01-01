@@ -106,10 +106,11 @@ describe("where a blink lands", () => {
     }
   });
 
-  test("a wall too thick to cross, a tor in The Highlands 2's corner, keeps you in front of it", () => {
-    // The north-west tor: x -14 to -7, z to -2.5.
-    const from = { x: -6, z: -5 };
-    expect(blinkEnd(from, going(-EAST, FURTHEST), "highlands2").x).toBeCloseTo(-7, 9);
+  test("a wall too thick to cross, the crag in The Highlands 2's north-west, keeps you in front of it", () => {
+    const from = { x: -12.5, z: -4 };
+    const landed = blinkEnd(from, going(-EAST, FURTHEST), "highlands2");
+    expect(landed.x).toBeCloseTo(pushEnd(from, going(-EAST, FURTHEST), "highlands2").x, 1);
+    expect(landed.x).toBeGreaterThan(-15);
   });
 
   test("a corner: over it when the far side is open, though a push slides along it", () => {
@@ -256,11 +257,10 @@ const OPEN = PLAINS_MAPS.filter((map) => !wallsStopBlinks(map) && PLAINS[map].la
 const followers = (map: PlainsMap) => [...new Set([...PLAINS[map].monsters, ...(PLAINS[map].boss ? [PLAINS[map].boss.kind] : [])])].filter((kind) => MONSTERS[kind].chaseSpeed > 0);
 
 test("a hawk strafes prey pressed against a cliff as readily as any other", () => {
-  // The Highlands 2's north-west tor: x -14 to -7. The Mage stands on its east side, the hawk off in the open.
   const random = seeded(3);
   for (let n = 0; n < 2000; n++) {
-    const prey = moveTo({ x: -5, z: -7 + random() * 4 }, { x: -9, z: -7 + random() * 4 }, "highlands2");
-    const angle = random() * Math.PI;
+    const prey = moveTo({ x: 8, z: -6 + random() * 4 }, { x: 3, z: -6 + random() * 4 }, "highlands2");
+    const angle = 0.5 + random() * (Math.PI - 1);
     const hawk = { x: prey.x + Math.sin(angle) * 4, z: prey.z + Math.cos(angle) * 4 };
     if (gap(inBounds(hawk, "highlands2"), hawk) > 1e-6) continue;
     const field = mageOn("highlands2", prey);

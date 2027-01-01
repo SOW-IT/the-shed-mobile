@@ -99,7 +99,7 @@ const OPEN: Partial<Record<PlainsMap, { x: number; z: number }>> = {
   terraces3: { x: 6, z: 5 },
   terraces4: { x: 0, z: 1.5 },
   mountains3: { x: 4, z: 2 },
-  highlands2: { x: 0, z: 0 },
+  highlands2: { x: 1, z: 3.6 },
   highlands3: { x: 2, z: -3 },
   metro1: { x: 5, z: 3 },
   metro2: { x: 8, z: 4 },

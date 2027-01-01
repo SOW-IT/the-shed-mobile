@@ -98,8 +98,8 @@ export const LOOKS = {
     prefix: "highlands-",
     fields: {
       "field-highlands-1": { own: true },
-      "field-highlands-2": { haze: 0.42, air: "#dcecf0", sunny: ["rgba(255,244,196,0.5)", "rgba(40,80,130,0.36)"] },
-      "field-highlands-3": { grade: 0.24, air: "#ffe4b4", ramp: ["#54502c", "#c0a648", "#fff2ba"], sunny: ["rgba(255,196,96,0.68)", "rgba(110,64,40,0.34)"] },
+      "field-highlands-2": { own: true, haze: 0.42, air: "#dcecf0", sunny: ["rgba(255,244,196,0.5)", "rgba(40,80,130,0.36)"] },
+      "field-highlands-3": { own: true, grade: 0.24, air: "#ffe4b4", ramp: ["#54502c", "#c9a050", "#fff0c4"], sunny: ["rgba(255,196,96,0.68)", "rgba(110,64,40,0.34)"] },
     },
     glowOwn: 0.55,
     ground: { grade: 0.14, dim: 0.99, quiet: 0.1, haze: 0.32, ramp: ["#3f6436", "#a5bd58", "#fbffd0"], air: "#eaf5dc", warm: "#ffd98a", keep: 0.05, warmFrom: 150, gateFrom: 256, ice: 0, from: 0.2, bend: 1.2, rich: 1.2, sunny: ["rgba(255,236,150,0.6)", "rgba(50,90,120,0.3)"] },

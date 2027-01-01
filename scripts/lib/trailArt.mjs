@@ -185,54 +185,11 @@ export function installTrailArt() {
       line("#727547", 4, "M-58 5 q6 15 17 2 t22 11 M18 -4 q13 4 19 -13");
       place(43, 12, 0.1, 0.55, 0.56, shells);
     };
-    const heather = () => {
-      const bend = 0.15 + rand() * 0.48;
-      const width = 19 + rand() * 12;
-      for (let i = 0; i < width; i++) {
-        const a = i * 4 - width * 2;
-        const b = Math.sin(i * bend) * 12 + rand() * 16;
-        const high = 6 + rand() * 17;
-        oval(a + 5, b + 5, 14, 6, "#46535a50");
-        oval(a, b - high / 2, 4, high, "#557544", 0.35);
-        oval(a + 5, b - high, 5, 10, i % 3 ? "#885683" : "#78578b", 0.38);
-        oval(a + 5, b - high - 6, 4, 6, i % 2 ? "#e8a5ca" : "#e3badf", 0.28);
-      }
-    };
     const turf = () => {
       fill("#5c684657", "M-81 7 Q-49 -24 3 -9 T83 -13 Q62 14 12 10 T-81 7");
       line("#f6e294c7", 6, "M-77 5 Q-42 -20 4 -9 T72 -9");
       line("#44615873", 4, "M-40 23 Q-22 13 17 20 T64 12");
       for (let j = 0; j < 6; j++) oval(-60 + rand() * 44, rand() * 16, 5, 12, "#7a904a", -0.4);
-    };
-    const terrace = (width, height, offsetX, offsetY) => {
-      c.fillStyle = wash(height, "#aebc71", "#657f56", "#466766");
-      c.fillRect(0, 0, width, height);
-      for (let j = 0; j < height + 45; j += 43 + rand() * 28) {
-        for (let a = -20; a < width + 48; a += 33 + rand() * 17) {
-          place(a, j + Math.sin(a / 85 + j / 71) * 21, 0, 0.9 + rand() * 0.48, 0.65 + rand() * 0.7, () => {
-            fill("#41495b", "M-26 0 L23 -7 28 22 5 34 -19 30Z");
-            fill(rand() > 0.5 ? "#717a80" : "#656b77", "M-21 2 L24 -4 14 21 -10 29 -23 22Z");
-            fill("#ada898", "M-21 3 L-4 0 -6 17 -17 22Z");
-            fill(map === "highlands3" ? "#b1904f" : "#749048", "M-28 -14 L17 -19 34 3 5 1 -7 9 -27 7Z");
-            line(map === "highlands3" ? "#f8d580" : "#c9cf75", 4, "M-21 4 L-6 5 8 -1 25 0");
-          });
-        }
-      }
-      // Standing stones belong on the stepped rock, never on the walkable turf.
-      const left = Math.max(0, x(edges.minX) - offsetX);
-      const right = Math.min(width, x(edges.maxX) - offsetX);
-      const floor = Math.min(height, y(edges.maxZ) - offsetY);
-      for (let a = left + 58; a < right - 58; a += 125 + 120 * rand()) {
-        const bottom = Math.min(floor - 35, height * (0.42 + rand() * 0.55));
-        place(a, bottom, rand() * 0.22 - 0.11, 1, Math.min(bottom / 122, 0.6 + rand() * 0.6), () => {
-          oval(9, 2, 42, 12, "#17284088");
-          fill("#40465a", "M-29 1 L-19 -98 1 -117 22 -108 27 -5 15 7Z");
-          fill("#8b9395", "M-28 -3 L-18 -98 3 -116 11 -78 -5 -59 8 -52 2 0Z");
-          fill("#e8d7a7", "M-25 -32 L-18 -98 1 -117 21 -106 -9 -97Z");
-          line("#545363", 3, "M-13 -94 L-4 -85 -8 -76 M-19 -25 L0 -38");
-          place(0, -4, 0, 0.72, 0.84, heather);
-        });
-      }
     };
     const dune = () => {
       fill("#b4523891", "M-98 22 Q-45 -18 7 -14 Q66 -10 93 -31 Q71 -2 25 3 T-98 22");
@@ -344,7 +301,6 @@ export function installTrailArt() {
     const motifs = {
       forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
-      highlands: [heather, turf, turf, heather, turf],
       desert: [dune, clay, dune, rubble, clay],
       outpost: [straw, turf, straw],
     }[region];
@@ -390,7 +346,6 @@ export function installTrailArt() {
       else c.rect(0, 0, width, height);
       c.clip();
       if (region === "forest") forestWall(width, height, round);
-      else if (region === "highlands") terrace(width, height, a, b);
       else if (!round) mesa(width, height);
       else {
         // A shallow turquoise shelf and glints within the original oasis.
