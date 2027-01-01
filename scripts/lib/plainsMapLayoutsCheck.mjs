@@ -42,6 +42,8 @@ export const NEAR_MAPS = [
   { map: "terraces2", title: "The Terraces 2", blocks: 1 },
   { map: "caverns1", title: "The Caverns 1", blocks: 1 },
   { map: "caverns2", title: "The Caverns 2", blocks: 1 },
+  { map: "metro1", title: "The Metro 1", blocks: 1 },
+  { map: "metro2", title: "The Metro 2", blocks: 1 },
   { map: "cloudtop", title: "The Cloudtop 1", blocks: 2 },
 ];
 /** The other half. */
@@ -61,6 +63,8 @@ export const FAR_MAPS = [
   { map: "caverns3", title: "The Caverns 3", blocks: 2 },
   { map: "caverns4", title: "The Caverns 4", blocks: 1 },
   { map: "cavecamp", title: "The Lantern Camp", blocks: 1 },
+  { map: "metro3", title: "The Metro 3", blocks: 2 },
+  { map: "metro4", title: "The Metro 4", blocks: 2 },
   { map: "cloudtop2", title: "The Cloudtop 2", blocks: 2 },
   { map: "cloudtop3", title: "The Cloudtop 3", blocks: 2 },
 ];

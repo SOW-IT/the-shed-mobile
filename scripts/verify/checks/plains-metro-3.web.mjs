@@ -119,10 +119,9 @@ try {
   const { ground } = await seen(page);
   await expect(page, `The Metro 3 has one live line across (${ground.tracks.map((t) => t.along).join(", ")})`, ground.tracks.map((t) => t.along).join() === "x");
   await page.getByTestId("plains-signal-0-start-green").or(page.getByTestId("plains-signal-0-start-red")).waitFor({ state: "attached" });
-  // The four carriages are the room's blocks: solid, each beside the line, none on it.
   const line = ground.tracks[0];
-  const carriages = ground.blocks.filter((block) => block.shape === "box");
-  await expect(page, `four parked carriages, none on the line (${carriages.length})`, carriages.length === 4 && carriages.every((c) => c.maxZ < line.minZ || c.minZ > line.maxZ));
+  const alone = ground.blocks.filter((block) => block.shape === "curve");
+  await expect(page, `a carriage lies on its own across the south siding, off the line (${alone.length})`, alone.length === 1 && alone[0].minZ > line.maxZ);
   await expect(page, `The Metro 3 has four drain grates (${ground.drains.length})`, ground.drains.length === 4);
   await expect(page, "The Metro 3 has stairs up to The Cloudtop 1 on its south platform", await page.getByTestId("plains-minimap-portal-cloudtop").waitFor({ state: "attached" }).then(() => ground.gates.some((gate) => gate.to === "cloudtop" && gate.side === "S"), () => false));
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
@@ -231,4 +230,4 @@ try {
   await browser.close();
 }
 
-finish(failures, "Plains metro 3: The Metro 3 has one live line with its signals, four parked carriages, crickets, centipedes and an eel in each of four drain grates; a train is warned of and passes; a cricket leaps at the Warrior.");
+finish(failures, "Plains metro 3: The Metro 3 has one live line with its signals, a carriage across a siding, crickets, centipedes and an eel in each of four drain grates; a train is warned of and passes; a cricket leaps at the Warrior.");

@@ -63,6 +63,7 @@ const NORTH_SPUR = 1;
 const NORTH_LEVER = RAILS.levers.findIndex((lever) => lever.spur === NORTH_SPUR);
 /** A spot as docs/plains/plans/metro/layouts.mjs gives it, 34 by 20 from the north-west corner, on the field. */
 const plan = (x: number, z: number) => ({ x: x - 17, z: z - 8 });
+const onMap = (x: number, z: number) => ({ x: x + PLAINS.metro4.layout.edges.minX, z: z + PLAINS.metro4.layout.edges.minZ });
 const onAnyRail = (p: Spot) => [...RAILS.lanes, ...RAILS.spurs.map((spur) => spur.track)].some((track) => inLane(track, p));
 
 /** The Metro 4 with "me" at `at`, no monsters but the ones a test puts down, and no boss coming. */
@@ -137,9 +138,13 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
   });
 
   test("a strip of platform at least 2.5 wide between the barrier and the loop, so you never step from the gate onto the engine's track", () => {
-    const barrier = PLAINS.metro4.layout.blocks.filter((block) => block.shape === "box" && block.minX > RAILS.lanes[1].maxX);
-    expect(barrier).toHaveLength(2);
-    for (const block of barrier) expect(block.shape === "box" ? block.minX - RAILS.lanes[1].maxX : 0).toBeGreaterThanOrEqual(2.5);
+    const { edges } = PLAINS.metro4.layout;
+    const lane = RAILS.lanes[1];
+    for (let z = lane.minZ + 2.5; z < lane.maxZ - 2.5; z += 0.25) for (let x = lane.maxX; x < lane.maxX + 2.5; x += 0.25) expect(isBlocked(PLAINS.metro4.layout, { x, z }), `${x}, ${z}`).toBe(false);
+    const through = Array.from({ length: Math.round((edges.maxZ - edges.minZ) * 10) }, (_, i) => edges.minZ + i / 10).filter((z) => !isBlocked(PLAINS.metro4.layout, { x: RAILS.concourse.minX, z }));
+    expect(through.at(-1)).toBeDefined();
+    expect((through.at(-1) ?? 0) - through[0]).toBeCloseTo(through.length / 10 - 0.1, 6);
+    expect(through.length / 10).toBeGreaterThan(6);
   });
 
   test("the booking hall in the middle is solid, the loop round it and both spurs are open ground, and each lever stands off the rails", () => {
@@ -295,9 +300,9 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
   });
 
   test("coal landing by the barrier's gap hurts nobody east of the barrier (CodeRabbit on #985)", () => {
-    const me = plan(26.4, 12.5);
+    const me = onMap(28.7, 11.6);
     const field = terminus(me);
-    const them = plan(27.3, 12.5);
+    const them = onMap(29.6, 11.6);
     const { concourse } = RAILS;
     expect(them.x >= concourse.minX && them.x <= concourse.maxX && them.z >= concourse.minZ && them.z <= concourse.maxZ).toBe(true);
     expect(Math.hypot(them.x - me.x, them.z - me.z)).toBeLessThan(MONSTERS[RUNAWAY_ENGINE_KIND].move?.radius ?? 0);

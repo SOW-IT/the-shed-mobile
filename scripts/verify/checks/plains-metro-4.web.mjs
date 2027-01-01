@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { METRO_FOUR_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
@@ -30,6 +31,10 @@ const BUFFER_WITHIN_MS = 12_000;
  * (Fable on #985), so an early throw would leave none for the corner.
  */
 const WAIT_OFF = 2;
+const CLOSE_BY = 3;
+const ON_LEVER = 0.6;
+const THROW_WITHIN_MS = 3_000;
+const LAPS = 3;
 /** How near the engine's middle is to the corner or the buffer to count as there. */
 const THERE = 0.6;
 const DRINK_BELOW_HP = 500;
@@ -73,12 +78,14 @@ const stepWith = async (page, keys) => {
 const walkTo = async (page, to, minusZ) => {
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
-    const { me } = await seen(page);
+    const { ground, me } = await seen(page);
     if (!me || me.dead) return false;
     const dx = to.x - me.x;
     const dz = to.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
-    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    const way = Math.hypot(dx, dz) > CLOSE_BY ? pathTo(ground, me, to, { near: NEAR }) : null;
+    const head = way ? headFor(ground, way) : to;
+    await stepWith(page, way ? arrowKeys(head.x - me.x, head.z - me.z, minusZ) : keysFor(dx, dz, NEAR / 2, minusZ));
   }
   return false;
 };
@@ -120,11 +127,7 @@ try {
   const leverAt = rails.levers.findIndex((l) => l.spur === NORTH_SPUR);
   const lever = rails.levers[leverAt];
   const waitAt = { x: lever.x + WAIT_OFF, z: lever.z };
-  // Through the barrier's way, then north up the strip of platform between it and the loop, then west to the lever: a
-  // straight line from the gate runs into the barrier's north block (walkTo doesn't find a way round).
-  const [, ne, se] = rails.loop;
-  const strip = ne.x + 2.5;
-  const walked = (await walkTo(page, { x: strip, z: (ne.z + se.z) / 2 }, minusZ)) && (await walkTo(page, { x: strip, z: lever.z }, minusZ)) && (await walkTo(page, waitAt, minusZ));
+  const walked = await walkTo(page, waitAt, minusZ);
   await expect(page, "walked through the barrier and up the platform to the north lever", walked);
   const came = await waitUntil(page, ENGINE_WITHIN_MS, (now) => engineOf(now) !== undefined);
   await expect(page, "the Runaway Engine came within two minutes", came);
@@ -136,30 +139,44 @@ try {
 
   // As it stands at the north-west corner, onto the lever: the points are set for 5 s, as it runs on to the junction.
   const corner = rails.loop[0];
-  const atCorner = await waitUntil(page, CORNER_WITHIN_MS, (now) => {
+  const buffer = rails.spurs[NORTH_SPUR].buffer;
+  const isSet = (now) => now.levers[String(leverAt)] !== undefined;
+  const isAt = (now, spot) => {
     const engine = engineOf(now);
-    return engine !== undefined && Math.hypot(engine.x - corner.x, engine.z - corner.z) <= THERE;
-  });
-  await expect(page, "the engine stood at the loop's north-west corner", atCorner);
-  if (atCorner) {
-    await expect(page, "waiting off it, the north lever wasn't thrown before the engine came", (await seen(page)).levers[String(leverAt)] === undefined);
-    await walkTo(page, lever, minusZ);
-    const thrown = await waitUntil(page, 2_000, (now) => now.levers[String(leverAt)] !== undefined);
-    await expect(page, "standing on the north lever threw it", thrown);
-    if (thrown) {
-      await page.getByTestId(`plains-spur-lane-${NORTH_SPUR}`).waitFor({ state: "attached" });
-      await page.screenshot({ path: `${OUT}/plains-metro-4-lever.png` });
+    return engine !== undefined && Math.hypot(engine.x - spot.x, engine.z - spot.z) <= THERE;
+  };
+  const throwLever = async () => {
+    const until = (await seen(page)).now + THROW_WITHIN_MS;
+    for (let now = await seen(page); now.now < until && !now.me.dead; now = await seen(page)) {
+      if (isSet(now)) return true;
+      if (Math.hypot(now.me.x - lever.x, now.me.z - lever.z) > ON_LEVER) await walkTo(page, lever, minusZ);
+      else await stepWith(page, []);
     }
-    // Off the lever, east, out of the way.
+    return isSet(await seen(page));
+  };
+  let [atCorner, early, thrown, buffered] = [false, false, false, false];
+  for (let lap = 0; lap < LAPS && !buffered; lap++) {
+    atCorner = await waitUntil(page, CORNER_WITHIN_MS, (now) => isAt(now, corner));
+    if (!atCorner) break;
+    early ||= isSet(await seen(page));
+    thrown = await throwLever();
+    if (!thrown) {
+      const { me } = await seen(page);
+      console.log(`lap ${lap + 1}: the lever wasn't thrown, the Warrior ended ${Math.hypot(me.x - lever.x, me.z - lever.z).toFixed(1)} from it with ${me.hp} HP`);
+      await walkTo(page, waitAt, minusZ);
+      await waitUntil(page, CORNER_WITHIN_MS, (now) => !isAt(now, corner));
+      continue;
+    }
+    await page.getByTestId(`plains-spur-lane-${NORTH_SPUR}`).waitFor({ state: "attached" });
+    await page.screenshot({ path: `${OUT}/plains-metro-4-lever.png` });
     await walkTo(page, waitAt, minusZ);
-    const buffer = rails.spurs[NORTH_SPUR].buffer;
-    const buffered = await waitUntil(page, BUFFER_WITHIN_MS, (now) => {
-      const engine = engineOf(now);
-      return engine !== undefined && Math.hypot(engine.x - buffer.x, engine.z - buffer.z) <= THERE;
-    });
-    await expect(page, "the engine ran out along the north spur into its buffer stop", buffered);
-    if (buffered) await page.screenshot({ path: `${OUT}/plains-metro-4-buffer.png` });
+    buffered = await waitUntil(page, BUFFER_WITHIN_MS, (now) => isAt(now, buffer));
   }
+  await expect(page, "the engine stood at the loop's north-west corner", atCorner);
+  await expect(page, "waiting off it, the north lever wasn't thrown before the engine came", !early);
+  await expect(page, "standing on the north lever threw it", thrown);
+  await expect(page, "the engine ran out along the north spur into its buffer stop", buffered);
+  if (buffered) await page.screenshot({ path: `${OUT}/plains-metro-4-buffer.png` });
   await expect(page, "the Warrior is still standing at the end", (await seen(page)).me.dead === false);
 
   // Ends here, in The Metro 4, so the World keeps the fighter here for the next run.

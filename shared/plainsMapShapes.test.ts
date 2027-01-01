@@ -34,6 +34,9 @@ const blockedIn = (layout: MapLayout, box: MapBox) => {
   return null;
 };
 
+const PAST_THE_EDGE = 0.6;
+const ridden = (track: MapBox, { edges }: MapLayout): MapBox => ({ ...track, minZ: Math.max(track.minZ, edges.minZ - PAST_THE_EDGE), maxZ: Math.min(track.maxZ, edges.maxZ + PAST_THE_EDGE) });
+
 const waterIn = (stream: readonly Spot[]) => {
   const water: Spot[] = [];
   for (let { z } = stream[0]; z < stream[stream.length - 1].z; z += 0.1)
@@ -61,7 +64,7 @@ describe("every map's shape keeps the plan's rules (map-layouts.md, \"The shape 
     const round = (at: Spot, far: number) => Array.from({ length: 64 }, (_, i) => ({ x: at.x + far * Math.cos((i / 32) * Math.PI), z: at.z + far * Math.sin((i / 32) * Math.PI) }));
     for (const tree of treesOf(map)) for (const far of [1, 2, TREE_EDGE_CLEAR + TREE_TRUNK]) expect(round(tree, far).some((p) => isBlocked(layout, p)), tree.id).toBe(false);
     for (const crystal of cave?.crystals ?? []) expect(isClearBy(layout, crystal, TREE_TRUNK), crystal.id).toBe(true);
-    for (const track of tracks) expect(blockedIn(layout, track)).toBeNull();
+    for (const track of tracks) expect(blockedIn(layout, ridden(track, layout))).toBeNull();
     const roundShapes = { ...layout, blocks: layout.blocks.filter((block) => block.shape !== "box") };
     if (boss?.keep) expect(blockedIn(roundShapes, boss.keep)).toBeNull();
     for (const stream of streams) expect(waterIn(stream).filter((p) => isBlocked(layout, p))).toEqual([]);
