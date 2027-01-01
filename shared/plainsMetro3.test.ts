@@ -23,6 +23,7 @@ import {
   type FieldEvent,
   type Monster,
   type MonsterKind,
+  type Track,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
 
