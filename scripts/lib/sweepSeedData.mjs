@@ -474,9 +474,9 @@ export const CLOUDTOP_PERSON = 480;
 export const CLOUDTOP_LAST = { lastPlace: "metro3", lastX: -0.6000000000000014, lastZ: 10 };
 export const CLOUDTOP_IOS_PEOPLE = [629, 630, 631];
 export const CLOUDTOP_IOS_LAST = [
-  { lastPlace: "cloudtop", lastX: 0, lastZ: 8.5 },
-  { lastPlace: "cloudtop2", lastX: 0, lastZ: 8.6 },
-  { lastPlace: "cloudtop3", lastX: 0, lastZ: 10.5 },
+  { lastPlace: "cloudtop", lastX: 0, lastZ: 8.8 },
+  { lastPlace: "cloudtop2", lastX: 6, lastZ: 9.8 },
+  { lastPlace: "cloudtop3", lastX: 0, lastZ: 11 },
 ];
 // The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. Each was last in one of
 // the maps and the World puts them back there. The web one walks through all four, in from The Outpost and out to The

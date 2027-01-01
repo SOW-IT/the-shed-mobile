@@ -25,6 +25,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
 | [caverns.png](map-layouts/caverns.png) | The Caverns 1 to 4 and The Lantern Camp, added when they were redrawn |
 | [metro.png](map-layouts/metro.png) | The Metro 1 to 4, added when they were redrawn |
+| [cloudtop.png](map-layouts/cloudtop.png) | The Cloudtop 1 to 3, added when they were redrawn |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
@@ -183,6 +184,15 @@ curves:
 | The Metro 2 | The Junction | 35 × 20.5 | 152% | W The Metro 1, E The Metro 3 | Four bays round two lines that cross, under the station clock | |
 | The Metro 3 | The Depot | 35 × 20.5 | 140% | W The Metro 2, E The Metro 4, S The Cloudtop 1 | Cave-ins with carriages sticking out of them on both sidings, a crane over the north one | |
 | The Metro 4 | The Terminus | 36 × 20.4 | 140% | E The Metro 3 | The engine's loop round the booking hall, then a gap in the fallen roof and a round concourse | Runaway Engine, on the loop |
+
+The Cloudtop (24 and 29 Dec 2026) began in a plan of its own (`cloudtop.md`) and joined these drawings when it was redrawn on
+curves:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Cloudtop 1 | The Moorings | 35 × 20.3 | 134% | S The Metro 3, N The Cloudtop 2 | Four arms of cloud with a bay of sky between each two, an airship moored in the north one, a hole by the road | |
+| The Cloudtop 2 | The Whale's Bay | 32 × 21.2 | 109% | S The Cloudtop 1, N The Cloudtop 3 | A claw round one great bay with a whale in it, a ring round a hole in the west | |
+| The Cloudtop 3 | The Storm's Eye | 32 × 22.5 | 133% | S The Cloudtop 2 | A star round the eye of the storm, a shut castle behind its north edge | |
 
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 
