@@ -3,6 +3,7 @@ import { clearWay } from "./plainsGround";
 import { WALK_SPEED } from "./world";
 import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecFor, moveSpecOf, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type MonsterKind, type PlainsMap } from "./plains";
 import { fieldAt, monster, START } from "../test/plainsField";
+import "../test/openHighlands";
 import { onWalledRuins } from "../test/walledRuins";
 
 onWalledRuins();

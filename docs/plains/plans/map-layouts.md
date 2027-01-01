@@ -138,9 +138,9 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Forest 3 | The Great Tree | 29 × 24 | 122% | S The Forest 2, W The Highlands 1 | A ring round one huge tree, with a cove on each side of a headland | Giant Monkey, north of the tree |
 | The Beach 1 | The Long Shore | 37 × 14 | 82% | N The Forest 1, E | Sea all round: a shore that winds round a north cove with a sea arch and a south one with a rock pool | |
 | The Beach 2 | The Sandbar | 36 × 14 | 81% | W | Sea all round: a sandbar past a wreck, then a ford to an islet | |
-| The Highlands 1 | The Stair | 30 × 18 | 88% | E high The Forest 3, W low The Highlands 2 | Two cliffs make a broad step | |
-| The Highlands 2 | The Crossroads | 28 × 20 | 103% | E The Highlands 1, W The Highlands 3, S The Ruins 1 | Four tors fill the corners: a cross | |
-| The Highlands 3 | The Bull's Corner | 30 × 20 | 106% | S The Highlands 2, W The Outpost | An L | Giant Bull, at the corner |
+| The Highlands 1 | The High Tarn | 31 × 19 | 89% | E high The Forest 3, W low The Highlands 2 | A deep U between crags, round a tarn and its waterfall | |
+| The Highlands 2 | The Crossroads | 30 × 21 | 99% | E The Highlands 1, W The Highlands 3, S The Ruins 1 | Three lobes that meet at the crossroads, a crag with a stone circle between two of them | |
+| The Highlands 3 | The Bull's Corner | 31 × 20 | 97% | S The Highlands 2, W The Outpost | An S between crags, under a chalk bull | Giant Bull, at the broad corner |
 | The Ruins 1 | The Gatehouse | 31 × 18.5 | 104% | N The Highlands 2, W The Ruins 2 | A horseshoe of round courts about a twin-towered gatehouse | |
 | The Ruins 2 | The Four Courts | 30 × 22 | 122% | E The Ruins 1, S The Ruins 3, N The Outpost | Four round courts about a fallen colossus, two of them sharing an old shrine | |
 | The Ruins 3 | The Throne Hall | 36 × 17 | 100% | N The Ruins 2 | A round antechamber, a broken passage, a scalloped hall with a giant throne | Golem King, kept in the hall |

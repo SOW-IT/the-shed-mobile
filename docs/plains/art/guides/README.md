@@ -224,6 +224,73 @@ drawn roughly in its place. Both maps' shore lines came back within a few pixels
 The Beach 2's halves showed a seam, so a third call was given the joined middle and asked only to repaint a soft band
 around it. The barnacles on The Beach 1's rock pool came back as eyes on the boulders and were painted out.
 
+### The Highlands, on curves (1 Jan 2027)
+
+Each map in one picture, on a canvas of 16 by 9 with filler below. The canvas is a richer guide than `<map>.png`: the
+crags are drawn as a heap of outlined grey rocks with faces and tops, the cliff above the ground as a band of facets,
+and the landmark roughly where it goes. Flat olive or grey for the crags came back as lawn, and an even pattern of
+stones came back as paving. An earlier attempt given as a style picture came back as its own layout: don't.
+
+#### Every map
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, gentle shading, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout). The place is the Scottish Highlands. No stripes or ruled bands across the grass: soft irregular patches of lighter and darker grass that follow the lie of the land.
+> What each colour in the guide is:
+> <what>
+> Flat on the ground, only where the guide is <ground>, never on the road: <terrain>
+> Keep the open ground calm: details are small, flat and low, in drifts at the sides, and the middle is plain grass, since characters stand on it. Apart from the crags, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the open ground or the road, because the game draws its own. No text, no border, no frame.
+> The bottom of the picture is filler: carry the grey rocks above it on down.
+
+#### The Highlands 1, The High Tarn
+
+> ground: light green
+>
+> what:
+> - pale blue strip along the top with two rows of soft hills: a cool bright morning sky with light clouds and far misty highland mountains, ending at the same straight horizon line.
+> - light green: fresh upland moor grass, the open ground people walk on, bent a little by the wind.
+> - tan band: a worn stony drovers' road of packed earth with soft grassy edges.
+> - everything drawn as outlined grey rocks: a wild mountain crag, tier behind tier of tall steep cliffs and jagged outcrops with cracked vertical faces towards us and small broken tops, with a little moss, dark heather and bracken in the cracks. Keep it CRAG everywhere the guide has grey rocks: on the left, at the top, on the right, and ALL along the bottom of the picture and in both bottom corners. Natural rough rock of many sizes: never flat paving, cobbles, bricks or a stone wall, and never grass. It is solid, stands much higher than the grass and nobody could walk on it. It reaches right up to the horizon line and the corners.
+> - dark slate band between the stones and the grass: the cliff face below the crags, painted as real cracked blue-grey rock with ledges and facets, never a flat smooth band, sheer, facing us, with vertical cracks and ledges, a darker shaded foot where it meets the grass. Where the band is thin (along the near side of the open ground) it is the broken stony lip of the crag in front. The foot of the rock follows the dark line exactly.
+> - blue shape in the middle: a deep clear mountain tarn lying up in the crag, clearly deep water, dark blue in the middle and turquoise at the edge, ringed by wet grey boulders. Below it the cliff goes on, unbroken, between the tarn and the grass.
+> - white band: a tall waterfall pouring straight down the crag into the tarn, with a cloud of spray where it lands. On both sides of the waterfall the crag is one tall sheer cliff of dark wet rock. The tarn and its waterfall are the landmark of the place. Same place, same size, same outline as in the guide.
+> - purple patches: drifts of low purple heather in bloom lying flat on the moor, soft edges, with a few white specks of cotton grass.
+> - pale grey patches: flat scree, small loose stones and gravel spilled on the grass at the foot of the crag, ankle deep, clearly walkable.
+> The cliff goes all the way round the tarn: left, right and below it there is only bare rock between the water and the dark line, no grass and no moss.
+>
+> terrain: short wind-bent grass all leaning the same way, little tufts of cotton grass, tiny yellow and white flowers, a few small flat pebbles, damp mossy patches near the foot of the tarn's cliff.
+
+#### The Highlands 2, The Crossroads
+
+> ground: light green
+>
+> what:
+> - pale grey blue strip along the top with two rows of hills: a wide windy highland sky with long thin clouds and blue-grey mountains far off, ending at the same straight horizon line.
+> - light green: short wind-bent moor grass, a little greyer and cooler than a meadow, the open ground people walk on.
+> - pale grey band: old crossroads of trodden grey gravel with soft grassy edges, where three roads meet.
+> - everything drawn as outlined grey rocks: a wild mountain crag, tier behind tier of tall steep cliffs and jagged outcrops with cracked vertical faces towards us and small broken tops, with a little moss, dark heather and bracken in the cracks. Keep it CRAG everywhere the guide has grey rocks: on the left, at the top, on the right, and ALL along the bottom of the picture and in both bottom corners. Natural rough rock of many sizes: never flat paving, cobbles, bricks or a stone wall, and never grass. It is solid, stands much higher than the grass and nobody could walk on it. It reaches right up to the horizon line and the corners.
+> - dark slate band between the stones and the grass: the cliff face below the crags, painted as real cracked blue-grey rock with ledges and facets, never a flat smooth band, sheer, facing us, with vertical cracks and ledges, a darker shaded foot where it meets the grass. Where the band is thin (along the near side of the open ground) it is the broken stony lip of the crag in front. The foot of the rock follows the dark line exactly.
+> - the big crag in the middle at the top, between the two green lobes, carries the landmark of the place: an ancient ring of tall standing stones on its high top, eight weathered pale grey stones with lichen, some leaning, one fallen flat at the front, round a patch of purple heather, on dark rough moss. The top is high above the open ground, with the sheer cliff under it all the way round. Same stones, same places, same size as in the guide.
+> - purple patches: drifts of low purple heather in bloom lying flat on the moor, soft edges.
+> - pale grey patches: flat scree, small loose stones and gravel spilled on the grass at the foot of the crags, ankle deep, clearly walkable.
+>
+> terrain: short wind-bent grass all leaning the same way, little tufts of cotton grass, a few tiny yellow flowers, a few small flat pebbles, thin patches of bare peat.
+
+#### The Highlands 3, The Bull's Corner
+
+> ground: tan gold
+>
+> what:
+> - pale cream strip along the top with two rows of hills: a warm late afternoon sky with a few soft clouds and high blue-grey mountains far off, ending at the same straight horizon line.
+> - tan gold: sun-bleached golden highland pasture, dry autumn grass, the open ground people walk on. Golden and ochre, not green.
+> - pale cream band: a worn dirt road with soft dry grassy edges.
+> - everything drawn as outlined grey rocks: a wild mountain crag, tier behind tier of tall steep cliffs and jagged outcrops with cracked vertical faces towards us and small broken tops, with a little moss, dark heather and bracken in the cracks. Keep it CRAG everywhere the guide has grey rocks: on the left, at the top, on the right, and ALL along the bottom of the picture and in both bottom corners. Natural rough rock of many sizes: never flat paving, cobbles, bricks or a stone wall, and never grass. It is solid, stands much higher than the grass and nobody could walk on it. It reaches right up to the horizon line and the corners.
+> - dark slate band between the stones and the grass: the cliff face below the crags, painted as real cracked blue-grey rock with ledges and facets, never a flat smooth band, sheer, facing us, with vertical cracks and ledges, a darker shaded foot where it meets the grass. Where the band is thin (along the near side of the open ground) it is the broken stony lip of the crag in front. The foot of the rock follows the dark line exactly.
+> - olive patch high up on the crag at the top, with the white shape on it: a steep grassy slope on top of the high crag, and cut into its turf a huge ancient chalk figure of a charging BULL with lowered horns, one flat shape of white chalk with slightly rough edges, like the old white horses cut into English hills. It is the landmark of the place: one bull, seen from the side, facing right, in the same place, pose, size and outline as in the guide, with the sheer cliff under the slope.
+> - purple patches: drifts of low purple heather in bloom lying flat on the pasture, soft edges.
+> - pale grey tan patches: flat scree, small loose stones and gravel spilled on the grass at the foot of the crags, ankle deep, clearly walkable.
+>
+> terrain: short dry wind-bent grass all leaning the same way, scuffed earth and a few hoof prints in the broad part at the top right, a few thistles no taller than the grass, a few small flat pebbles.
+
 ### The Ruins, on curves (1 Jan 2027)
 
 The canvas is a richer guide than `<map>.png`: every wall is drawn as a wall, its brick face standing up where it is
@@ -301,9 +368,6 @@ these fields are stand-ins drawn from their layouts by `node scripts/plains-fiel
 replaced. Paint each over its guide with the prompt below, cut it to the guide's size, and take it off this list.
 The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 
-- The Highlands 1 (`field-highlands-1.jpg`)
-- The Highlands 2 (`field-highlands-2.jpg`)
-- The Highlands 3 (`field-highlands-3.jpg`)
 - The Outpost (`field-outpost.jpg`)
 - The Mountains 1 (`field-mountains-1.jpg`)
 - The Mountains 2 (`field-mountains-2.jpg`)
@@ -313,62 +377,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Desert 3 (`field-desert-3.jpg`)
 
 
-### The Highlands 1, The Stair
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-1.jpg: fresh bright
-> upland green grass in bands, a warm tan dirt road with a darker edge, small yellow and white flowers and purple
-> heather tufts, rolling green hills behind the horizon under a pale sky. Paint it over the guide <canvas> and keep
-> EXACTLY its composition: the horizon where the light blue sky meets the green, the road exactly where the cream band
-> climbs from the left edge, between the two blocks, to the right edge, and a rocky cliff exactly filling each grey
-> block: grey layered rock seen from above at the game's tilt, broken ledges and cracks, a lighter top face and a
-> darker shadowed foot along its lower edge, filling the block to the picture's edges and never spilling out of it.
-> The meadow below the first cliff and the one above the second are open grass. Apart from the cliffs, paint nothing
-> that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its
-> own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
-> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
-> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
-> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the
-> canvas and the two reference pictures first. Do not edit any other file.
-
-### The Highlands 2, The Crossroads
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-2.jpg: fresh bright
-> upland green grass in bands, a grey flagstone road with a darker edge, purple heather tufts and a few small stones,
-> blue-grey mountains behind the horizon under a pale cloudy sky. Paint it over the guide <canvas> and keep EXACTLY
-> its composition: the horizon where the light blue sky meets the green, the roads exactly where the cream bands
-> cross, from the left edge to the right edge and from the lookout at the top end down to the bottom edge, and a rocky
-> cliff exactly filling each grey block: grey layered rock seen from above at the game's tilt, broken ledges and
-> cracks, a lighter top face and a darker shadowed foot along its lower edge, filling the block to the picture's edges
-> and never spilling out of it. The four cliffs are rocky tors filling the corners. Apart from the cliffs, paint
-> nothing that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game
-> draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its
-> gates: paint plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain
-> ground there, no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no
-> text. Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one
-> picture. Look at the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Highlands 3, The Bull's Corner
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
-> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
-> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-3.jpg: dry golden-tan
-> pasture grass in bands, a pale sandy dirt road with a darker edge, a few dry grass tufts and pebbles, snow-capped
-> grey mountains behind the horizon under a pale sky. Paint it over the guide <canvas> and keep EXACTLY its
-> composition: the horizon where the light blue sky meets the ground, the road exactly where the cream band runs from
-> the left edge along the top and turns down to the bottom edge, and a rocky cliff exactly filling each grey block:
-> grey layered rock seen from above at the game's tilt, broken ledges and cracks, a lighter top face and a darker
-> shadowed foot along its lower edge, filling the block to the picture's edges and never spilling out of it. The big
-> open L of pasture round it is where the Giant Bull charges: plain open ground. Apart from the cliffs, paint nothing
-> that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its
-> own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
-> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
-> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
-> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the
-> canvas and the two reference pictures first. Do not edit any other file.
 ### The Outpost
 
 > Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours

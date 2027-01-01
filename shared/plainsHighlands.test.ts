@@ -46,6 +46,7 @@ import { filterStateFor, parseRoomPath, seenMonster } from "./plainsRoom";
 import { isBlocked } from "./plainsGround";
 import { isPlace } from "./world";
 import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
+import "../test/openHighlands";
 
 const LEVEL = 24;
 const fieldWith = fieldAt(LEVEL);

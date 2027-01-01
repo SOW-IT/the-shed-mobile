@@ -20,9 +20,6 @@ const seeded = (seed) => () => {
 export const STAND_IN_LOOKS = {
   beach1: { sky: ["#9fd3ef", "#cfeaf6"], far: "sea", sea: "#5aa6d6", ground: ["#f7e2a6", "#efcf8c"], road: "#c9a477", edge: "#8a6a44", ink: "#3a3a40", bits: "shore" },
   beach2: { sky: ["#f49a86", "#fbc9a0"], far: "sea", sea: "#4f9bc8", ground: ["#f6ab9b", "#e98f80"], road: "#c98176", edge: "#8e4f4a", ink: "#463238", bits: "shore" },
-  highlands1: { sky: ["#dbe9f2", "#eef3f2"], far: "hills", hills: ["#8fbf6a", "#6fa457"], ground: ["#a9c867", "#93b558"], road: "#e2b47c", edge: "#9a7047", ink: "#33402f", bits: "heath" },
-  highlands2: { sky: ["#dfe6ea", "#eef1ef"], far: "hills", hills: ["#8ea3ad", "#71899a"], ground: ["#a6c965", "#90b456"], road: "#a8a6a0", edge: "#6d6b66", ink: "#33402f", bits: "heath" },
-  highlands3: { sky: ["#e3e8ea", "#f0efe8"], far: "peaks", hills: ["#90a1b2", "#71839a"], ground: ["#d7aa63", "#c4954f"], road: "#e8bf88", edge: "#9a7047", ink: "#3d3a32", bits: "dry" },
   outpost: { sky: ["#e3f0f5", "#c4e0ec"], far: "hills", hills: ["#86b864", "#6ea154"], ground: ["#9fcd68", "#8fbf5b"], road: "#e2b36d", edge: "#8d6838", ink: "#3d3a2c", bits: "meadow" },
   mountains1: { sky: ["#e2e8ee", "#f3f5f7"], far: "peaks", hills: ["#a9b7a6", "#93a493"], ground: ["#c5d0bb", "#b8c5ae"], road: "#dacdc7", edge: "#8a8f88", ink: "#3c4046", bits: "alpine" },
   mountains2: { sky: ["#e2e7ee", "#f2f4f7"], far: "peaks", hills: ["#aab4bd", "#8f9ba8"], ground: ["#d0d8cc", "#c3ccbf"], road: "#e3dcd8", edge: "#949aa0", ink: "#3c4046", bits: "alpine" },
@@ -83,12 +80,10 @@ const bit = (kind, x, y, random, ink) => {
     return `<path d="M${n(x - 5)} ${n(y)} l3 -8 M${n(x)} ${n(y)} l0 -10 M${n(x + 5)} ${n(y)} l-3 -8" stroke="${kind === "snowy" ? "#aab3bd" : "#7d9278"}" stroke-width="2" stroke-linecap="round"/>`;
   }
   if (kind === "meadow" && random() < 0.3) return `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${random() < 0.5 ? "#fff7e8" : "#f3a0b8"}" stroke="${ink}" stroke-width="1"/>`;
-  if (kind === "heath" || kind === "dry") {
+  if (kind === "dry") {
     const r = random();
-    if (kind === "heath" && r < 0.25) return `<circle cx="${n(x)}" cy="${n(y - 6)}" r="4" fill="${random() < 0.5 ? "#f6d04d" : "#f7f1ea"}" stroke="${ink}" stroke-width="1"/><path d="M${n(x)} ${n(y - 2)} v6" stroke="#4f7a4f" stroke-width="2"/>`;
     if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="7" ry="4" fill="#a7a39b" stroke="${ink}" stroke-width="1.2"/>`;
-    if (kind === "heath" && r < 0.6) return `<path d="M${n(x - 8)} ${n(y)} l4 -8 2 6 2 -9 2 9 2 -6 4 8 Z" fill="#9a5f86" stroke="${ink}" stroke-width="1"/>`;
-    return `<path d="M${n(x - 5)} ${n(y)} l3 -9 M${n(x)} ${n(y)} l0 -11 M${n(x + 5)} ${n(y)} l-3 -9" stroke="${kind === "dry" ? "#a7763d" : "#5f8a45"}" stroke-width="2" stroke-linecap="round"/>`;
+    return `<path d="M${n(x - 5)} ${n(y)} l3 -9 M${n(x)} ${n(y)} l0 -11 M${n(x + 5)} ${n(y)} l-3 -9" stroke="#a7763d" stroke-width="2" stroke-linecap="round"/>`;
   }
   return `<path d="M${n(x - 5)} ${n(y)} l3 -9 M${n(x)} ${n(y)} l0 -11 M${n(x + 5)} ${n(y)} l-3 -9" stroke="#4f7a4f" stroke-width="2" stroke-linecap="round"/>`;
 };
