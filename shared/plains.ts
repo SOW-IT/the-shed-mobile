@@ -3630,8 +3630,13 @@ const LONG_SHORE = drawnLayout({
   outline: [[0, 2.4], [0.5, 0], [5.3, 0], [7.7, 0.5], [9.1, 2.3], [10.1, 4.8], [12.2, 6.3], [15.3, 6.3], [17.2, 4.9], [18.2, 2.5], [19.9, 0.6], [22.4, 0], [28.8, 0], [31.7, 0.8], [34.1, 2.5], [35.8, 3.1], [37, 3.5], [37, 8.4], [35.7, 8.9], [35, 10.7], [32.7, 12.2], [30, 11.8], [28.4, 10], [26.7, 7.9], [24.1, 7.3], [21.7, 8.2], [20.6, 10.2], [19, 12.5], [16.2, 13.6], [13.3, 12.6], [10.9, 11.3], [8.2, 11.6], [5.1, 12.3], [2.5, 11.3], [1.4, 8.8], [1.9, 5.7], [1.3, 3.9]],
   curves: [[[22.3, 9.2], [22, 8], [22.8, 7.1], [24.4, 6.3], [26.2, 6.6], [27.3, 7.9], [27.2, 9.2], [25.9, 10.1], [23.6, 10.2]]],
 });
-/** The inlet, above and below the 5-unit bridge to the islet. */
-const SANDBAR = drawnLayout({ round: 2, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
+const SANDBAR = drawnLayout({
+  round: 3,
+  w: 36,
+  d: 14,
+  crowd: 1.02,
+  outline: [[0, 2.2], [2, 0.7], [5, 0], [9, 0], [11.4, 1.5], [11.7, 4], [11.2, 5.8], [12.6, 7], [15.4, 6.8], [18, 5.9], [20, 6.1], [21.4, 5.3], [21.7, 3], [23.4, 0.9], [26.4, 0], [30.8, 0], [33.9, 1.7], [35.2, 3.7], [33.9, 5.8], [35, 8.1], [33.2, 10.9], [29.6, 12], [26.2, 11.2], [24.2, 10.8], [22.8, 12.1], [19.9, 13.5], [17.5, 12.9], [14.8, 14], [11.9, 13.1], [9, 11.5], [7.2, 9.1], [5.3, 7.8], [2.4, 8.2], [0, 7.4]],
+});
 /**
  * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
  * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
@@ -3844,10 +3849,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: SANDBAR.layout,
     recommended: [15, 16],
     monsters: ["ribboned-pig", "ribboned-pig", "lobster"],
-    start: SANDBAR.at(2.5, 5),
-    portals: [{ to: "beach1", ...SANDBAR.at(0.8, 5), side: "W", title: "The Beach 1" }],
-    signpost: { ...SANDBAR.at(3.6, 2.8), quests: "beach2" },
-    trees: fieldTrees("beach2", ["palm"], [[-12, -2.2], [13.4, -4.4], [0.8, -1.6], [-5.6, -2.4], [-2, -4.4]]),
+    start: SANDBAR.at(2.6, 4.8),
+    portals: [{ to: "beach1", ...SANDBAR.at(0.8, 4.8), side: "W", title: "The Beach 1" }],
+    signpost: { ...SANDBAR.at(4.2, 2.4), quests: "beach2" },
+    trees: fieldTrees("beach2", ["palm"], [[-9.8, -4.4], [-3.1, 2.4], [7.6, -3.6], [12.2, -4.1], [11.4, 0.3]]),
     maxKillsPerMinute: 20,
   },
   highlands1: {

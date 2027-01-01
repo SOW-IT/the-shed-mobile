@@ -151,7 +151,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   c.drawImage(ground, 0, 0);
   const painted = kinds && c.getImageData(0, 0, w, h).data;
   const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
-  const sea = region === "beach" ? shadows.blocks.find((block) => block.shape === "outline") : undefined;
+  const sea = shadows.blocks.find((block, i) => block.shape === "outline" && kinds[i] === "water");
   const x = (v) => (v - art.minX) * w / (art.maxX - art.minX);
   const y = (v) => (v - art.minZ) * h / (art.maxZ - art.minZ);
   const unit = w / (art.maxX - art.minX);
@@ -188,7 +188,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
       }
     }
     c.putImageData(pixels, 0, 0);
-    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: sea ? [...landmarks, sea] : landmarks });
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: sea ? [...landmarks, sea] : landmarks, least: sea ? 0.7 : 0 });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {
@@ -351,7 +351,6 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   if (trails) globalThis.paintTrails({ c, region, map, ...trails, kinds, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, kinds, x, y, unit, deep });
   if (sea) globalThis.paintGlints({ c, w, h, painted, sea, from: y(horizonZ - 1.2), x, y, unit, deep, seed: place });
-  else if (region === "beach") globalThis.paintSea({ c, w, shore: y(horizonZ), deep, unit, seed: place });
   const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));
   if (ponds.length > 0) globalThis.paintPonds({ c, ponds, x, y, unit, deep, seed: place });
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });

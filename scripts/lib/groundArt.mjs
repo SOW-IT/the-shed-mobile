@@ -4,7 +4,7 @@ const SNOW = { grain: "drifts", patch: 7, warm: "#fff6e8", cool: "#7f9ad8" };
 const DRY = { grain: "blades", patch: 9, warm: "#ffdf96", cool: "#6a5a6e" };
 
 export const GROUNDS = { plains: MEADOW, forest: MEADOW, highlands: MEADOW, terraces: MEADOW, outpost: MEADOW, ruins: DRY, beach: SAND, desert: SAND, mountains: SNOW };
-export const PONDS = ["beach1", "desert1"];
+export const PONDS = ["desert1"];
 
 export function installGroundArt() {
   const hold = (v) => Math.min(1, Math.max(0, v));
@@ -141,7 +141,7 @@ export function installGroundArt() {
     c.restore();
   };
 
-  globalThis.keepPetals = ({ c, w, h, painted, horizon, landmarks, x, y }) => {
+  globalThis.keepPetals = ({ c, w, h, painted, horizon, landmarks, x, y, least = 0 }) => {
     const KEPT = 0.78;
     const inLandmark = curveMask(w, h, landmarks, x, y);
     const lit = c.getImageData(0, 0, w, h);
@@ -152,7 +152,7 @@ export function installGroundArt() {
       const blue = smooth(4, 30, b - g) * smooth(150, 200, b);
       const brook = smooth(18, 46, b - r) * smooth(190, 215, g);
       const white = smooth(228, 244, Math.min(r, g, b));
-      const keep = KEPT * Math.max(red, yellow, blue, brook, white, inLandmark?.[i + 3] ? 0.8 : 0);
+      const keep = KEPT * Math.max(least, red, yellow, blue, brook, white, inLandmark?.[i + 3] ? 0.8 : 0);
       for (let k = 0; k < 3; k++) lit.data[i + k] += (painted[i + k] - lit.data[i + k]) * keep;
     }
     c.putImageData(lit, 0, 0);
@@ -234,24 +234,6 @@ export function installGroundArt() {
       c.beginPath();
       c.ellipse(a, b, size * 1.9, 0.9, 0, 0, Math.PI * 2);
       c.ellipse(a, b, 0.9, size * 1.3, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-  };
-
-  globalThis.paintSea = ({ c, w, shore, deep, unit, seed }) => {
-    let turn = seed * 6151 + 3;
-    const random = () => ((turn = (Math.imul(turn, 1664525) + 1013904223) >>> 0) / 4294967296);
-    const wide = deep * 0.72;
-    const sheen = c.createLinearGradient(0, shore - wide, 0, shore);
-    for (const [at, colour] of [[0, "#fff8e0b0"], [0.3, "#fff8e044"], [0.65, "#0b5f8a30"], [1, "#e8fff866"]]) sheen.addColorStop(at, colour);
-    c.fillStyle = sheen;
-    c.fillRect(0, shore - wide, w, wide);
-    for (let i = 0; i < w / 7; i++) {
-      const near = random();
-      const long = unit * (0.05 + 0.22 * near);
-      c.fillStyle = `rgba(255,255,240,${0.25 + 0.5 * random()})`;
-      c.beginPath();
-      c.ellipse(random() * w, shore - wide * (0.94 - 0.86 * near), long, 0.6 + near, 0, 0, Math.PI * 2);
       c.fill();
     }
   };
