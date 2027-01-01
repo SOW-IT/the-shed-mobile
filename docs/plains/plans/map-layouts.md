@@ -24,6 +24,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
 | [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
 | [caverns.png](map-layouts/caverns.png) | The Caverns 1 to 4 and The Lantern Camp, added when they were redrawn |
+| [cloudtop.png](map-layouts/cloudtop.png) | The Cloudtop 1 to 3, added when they were redrawn |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
@@ -172,6 +173,15 @@ were redrawn on curves:
 | The Caverns 2 | The Burrows | 35 × 21 | 122% | E The Lantern Camp, W The Caverns 3, N The Desert 2 | Three chambers round two fangs of rock, the moles' mine in the back wall | |
 | The Caverns 3 | The Crystal Ring | 31 × 21.8 | 118% | E The Caverns 2, W The Caverns 4 | A ring round The Geode, open at one end | |
 | The Caverns 4 | The Spider's Hollow | 34 × 20 | 125% | E The Caverns 3 | An arch over a black chasm, then a round hollow under a great web | Crystal Spider, in the hollow |
+
+The Cloudtop (24 and 29 Dec 2026) began in a plan of its own (`cloudtop.md`) and joined these drawings when it was redrawn on
+curves:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Cloudtop 1 | The Moorings | 35 × 20.3 | 134% | S The Metro 3, N The Cloudtop 2 | Four arms of cloud with a bay of sky between each two, an airship moored in the north one, a hole by the road | |
+| The Cloudtop 2 | The Whale's Bay | 32 × 21.2 | 109% | S The Cloudtop 1, N The Cloudtop 3 | A claw round one great bay with a whale in it, a ring round a hole in the west | |
+| The Cloudtop 3 | The Storm's Eye | 32 × 22.5 | 133% | S The Cloudtop 2 | A star round the eye of the storm, a shut castle behind its north edge | |
 
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 

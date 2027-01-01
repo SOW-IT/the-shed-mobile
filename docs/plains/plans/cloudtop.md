@@ -3,6 +3,9 @@
 Asked for on 24 Dec 2026: "work on a new map and 4th layer of skills new lvl 70". The skills are in
 `skills-masteries.md`; this is the map. Nobody was asked about the choices below, so each is open to change.
 
+**Redrawn on curves, 2 Jan 2027** (`feat/plains-redraw-cloudtop`): the sizes, holes and art below are the first ones. Today's are
+in `map-layouts/layouts.mjs` and DESIGN.md, "The Cloudtop redrawn on curves".
+
 ## Picked
 
 1. **Lv. 70 to 75, with the cap left at 75.** Only The Metro 3 and 4 cover those levels, so everyone up there hunts the
@@ -42,8 +45,8 @@ Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible f
 - **The line**: The Metro 3's new stairs on its south platform, between the two rows of carriages, lead up to The
   Cloudtop 1's gate at the bottom of the cloud. Its new north gate leads to The Cloudtop 2, whose north gate leads to
   The Cloudtop 3. The Mountains 1's gate up is gone.
-- **No way through is under 5 units** on any of the three, and their pictures are drawn from the room's own holes
-  (`scripts/plains-cloudtop-art.mjs`).
+- **No way through is under 5 units** on any of the three, and their pictures were drawn from the room's own holes
+  by a script, until they were painted.
 - **Quests**: three a map. The five from when it was one map keep their ids. Each asks for its old number of the two
   kinds still on its new map and none of the third: Counting sheep, Head in the clouds and Silver lining on The Cloudtop
   2, Storm in a teacup and Steal their thunder on The Cloudtop 3. Jelly legs, Walking on air and Cloud nine are new on
