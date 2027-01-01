@@ -63,16 +63,16 @@ const walkUntil = async (page, map, to, there) => {
   }
   return false;
 };
-/** With no key held, waits until the fighter has stopped going sideways: on a slow machine a walk ends well after its keys are let go. */
-const settled = async (page) => {
-  await page.evaluate(() => { window.stoodAt = null; });
-  await page.waitForFunction((ms) => {
-    const now = performance.now();
-    const { x } = window.walkMe;
-    if (!window.stoodAt || Math.abs(window.stoodAt.x - x) > 0.01) window.stoodAt = { x, since: now };
-    return now - window.stoodAt.since >= ms;
-  }, STILL_MS);
-  return me(page);
+const settled = async (page, offMiddle) => {
+  let stood = { off: Infinity, since: 0 };
+  let at = await me(page);
+  while (stood.off === Infinity || Date.now() - stood.since < STILL_MS) {
+    at = await me(page);
+    const off = offMiddle(at);
+    if (Math.abs(stood.off - off) > 0.01) stood = { off, since: Date.now() };
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+  return at;
 };
 /** With no key held, waits until the stream has carried the fighter DRIFT.far downhill, and says how long that took. */
 const carriedDown = async (page, offMiddle) => {
@@ -99,7 +99,7 @@ const intoTheStream = async (page, map) => {
   const wade = async () => {
     for (let go = 0; go < WADES; go++) {
       if (!(await walkUntil(page, map, to, (p) => Math.abs(offMiddle(p)) < 0.6 && p.z <= to.z + 0.4))) return false;
-      if (inIt(await settled(page))) return true;
+      if (inIt(await settled(page, offMiddle))) return true;
     }
     return false;
   };

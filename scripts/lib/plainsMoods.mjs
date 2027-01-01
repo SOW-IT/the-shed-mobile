@@ -243,7 +243,7 @@ export const LOOKS = {
   goldenEvening: {
     prefix: "terraces3-",
     fields: { "field-terraces-3": {} },
-    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.17, dim: 1, quiet: 0.2, haze: 0.3, ramp: ["#33285e", "#c4784a", "#ffdf9c"], air: "#f2a583", warm: "#ffb45c", keep: 0.12, from: 0.16, bend: 1.3, rich: 1.3, sunny: ["rgba(255,176,84,0.8)", "rgba(74,28,110,0.55)"] },
+    ground: { warmFrom: 0, gateFrom: 256, ice: 0.7, own: true, grade: 0.25, dim: 1, quiet: 0.2, haze: 0.3, ramp: ["#33285e", "#d98b48", "#ffe2a0"], air: "#f2a583", warm: "#ffb45c", keep: 0.12, from: 0.16, bend: 1.3, rich: 1.3, sunny: ["rgba(255,176,84,0.8)", "rgba(74,28,110,0.55)"] },
     pools: { gates: 0.25, lamps: [{ reach: 2.6, colour: "#ff8a1c", share: 0.3 }, { reach: 1.5, colour: "#ffb84c", share: 0.25 }] },
     sprite: { rim: 0.95, cool: 0.3, shade: "#6a4788", sun: "#ffc46e" },
     standing: ["drum-panda", "tile-gecko", "paper-parasol"],

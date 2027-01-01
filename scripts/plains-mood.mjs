@@ -378,7 +378,7 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   const { kind } = LAYOUTS.find(({ id }) => id === map)?.outline ?? {};
   const kept = WALLS_KEPT[kind];
   const shore = kept ? blocks.find(({ shape }) => shape === "outline") : undefined;
-  const sea = shore ? { kept, leaves: kind === "palisade" || map === "terraces4", units: SEA_UNITS, path: curveShape().path(shore, (x) => ((x - art.minX) / wide) * SEA_UNITS, (z) => ((z - art.minZ) / deep) * SEA_UNITS) } : null;
+  const sea = shore ? { kept, leaves: kind === "palisade" || ["terraces3", "terraces4"].includes(map), units: SEA_UNITS, path: curveShape().path(shore, (x) => ((x - art.minX) / wide) * SEA_UNITS, (z) => ((z - art.minZ) / deep) * SEA_UNITS) } : null;
   return { pools, sea, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
