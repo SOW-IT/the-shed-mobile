@@ -8,7 +8,6 @@ import { kindsOf, layoutOf } from "./drawnMap.mjs";
 import { guideSvg } from "./plainsFieldGuide.mjs";
 import { STAND_IN_LOOKS, standInSvg } from "./plainsFieldStandIn.mjs";
 import { headFor, pathTo } from "./plainsWalk.mjs";
-import { trailSites } from "./trailArt.mjs";
 
 const { layout, at } = CURVED;
 const { inside, path } = curveShape();
@@ -55,15 +54,9 @@ describe("a curved map in the picture tools and the web checks", () => {
   test("the guide and the stand-in draw every shape", () => {
     const { svg } = guideSvg(spec, CURVED_DRAWING);
     expect(svg.match(/stroke-width="3" stroke-linejoin="round"/g)).toHaveLength(6);
-    const standIn = standInSvg(spec, CURVED_DRAWING, STAND_IN_LOOKS.forest1).svg;
+    const standIn = standInSvg(spec, CURVED_DRAWING, STAND_IN_LOOKS.ruins1).svg;
     expect(standIn.match(/<clipPath id="curve/g)).toHaveLength(6);
     expect(standIn).not.toContain("NaN");
-  });
-
-  test("ground details keep off the shapes", () => {
-    const { sites } = trailSites("curved", spec);
-    expect(sites.length).toBeGreaterThan(30);
-    for (const site of sites) expect(isClearBy(layout, site, 1.2)).toBe(true);
   });
 
   test("a web check's fighter finds its way between the gates", () => {

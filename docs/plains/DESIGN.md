@@ -4967,3 +4967,18 @@ The first area on curved ground. Each map is one `outline` of hedge bank and one
 - The guide paints the outline first, so a shape that leans on it shows whole. On a curved map the light keeps the
   colours of painted flowers, leaves, brooks and landmarks (`keepPetals` in `scripts/lib/groundArt.mjs`): under the
   meadow's light they turned grey. Painted hedges bring their own shade, so only landmarks can take the bake's.
+
+## The Forest redrawn on curves (1 Jan 2027, `feat/plains-redraw-forest`)
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Forest 1 | 35 by 20 | Three round clearings that meet at a stream | A giant fallen log the stream runs out from under | West to east 28.8, 32.3; west to the Beach 18.1, 22.2; east to the Beach 18.1, 18.3 |
+| The Forest 2 | 35 by 17.5 | An S round two thickets, with a ford between them | A cluster of giant toadstools on the second thicket | 31.2, 33.3 |
+| The Forest 3 | 29 by 24 | A ring round the tree, a wide ground north of it, a cove each side of an eastern headland | The Great Tree, nearly three times the ground it stood on before, crown and all | 13.8, 16.3 |
+
+- The Forest 1's gate to the Beach stays on the south side, a little east of the middle.
+- No map holds more monsters than before at any party size, and a monster is as near you as the pace rule wants.
+- The streams are paint, a few inches deep: they don't slow or push anyone.
+- A curved map's painting brings its own walls and ground details, so the light draws no twigs, shells or tree trunks over
+  it, and keeps the tan of the forest's roads, which its green light had taken (`woods` in `keepPetals`).
+- Tests that used The Forest 1 only as open ground put the old rectangles back with `import "../test/openForest"`.

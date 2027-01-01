@@ -1,3 +1,4 @@
+import "../test/openForest";
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, isBossKind, lockOn, MONSTERS, newField, newFighter, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import { BEAM } from "./plainsUltimates";

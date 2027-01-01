@@ -1,3 +1,4 @@
+import "../test/openForest";
 // The rest of the Mage's upgrades (Daniel, 8 Dec 2026; docs/plains/DESIGN.md
 // "Plan: upgrades"): Warp and Nova Step from Blink, Sanctuary and Guardian
 // Light from Group Heal. The tree, choosing and saving are in
