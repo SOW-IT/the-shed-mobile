@@ -33,7 +33,7 @@ import {
   type QuestId,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
-import type { Block } from "./plainsLayout";
+import { narrowWays } from "../test/plainsMapShape";
 
 const T0 = 50_000;
 const LINE = ["cloudtop", "cloudtop2", "cloudtop3"] as const;
@@ -45,11 +45,6 @@ const OLD_GOALS: Record<string, Partial<Record<MonsterKind, number>>> = {
   "silver-lining": { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 },
   "storm-in-a-teacup": { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 },
   "steal-their-thunder": { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 },
-};
-
-const edgePoints = (block: Block, w: number) => {
-  if (block.shape !== "oval") return [];
-  return Array.from({ length: 360 }, (_, i) => ({ x: block.x + Math.cos((i / 180) * Math.PI) * block.rx, z: block.z + Math.sin((i / 180) * Math.PI) * block.rz })).filter((p) => Math.abs(p.x) <= w);
 };
 
 describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
@@ -155,42 +150,36 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     }
   });
 
-  test("The Cloudtop 1 keeps its figure of eight round two holes, its corners cut off by sky", () => {
-    const { layout } = PLAINS.cloudtop;
-    expect(layout.blocks).toHaveLength(6);
-    for (const x of [-6.5, 6.5]) expect(isBlocked(layout, { x, z: 1.6 })).toBe(true);
+  const at = (map: (typeof LINE)[number], x: number, z: number) => {
+    const { edges } = PLAINS[map].layout;
+    return { x: x + edges.minX, z: z + edges.minZ };
+  };
+  const open = (map: (typeof LINE)[number], ...spots: [number, number][]) => spots.map(([x, z]) => !isBlocked(PLAINS[map].layout, at(map, x, z)));
+
+  test.each(LINE)("%s is one island with one hole in it, its corners cut off by sky", (map) => {
+    const { layout } = PLAINS[map];
+    expect(layout.blocks.map(({ shape }) => shape)).toEqual(["curve", "outline"]);
     const { minX, maxX, minZ, maxZ } = layout.edges;
     for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) expect(isBlocked(layout, { x, z })).toBe(true);
-    expect(isBlocked(layout, { x: 0, z: 1.6 })).toBe(false);
   });
 
-  test("The Cloudtop 2 is a ring round one great hole, bitten into from both sides; The Cloudtop 3 steps between three small holes", () => {
-    const ring = PLAINS.cloudtop2.layout;
-    expect(ring.blocks).toHaveLength(7);
-    expect([isBlocked(ring, { x: 0, z: 2 }), isBlocked(ring, { x: -15.5, z: 2 }), isBlocked(ring, { x: 15.5, z: 2 })]).toEqual([true, true, true]);
-    expect([isBlocked(ring, { x: 0, z: -5.5 }), isBlocked(ring, { x: 0, z: 9.5 }), isBlocked(ring, { x: -9.4, z: 2 }), isBlocked(ring, { x: 9.4, z: 2 })]).toEqual([false, false, false, false]);
-    const steps = PLAINS.cloudtop3.layout;
-    expect(steps.blocks).toHaveLength(7);
-    expect([isBlocked(steps, { x: -7, z: 6.8 }), isBlocked(steps, { x: 7, z: 6.8 }), isBlocked(steps, { x: 0, z: -0.7 })]).toEqual([true, true, true]);
-    expect([isBlocked(steps, { x: 0, z: 6.8 }), isBlocked(steps, { x: -7, z: -0.7 }), isBlocked(steps, { x: 7, z: -0.7 })]).toEqual([false, false, false]);
+  test("The Cloudtop 1 has four arms, a bay of sky between each two, and its hole by the road", () => {
+    expect(open("cloudtop", [5, 4], [30, 4], [5, 16], [30, 16], [17.5, 9])).toEqual([true, true, true, true, true]);
+    expect(open("cloudtop", [15.5, 4], [1.5, 10], [34, 10], [9.5, 19.5], [19.9, 12.8])).toEqual([false, false, false, false, false]);
+  });
+
+  test("The Cloudtop 2 is a claw round one great bay, with a ring round a hole in its west", () => {
+    expect(open("cloudtop2", [28, 4], [28, 17.5], [14.5, 10.5], [4, 10.5], [9.4, 6], [9.4, 15])).toEqual([true, true, true, true, true, true]);
+    expect(open("cloudtop2", [20, 10.5], [26, 10.5], [31.5, 10.5], [9.4, 10.6])).toEqual([false, false, false, false]);
+  });
+
+  test("The Cloudtop 3 is a star round the eye of the storm", () => {
+    expect(open("cloudtop3", [5.5, 4.5], [26.5, 4.5], [5, 18], [27, 18], [16, 7], [16, 17.5], [10, 12], [22, 12])).toEqual([true, true, true, true, true, true, true, true]);
+    expect(open("cloudtop3", [16, 2], [3, 11], [29, 11], [16, 12.2])).toEqual([false, false, false, false]);
   });
 
   test.each(LINE)("%s: no way through is narrower than 5 units, between two holes or a hole and the edge (map-layouts.md)", (map) => {
-    const { blocks, edges } = PLAINS[map].layout;
-    const w = Math.max(-edges.minX, edges.maxX);
-    const inside = (block: Block, p: { x: number; z: number }) => block.shape === "oval" && ((p.x - block.x) / block.rx) ** 2 + ((p.z - block.z) / block.rz) ** 2 < 1;
-    const onGround = (p: { x: number; z: number }) => p.x >= edges.minX && p.x <= edges.maxX && p.z >= edges.minZ && p.z <= edges.maxZ;
-    const rims = blocks.map((block) => edgePoints(block, w).filter(onGround));
-    for (let a = 0; a < blocks.length; a++) {
-      for (let b = a + 1; b < blocks.length; b++) {
-        if (rims[a].some((p) => inside(blocks[b], p))) continue;
-        const gap = rims[a].reduce((least, p) => rims[b].reduce((near, q) => Math.min(near, Math.hypot(p.x - q.x, p.z - q.z)), least), Infinity);
-        expect(gap, `${map} holes ${a} and ${b}`).toBeGreaterThanOrEqual(5);
-      }
-      for (const gap of [Math.min(...rims[a].map((p) => p.x - edges.minX)), Math.min(...rims[a].map((p) => edges.maxX - p.x)), Math.min(...rims[a].map((p) => p.z - edges.minZ)), Math.min(...rims[a].map((p) => edges.maxZ - p.z))]) {
-        if (gap > 0.05) expect(gap, `${map} hole ${a} and its edge`).toBeGreaterThanOrEqual(5);
-      }
-    }
+    expect(narrowWays(PLAINS[map].layout, 5)).toEqual([]);
   });
 
   test.each(LINE)("%s: its start, signpost and gates stand on open cloud, clear of the holes", (map) => {

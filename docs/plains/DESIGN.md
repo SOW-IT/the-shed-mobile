@@ -5254,6 +5254,27 @@ each map. Each map has its own tiles: green, blue, striped brick, and burgundy w
   all bricked up or shuttered, so none looks like a way out.
 - **Older apps** hold the old walls. They are asked to update before they go in (`round` 3, 3, 2 and 4).
 
+## The Cloudtop redrawn on curves (2 Jan 2027, `feat/plains-redraw-cloudtop`)
+
+Three islands of cloud. The wall is the drop, an `outline` of kind `sky`, and so is each hole.
+
+- **How an edge reads:** a thick rim of lit cumulus outside the line, a blue line at its foot, the cloud's shaded underside hanging
+  below every south edge, and deep blue sea with small islands far down. The floor is flat and pale. Soft cloud you wade through
+  (`snow`) is a low white drift on the floor with no dark outline.
+- **The outline is scalloped** in billows 3 to 5 units long and half a unit deep, so it looks like cloud and you still slide along it.
+- **Landmarks** hang in the sky outside the ground, so none needs a wall of its own: the moored airship (The Cloudtop 1), the whale
+  of cloud (2), the shut castle gate (3). Nobody can go through that gate: it is paint behind the rim.
+- **Light:** `cloudAfterglow` still grades the floor. The rim, the landmarks and the sky keep 90% of their painted colours
+  (`WALLS_KEPT.sky`), in the holes too. There is no fence up here, so the sky starts at the rim's foot and not 0.8 behind it. The
+  Cloudtop 3 is painted darker, as the storm.
+- **The strip under the map** is the colour of the shaded cloud, one a map (`plainsEdges`).
+- **Monsters:** as many as before at every party size or fewer, 8, 7 and 8 for one person. `crowd` is 1.17, 1.35 and 1.18
+  (was 1.95, 1.5 and 1.4), as there is more ground. For two people the nearest is 1.02, 1.08 and 0.99 times as far as in The
+  Plains 1 (was 0.98, 1.03 and 1.01).
+- **Gate walks:** The Cloudtop 1 18.7 to 19.9 units, The Cloudtop 2 23.1 to 21.1. The Cloudtop 3 has one gate.
+- **Older apps** hold the old walls. They are asked to update before they go in (`round` 2 for all three).
+- `plains-cloudtop-art.mjs`, which drew the old fields, is gone.
+
 ## The dungeons redrawn on curves (2 Jan 2027, `feat/plains-redraw-dungeons`)
 
 Three maps, each a sheet of separate rooms. Monsters, waves, health, rewards and levels are as they were.

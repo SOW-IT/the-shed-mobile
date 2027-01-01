@@ -683,3 +683,42 @@ The camp's floor, edited:
 > 2. The folded pink cave wall on both sides of each of those two bays comes down to meet the floor in a smooth curve, exactly as it does now round the lantern pillar.
 > 3. Remove the small loose pebbles on the floor.
 > 4. The moss is a little greyer and lower, flat on the stone.
+
+### The Cloudtop 1 to 3, on curves (2 Jan 2027)
+
+One call a map over a canvas drawn by script, and the first good canvas gave the picture that shipped. What the canvas needed:
+
+- A rim of even balls came back as a string of pearls. Puffs of very different sizes, drawn as one shape with one outline, came back
+  as cumulus.
+- A strong blue floor with wavy lines came back as water. A pale floor with a few flat tufts, and the words "It is NOT water", came
+  back as cloud.
+- Beams of light over the floor came back as grey bands. Leave light to the game.
+
+The picture's north edge was then stretched down by 31 px, sky and rim with it, where the ground touches the back of the map, so the
+rim stands where you stop. The Cloudtop 3 was darkened by 15% afterwards, all but its white drifts and its gold.
+
+The Cloudtop 1, the whole prompt:
+
+> The first picture is a half finished background for a cute 2D hunting game, seen from above at a tilt: a walkable island of cloud, floating very high in the open sky. All of it is still flat vector placeholder art. Finish it as rich hand-painted storybook scenery with thin dark blue outlines on the solid things, soft airbrushed shading and real depth. The second picture only shows the brush and the finish wanted. Nothing of its layout, plants, stones or colours is wanted: the layout and the colours come from the first picture alone.
+> Repaint these:
+> 1. The white band along the edge of the cloud is its billowing RIM of cumulus cloud. Keep its silhouette and its width. Give it the soft volume of a real painted cumulus: big rounded billows that melt into one another, brilliant warm white where the light from the upper left falls on their tops, cool lavender blue in the folds, soft curled wisps, a faint peach glow here and there. One continuous mass of cloud. No balls, no beads, no pearls, no even row of anything. Its inner foot ends EXACTLY on the thin blue line where the floor begins: no puff lies on the floor.
+> 2. The darker blue shapes hanging under the cloud become its shaded UNDERSIDE: deep soft folds of cloud in lavender and slate blue, big masses that taper downward and melt into thin torn wisps, clearly darker than the rim, so the cloud looks thick and heavy and you feel the drop below it.
+> 3. Beyond the cloud and through the hole in it is OPEN SKY, seen from a great height: far, far below a calm blue sea with tiny green islands with pale beaches, small drifting white clouds in between, faint sun glitter. At the top of the picture a band of violet blue dusk with small stars and a rosy glow along the far horizon, distant towers of cloud. Hazy, soft, a little out of focus, no outlines, much deeper in colour than the floor, so nobody would ever try to walk there.
+> 4. The floor is firm packed CLOUD, in exactly the same very pale powder blue and pale lavender as in the first picture: flat and smooth like fresh snow in soft shade, with faint feathery tufts and gentle mounds of cloud, calm and low in contrast. It is NOT water: no waves, no ripples, no reflections, no stronger blue. It stays far paler than the sky and the sea. Nothing stands on it: no balls of cloud, no rocks, no walls, no steps. No beams of light over it.
+> 5. The cream stones are a trail of flat worn slabs of pale moonstone, lying level in the cloud, of different sizes, with soft edges, a faint golden light round them. Same places.
+> 6. The bright white patches are deep SOFT CLOUD: a flat drift of loose fluffy cloud like whipped cream seen from above, feathered edges that melt into the floor, low, no outline.
+> 7. The little star flowers are low blossoms shaped like stars, in cream, pink and pale gold with slim blue-green leaves, each glowing faintly. Same places, same size. The light blue shapes are PUDDLES of rain lying flat, mirrors of the sky with a few tiny stars in them, no dark outline.
+> 8. The landmark is the AIRSHIP moored in the bay at the top: a big old striped airship in coral red and cream with a brass nose cap, red tail fins, a brass propeller, a polished wooden boat hanging under it on ropes with a brass rail and a small cabin and round windows full of warm light, two small lanterns. Its cloth is stitched and patched, softly lit from above and shaded below. Same place, same size. Two ropes go from it to two short wooden mooring posts with brass caps that stand in the rim of the cloud. It hangs in the open air: sky and sea below it.
+> 9. Behind the airship a soft RAINBOW rises from the clouds, pale and see-through.
+> Everything stays exactly where it is, to the pixel: the blue line between floor and rim, the hole, the trail, the soft patches, the landmark and the framing. No people, no animals except what is listed, no writing, no letters, no numbers, no border.
+
+The Cloudtop 2, where it differs:
+
+> 3. Beyond the cloud and through the hole in it is OPEN SKY, seen from a great height: far, far below a calm sea in soft blue and lilac with tiny green islands with pale beaches, small drifting clouds in between, faint golden glitter of the low sun. At the top of the picture a band of sunset: violet with small stars above, warm rose and peach along the far horizon, distant towers of cloud lit pink. Hazy, soft, a little out of focus, no outlines, much deeper in colour than the floor, so nobody would ever try to walk there.
+> 8. The landmark is the WHALE that swims through the sky in the bay on the right: a huge gentle whale made of cloud, its back a soft bank of cumulus billows, its side smooth pale blue, its belly cream with long grooves, one closed smiling eye, a rosy cheek, a flipper, and a wide tail. Majestic and friendly, softly lit from the upper left, shaded below, fine texture of an old story book. Same place, same size, all of it inside the bay: it hangs in the open air with sky and sea all round it, and nothing of it lies on the floor. A few curled wisps of cloud trail from its flipper and tail.
+
+The Cloudtop 3, where it differs (and its rim is "pale silver white with a cold blue edge", with a violet glow):
+
+> 3. Beyond the cloud and through the hole in it is OPEN SKY, seen from a great height: a dark blue storm seen from above: heavy banks of indigo thundercloud far below, lit from inside here and there, soft curtains of rain between them, bright thin forks of lightning where the yellow bolts are, realistic jagged branching lightning with a pale golden glow. At the top of the picture a band of deep violet evening with small stars and a thin mauve glow along the far horizon. Hazy, soft, a little out of focus, no outlines, much deeper in colour than the floor, so nobody would ever try to walk there.
+> 8. The hole in the middle is the EYE OF THE STORM: you look down into a great slow whirlpool of indigo and violet cloud, spiral bands that wind in to a brilliant pale golden light deep down in its middle, small sparks of lightning along the bands. It is clearly a deep hole.
+> 9. The landmark is the CLOUD CASTLE at the top in the middle: a fairy-tale castle of pale lavender stone that rises out of the clouds behind the rim, tall slim towers with deep blue pointed roofs and gold tips, battlements, warm light in its narrow windows, and a great arched GATE in the middle, two tall blue doors with gold bands and a round golden seal, firmly shut. Elegant, a little mysterious, softly lit from the upper left, with wisps of cloud round its foot. Same place, same size. It stands behind the rim: nothing of it lies on the floor, no steps, no bridge.

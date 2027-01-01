@@ -362,8 +362,9 @@ const TREE_SHADE = 0.75;
 const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, stardust: paintPollen, mist: paintMist, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
+const RIM_DEPTH = 0.15;
 const SEA_UNITS = 1000;
-const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, ridge: 0.6, mesa: 0.7, terrace: 0.72 };
+const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, ridge: 0.6, mesa: 0.7, terrace: 0.72, sky: 0.9 };
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
 const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] } = {}) => {
   const map = field.replace("field-", "").replaceAll("-", "");
@@ -378,8 +379,8 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   const { kind } = LAYOUTS.find(({ id }) => id === map)?.outline ?? {};
   const kept = WALLS_KEPT[kind];
   const shore = kept ? blocks.find(({ shape }) => shape === "outline") : undefined;
-  const sea = shore ? { kept, leaves: kind === "palisade" || ["terraces3", "terraces4"].includes(map), units: SEA_UNITS, path: curveShape().path(shore, (x) => ((x - art.minX) / wide) * SEA_UNITS, (z) => ((z - art.minZ) / deep) * SEA_UNITS) } : null;
-  return { pools, sea, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
+  const sea = shore ? { kept, leaves: kind === "palisade" || ["terraces3", "terraces4"].includes(map), units: SEA_UNITS, path: (kind === "sky" ? blocks : [shore]).map((block) => curveShape().path(block, (x) => ((x - art.minX) / wide) * SEA_UNITS, (z) => ((z - art.minZ) / deep) * SEA_UNITS)).join("") } : null;
+  return { pools, sea, horizon: (edgesOf(map).minZ - (kind === "sky" ? RIM_DEPTH : FENCE_DEPTH) - art.minZ) / deep };
 };
 
 for (const [name, { ground = {}, fields }] of looks)
