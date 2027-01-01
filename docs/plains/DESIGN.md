@@ -5071,3 +5071,24 @@ The sea is the wall: one `outline` of water round each map, and the white line o
 - On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts
   glints only on pixels that are painted as open water (`paintGlints` in `scripts/lib/groundArt.mjs`).
 - Plants keep 0.8 from the sea on The Beach (`plantGrows`).
+
+## The Ruins redrawn on curves (1 Jan 2027, `feat/plains-redraw-ruins`)
+
+The wall is old masonry: one `outline` of kind `wall` round each map, drawn as the rings of round towers and apses.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Ruins 1 | 31 by 18.5 | A horseshoe of round courts about the gatehouse, with an apse to the south-east | The Gatehouse: two towers and an arch shut by a portcullis | 22.3, 27.8 |
+| The Ruins 2 | 30 by 22 | Two round courts to the west that share a shrine, and one court each side of the colossus to the east | A fallen colossus: a stone king's head, arm and hand | East to south 18.0, 21.2; east to the Outpost 22.5, 28.1; south to the Outpost 16.9, 19.1 |
+| The Ruins 3 | 36 by 17 | A round antechamber, a passage under three columns, and a hall with scalloped walls | A giant's throne in the hall's north wall | One gate; the boss stands 25 from it |
+
+- No map holds more monsters than before at any party size (`crowd` 1.048, 1 and 1.088), and a monster is as near you
+  as the pace rule wants for two people: 1.09, 1.14 and 1.03 of the target.
+- The Golem King's `keep` is now a box of open ground inside his hall (13.25 by 9.5), not the map's whole east end, and
+  he stays 1.5 clear of the door only (`door: "W"` beside `doorGap`). `hall` is the whole
+  room: someone in a scallop is still in it, so he fights on and hurts them there, and gives up only past the door.
+- The arch in the gatehouse, the throne and the colossus are painted inside the wall. Only The Ruins 2's shrine is a
+  shape of its own. Puddles, moss and paving are paint.
+- The light draws no walls, mosaics or sky over The Ruins any more and keeps most of the painting's colours (`least` in
+  `keepPetals`); the haze towards the back is thinner, so the landmarks read.
+- Tests that need the old wall 1.5 thick put it back with `onWalledRuins` (`test/walledRuins.ts`).

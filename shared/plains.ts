@@ -3368,6 +3368,8 @@ type BossSpec = {
   at?: Spot;
   keep?: MapBox;
   doorGap?: number;
+  door?: GateSide;
+  hall?: MapBox;
   /** A piece of its own, on a roll of its own to the top damage dealer, beside `drops` (the Crystal Spider's Crystal helmet). */
   prize?: { item: GearId; chance: number };
 };
@@ -3977,7 +3979,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: fieldTrees("ruins3", ["pine", "round"], TREES_RUINS3),
     maxKillsPerMinute: 20,
     // It wakes at the hall's far end and keeps to the hall: the antechamber and the passage are the hunters'.
-    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27.7, 9.9), keep: { minX: THRONE_HALL.at(21, 0).x, maxX: THRONE_HALL.at(34.25, 0).x, minZ: THRONE_HALL.at(0, 5).z, maxZ: THRONE_HALL.at(0, 14.5).z }, doorGap: 1.5 },
+    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27.7, 9.9), keep: { minX: THRONE_HALL.at(21, 0).x, maxX: THRONE_HALL.at(34.25, 0).x, minZ: THRONE_HALL.at(0, 5).z, maxZ: THRONE_HALL.at(0, 14.5).z }, doorGap: 1.5, door: "W", hall: { minX: THRONE_HALL.at(19.75, 0).x, maxX: THRONE_HALL.at(36, 0).x, minZ: THRONE_HALL.at(0, 0).z, maxZ: THRONE_HALL.at(0, 17).z } },
   },
   mountains1: {
     title: "The Mountains 1",
@@ -9274,16 +9276,18 @@ const reachInBox = (from: Spot, dx: number, dz: number, reach: number, { minX, m
 const keepOf = (field: Field, m: Monster) => (isBossKind(m.kind) ? PLAINS[field.map].boss?.keep : undefined);
 const standingGroundOf = (field: Field, m: Monster): MapBox | undefined => {
   const keep = keepOf(field, m);
-  const gap = PLAINS[field.map].boss?.doorGap;
-  if (!keep || gap === undefined) return keep;
+  const { doorGap, door } = PLAINS[field.map].boss ?? {};
+  if (!keep || doorGap === undefined) return keep;
   const edges = edgesOf(field.map);
+  const gapAt = (side: GateSide, shortOfEdge: boolean) => (door === undefined ? shortOfEdge : door === side) ? doorGap : 0;
   return {
-    minX: keep.minX > edges.minX ? keep.minX + gap : keep.minX,
-    maxX: keep.maxX < edges.maxX ? keep.maxX - gap : keep.maxX,
-    minZ: keep.minZ > edges.minZ ? keep.minZ + gap : keep.minZ,
-    maxZ: keep.maxZ < edges.maxZ ? keep.maxZ - gap : keep.maxZ,
+    minX: keep.minX + gapAt("W", keep.minX > edges.minX),
+    maxX: keep.maxX - gapAt("E", keep.maxX < edges.maxX),
+    minZ: keep.minZ + gapAt("N", keep.minZ > edges.minZ),
+    maxZ: keep.maxZ - gapAt("S", keep.maxZ < edges.maxZ),
   };
 };
+const hallOf = (field: Field, m: Monster) => (isBossKind(m.kind) ? PLAINS[field.map].boss?.hall : undefined) ?? keepOf(field, m);
 const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(keep, to) : to);
 /**
  * Whether `p` is on the ground a boss keeps to (anywhere, for any other monster). Its far-reaching moves, the breath and
@@ -9294,7 +9298,7 @@ const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(
  */
 const startsOnItsGround = (kind: MoveKind) => kind === "breath" || kind === "avalanche" || kind === "leap";
 const onItsGround = (field: Field, m: Monster, p: Spot) => {
-  const keep = keepOf(field, m);
+  const keep = hallOf(field, m);
   return !keep || (p.x >= keep.minX && p.x <= keep.maxX && p.z >= keep.minZ && p.z <= keep.maxZ);
 };
 /** Out of reach of a monster on a string (the stray kite), even at the end of it. */
@@ -9324,7 +9328,7 @@ const stringLeft = (m: Monster, ux: number, uz: number) => {
 };
 /** Whoever it chases has gone out of its reach: too far off, or off the ground or the string it keeps to. */
 const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
-  const kept = inKeep(keepOf(field, m), target);
+  const kept = inKeep(hallOf(field, m), target);
   return distance > GIVE_UP_DISTANCE || kept.x !== target.x || kept.z !== target.z || beyondString(m, target);
 };
 

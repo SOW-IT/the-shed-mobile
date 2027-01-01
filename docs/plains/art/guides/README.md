@@ -224,6 +224,75 @@ drawn roughly in its place. Both maps' shore lines came back within a few pixels
 The Beach 2's halves showed a seam, so a third call was given the joined middle and asked only to repaint a soft band
 around it. The barnacles on The Beach 1's rock pool came back as eyes on the boulders and were painted out.
 
+### The Ruins, on curves (1 Jan 2027)
+
+The canvas is a richer guide than `<map>.png`: every wall is drawn as a wall, its brick face standing up where it is
+north of the ground and its flat top at the ground's edge where it is south, with outlined broken blocks, column drums
+and ivy outside it, and the landmark drawn roughly in its place. Every wall came back within 0.3 units at the first try.
+The Ruins 1 and 2 are one picture each with filler below; The Ruins 3 is painted in two halves, as The Beach is, with
+the finished left half pasted into the right half's canvas. The Ruins 1's finished field is the style picture for The
+Ruins 2, The Ruins 2's for The Ruins 3. An edit that was asked for ivy in the rubble put bushes on the grass too: only
+its rubble was kept, cut out along the layout's outline.
+
+#### Every map
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two things in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, gentle shading, lit from the upper left, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout). The place is an ancient ruined city of warm honey-coloured limestone that fell down a thousand years ago and that the forest is taking back. No stripes or ruled bands across the grass: soft irregular patches of lighter and darker dry grass.
+> What each thing in the guide is:
+> <what>
+> - everything outside the walls, the outlined stone blocks, round column drums and dark green leaves: the collapsed city, deep heaps of broken masonry. Paint it as real ruins with variety: tumbled wall corners still standing a few courses high, broken arches and window holes, fallen fluted columns lying in pieces, cracked slabs, all sunk in shadow, with ivy, ferns and thick tree roots growing through the stone. Less regular than the guide: big pieces and small ones. No open ground, no grass lawn and no path anywhere in it. It reaches right up to the horizon line, the corners and the bottom edge.
+> Flat on the ground, only inside the walls: <terrain>
+> Keep the open ground calm: details are small, flat and low, at the sides, since characters stand on it. Inside the walls nothing stands up off the ground<but>: no trees, bushes, fences, posts, loose boulders, pillars, people, animals or signs on the open ground or the road, because the game draws its own. No text, no border, no frame.
+> The bottom of the picture is filler: carry the ruins above it on down.
+
+#### The Ruins 1, The Gatehouse
+
+> - the warm strip along the top: a low golden evening sky, with the faint far silhouettes of a broken aqueduct and lone columns in haze and a low hill line, ending at the same straight horizon line.
+> - light olive green: dry mossy grass, the open ground people walk on.
+> - cream band: a worn old road of packed earth with a few sunken paving stones and soft grassy edges.
+> - the two big round towers in the middle with the arch between them: the old GATEHOUSE, the landmark of the place. Two massive round towers of limestone, the left one tall with a jagged broken top, the right one half fallen, and between them a great arch shut for ever by a rusted iron portcullis with black dark behind it, its foot blocked by fallen blocks. Thick old tree roots grip the right tower and run down its stones. Arrow slits, a worn carved lion shield over the arch. Same place, same size, same outline as in the guide.
+> - the curved walls of pale brick round the open ground: old thick defence walls of weathered limestone blocks, curved like the rings of round towers and apses, their tops broken and uneven, with worn light top stones, chipped edges, missing blocks, moss in the joints and ivy hanging over. Above the open ground you see the wall's inner face, with a darker shaded foot; below the open ground you look at the top of the wall in front of you, and its outer face goes down. The dark line where wall meets ground is exactly where it is in the guide, all the way round, smooth and curved, never straightened.
+> - the short square stubs in the walls: broken buttresses.
+> - grey stone rings on the grass: the worn round floor of a fallen tower, flat cracked paving set in rings, sunk level with the grass, grass in the joints, some stones missing. Completely flat.
+> - grey patch under the road before the arch: worn flat flagstones, level with the ground.
+> - small blue shapes: shallow rain puddles on the ground, ankle deep, clear, with the ground showing through, soft edges and no dark outline.
+> - dark green patches: flat soft moss. Pink dots: a small drift of tiny red poppies.
+>
+> Flat on the ground: short dry grass tufts, a few cracked flat slabs level with the grass, tiny pebbles, thin flat roots creeping in from the foot of the walls, a few small dry leaves.
+
+#### The Ruins 2, The Four Courts
+
+> - the warm strip along the top: a low golden evening sky, with the faint far silhouettes of a broken aqueduct and lone columns in haze and a low hill line, ending at the same straight horizon line.
+> - light olive green: dry mossy grass, the open ground people walk on, a little greener and damper than its neighbours.
+> - cream band: a worn old road of packed earth with a few sunken paving stones and soft grassy edges.
+> - the giant stone head and arm lying in the rubble between the two right courts: a fallen COLOSSUS, the landmark of the place. One enormous ancient statue of a king, broken and half buried: its calm stone face with closed eyes and a worn gold-painted crown band, sunk to the chin in fallen blocks, a long crack across it, and its huge stone arm with a gold bracelet, and at the right its great open stone hand with four fingers and a thumb, palm up. Thick tree roots grow over the neck and the arm, moss and ivy on the forehead and in the palm. It is stone, weathered and grey gold, never skin. The rubble fills every gap round it up to the dark line: it is a solid mass nobody can walk over. Same place, same size, same outline as in the guide.
+> - the curved walls of pale brick round the open ground: old thick defence walls of weathered limestone blocks, curved like the rings of round towers and apses, their tops broken and uneven, with worn light top stones, chipped edges, missing blocks, moss in the joints and ivy hanging over. Above the open ground you see the wall's inner face, with a darker shaded foot; below the open ground you look at the top of the wall in front of you, and its outer face goes down. The dark line where wall meets ground is exactly where it is in the guide, all the way round, smooth and curved, never straightened.
+> - the short square stubs in the walls: broken buttresses.
+> - the small round thing in the middle of the left court: a broken round stone shrine basin, a low round wall of carved blocks full of dark still water. Solid. Same size and place as in the guide, nothing above it.
+> - grey stone rings on the grass: the worn round floors of old courts, flat cracked paving set in rings, sunk level with the grass, grass in the joints, some stones missing, a few faded mosaic tiles in blue and terracotta. Completely flat.
+> - grey patch where the roads meet: worn flat flagstones, level with the ground.
+> - blue shapes: shallow rain puddles on the ground, ankle deep, clear, with the ground showing through, soft edges and no dark outline.
+> - dark green patches: flat soft moss. Yellow dots: a small drift of tiny yellow flowers.
+>
+> Flat on the ground: short grass tufts, moss, a few cracked flat slabs level with the grass, tiny pebbles, thin flat roots creeping in from the foot of the walls.
+
+#### The Ruins 3, The Throne Hall
+
+> - the warm strip along the top: a low golden evening sky, with the faint far silhouettes of a broken aqueduct and lone columns in haze and a low hill line, ending at the same straight horizon line.
+> - light olive gold: dry grass and dust, the open ground people walk on.
+> - cream band: a worn old processional road of packed earth with sunken paving stones and soft edges.
+> - the three tall fluted columns in the middle at the top: broken marble columns of a fallen colonnade, standing at the top of the wall, same place and height as in the guide.
+> - the great stone seat at the top under the round arch: the THRONE of a giant king, the landmark of the place. A colossal empty throne of carved limestone on two broad steps, its back cracked from top to bottom, with heavy square arms, and behind it a great round arched niche with a worn golden sun carved in it. Thick tree roots and ivy climb over its left side. One broken fluted column stands on each side. It is solid and stands above the hall. Same place, same size, same outline as in the guide.
+> - the tall fluted columns at the top left: broken marble columns of a fallen colonnade, same place and height as in the guide.
+> - the curved walls of pale brick round the open ground: old thick defence walls of weathered limestone blocks, curved like the rings of round towers and apses, their tops broken and uneven, with worn light top stones, chipped edges, missing blocks, moss in the joints and ivy hanging over. Above the open ground you see the wall's inner face, with a darker shaded foot; below the open ground you look at the top of the wall in front of you, and its outer face goes down. The dark line where wall meets ground is exactly where it is in the guide, all the way round, smooth and curved, never straightened.
+> - the short square stubs in the walls: broken buttresses.
+> - grey stone rings: the great round floor of the hall, flat cracked paving set in rings like the rays of a sun, a few faded mosaic tiles in gold and deep red, sunk level with the grass, some stones missing. Completely flat.
+> - grey patch under the road: worn flat flagstones, level with the ground.
+> - blue shapes: shallow rain puddles on the ground, ankle deep, clear, with the ground showing through, soft edges and no dark outline.
+> - dark green patches: flat soft moss. Purple dots: a small drift of tiny violet flowers.
+>
+> Flat on the ground: short dry grass tufts, a few cracked flat slabs level with the ground, tiny pebbles, thin flat roots creeping in from the foot of the walls, a little dust.
+
 ## Stand-ins still to paint
 
 The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So
@@ -235,9 +304,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Highlands 1 (`field-highlands-1.jpg`)
 - The Highlands 2 (`field-highlands-2.jpg`)
 - The Highlands 3 (`field-highlands-3.jpg`)
-- The Ruins 1 (`field-ruins-1.jpg`)
-- The Ruins 2 (`field-ruins-2.jpg`)
-- The Ruins 3 (`field-ruins-3.jpg`)
 - The Outpost (`field-outpost.jpg`)
 - The Mountains 1 (`field-mountains-1.jpg`)
 - The Mountains 2 (`field-mountains-2.jpg`)
@@ -303,54 +369,6 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 > square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
 > PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the
 > canvas and the two reference pictures first. Do not edit any other file.
-### The Ruins 1, The Gatehouse
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg, which is also
-> the colour reference: soft flat cartoon colours, thin dark outlines, broad horizontal bands of lighter and darker
-> sage-green grass, little tufts, pebbles and a few sunken flagstones, a pale stone road of worn flags with a darker
-> edge, misty hills with broken columns and arches along the horizon. Paint it over the guide <canvas> and keep
-> EXACTLY its composition: the horizon where the light blue sky meets the green, the road exactly where the cream band runs in from the top gate and west through the doorway to the left edge, and an old stone wall exactly
-> filling each grey block: weathered grey blocks laid in courses, seen from above at the game's tilt, a little moss
-> along its top and rubble at its foot, square-edged and filling the block to the picture's edges. Apart from the
-> walls, paint nothing that stands up off the ground (no single trees, columns on the grass, posts, big rocks,
-> people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Ruins 2, The Four Courts
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-2.jpg, which is also
-> the colour reference: soft flat cartoon colours, thin dark outlines, broad horizontal bands of lighter and darker
-> sage-green grass, little tufts, pebbles and a few sunken flagstones, a pale stone road of worn flags with a darker
-> edge, misty hills with broken columns and arches along the horizon. Paint it over the guide <canvas> and keep
-> EXACTLY its composition: the horizon where the light blue sky meets the green, the roads exactly where the cream bands run round the four rooms and through the doorways to the top, right and bottom gates, and an old stone wall exactly
-> filling each grey block: weathered grey blocks laid in courses, seen from above at the game's tilt, a little moss
-> along its top and rubble at its foot, square-edged and filling the block to the picture's edges. Apart from the
-> walls, paint nothing that stands up off the ground (no single trees, columns on the grass, posts, big rocks,
-> people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Ruins 3, The Throne Hall
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-3.jpg, which is also
-> the colour reference: soft flat cartoon colours, thin dark outlines, broad horizontal bands of lighter and darker
-> sage-green grass, little tufts, pebbles and a few sunken flagstones, a pale stone road of worn flags with a darker
-> edge, misty hills with broken columns and arches along the horizon. Paint it over the guide <canvas> and keep
-> EXACTLY its composition: the horizon where the light blue sky meets the green, the road exactly where the cream band runs down from the top gate and east along the passage into the hall, and an old stone wall exactly
-> filling each grey block: weathered grey blocks laid in courses, seen from above at the game's tilt, a little moss
-> along its top and rubble at its foot, square-edged and filling the block to the picture's edges. Apart from the
-> walls, paint nothing that stands up off the ground (no single trees, columns on the grass, posts, big rocks,
-> people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
 ### The Outpost
 
 > Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
