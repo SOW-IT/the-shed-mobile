@@ -1,1 +1,0 @@
-- **The Plains: walking straight into a tree no longer jumps you to its other side.** Now and then your phone and the game went round the trunk different ways, so you stuck to the bark and then jumped. Now you slide round it.
