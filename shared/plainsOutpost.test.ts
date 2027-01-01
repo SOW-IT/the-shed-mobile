@@ -5,7 +5,7 @@ import {
   HUNTING_MAPS,
   inBounds,
   levelToEnter,
-  monsterShares,
+  nearLevelShares,
   newField,
   newFighter,
   PLAINS,
@@ -46,7 +46,7 @@ describe("The Outpost: a field with no monsters (Daniel, 8 Dec, Q14)", () => {
     for (const people of [0, 1, 4, 8]) {
       const field = outpostWith(people);
       expect(field.monsters, `${people} people`).toEqual([]);
-      expect(monsterShares("outpost", 12).size).toBe(0);
+      expect(nearLevelShares([...PLAINS.outpost.monsters], 12, []).size).toBe(0);
       stepTo(field, START + 20_000);
       expect(field.monsters, `${people} people`).toEqual([]);
       expect(field.respawns).toEqual([]);

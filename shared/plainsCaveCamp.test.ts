@@ -8,7 +8,7 @@ import {
   layoutRound,
   levelToEnter,
   maxHp,
-  monsterShares,
+  nearLevelShares,
   newField,
   newFighter,
   PLAINS,
@@ -68,7 +68,7 @@ describe("The Lantern Camp: a rest place between The Caverns 1 and 2", () => {
     expect(spec.boss).toBeUndefined();
     expect(spec.cave).toBeUndefined();
     expect(questsOn("cavecamp")).toEqual([]);
-    expect(monsterShares("cavecamp", 12).size).toBe(0);
+    expect(nearLevelShares([...PLAINS.cavecamp.monsters], 12, []).size).toBe(0);
     expect(HUNTING_MAPS).not.toContain("cavecamp");
     expect(levelToEnter("cavecamp")).toBe(50);
     expect(recommendedLabel("cavecamp")).toBe("Lv. 50+");
