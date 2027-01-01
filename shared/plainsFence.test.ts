@@ -42,8 +42,7 @@ const standsStill = (map: PlainsMap, at: { x: number; z: number }) => streamStep
 const underSky = (map: PlainsMap) => {
   const { layout } = PLAINS[map];
   const solid = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
-  const from = Math.min(0, layout.edges.maxZ);
-  for (let off = 0; off < layout.edges.maxX; off += 0.5) {
+  for (const from of [Math.min(0, layout.edges.maxZ), FIELD_TOP / 2]) for (let off = 0; off < layout.edges.maxX; off += 0.5) {
     for (const x of [off, -off]) {
       const clear = (z: number) => !isBlocked(layout, { x, z }) && standsStill(map, { x, z }) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
       if (Array.from({ length: 100 }, (_, i) => from + (FIELD_TOP - from) * (i / 99)).every(clear)) return { x, z: from };

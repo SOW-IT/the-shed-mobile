@@ -84,24 +84,24 @@
     "image": "14634cba7d9d6bb7610df57bb12a1640f06251c1957ff944d6f0e31cb08e5405"
   },
   "caverns1": {
-    "input": "ac0bdb4ec007be660a4eebad9a6dcd8c38844322d4fb13946411216ee9ebd468",
-    "image": "fd0d1ec59108f2e96a998ad48095995ebd524702c0702b276362f2fbabe82ca4"
+    "input": "2743790014fd9fa597521a1914790d93e23d331091e72858211386f155c65fed",
+    "image": "9fe2eb102c9508c2381bfbae9e668721e894b4bf2e853c9a88db84959be38e43"
   },
   "caverns2": {
-    "input": "a985c5f8745dba4d316565a4b11576915767c27bdd767dcc4c35ba29266b5bf5",
-    "image": "2c4bc60e0e5dbc362c5f97d5aa925ad8c528e3b7bd5ffc9921d9e0e9c9ce0cb8"
+    "input": "74cc7bf48a544689462878a73e0fa425df115780402c67ef7f6ad723e6b59038",
+    "image": "fb14fb8e7011f3a34e163a627925dd45421fc0cbffb4306fa581a28f7826e1e8"
   },
   "caverns3": {
-    "input": "bfb5768d04ab3f30135b41c553f5e33824f16a8faa0936b3c71ad5fe5477d1d0",
-    "image": "86aa838ef5d5cde11f0cec5f006dd7ee22d0cfcc083f8086fcb6092aeb84156d"
+    "input": "8f1a9dffd30342ae6a08b9320645eed28c889fde3230d2d39defcb2a7a65dd69",
+    "image": "cda049788782d8bf3f441a935fe324cb27e0a92dbed34ce04a6e539e49dda189"
   },
   "caverns4": {
-    "input": "8ebef9ad83a0abdd23a3d07667a5bee9bde668fee583bfcba5bb8ff7e57d2572",
-    "image": "86bcc91dc2536ab8f88cad93cc0e79081ef0bab65f2eac21a0964b72febbddd1"
+    "input": "14e5e45835bcc3b7686202c41cafa49b581c907bd0cc1b03e668eb719d593d4a",
+    "image": "bce6c6d337ed8ac7e0554d7c05a938d0300774907b7ffdbad999edf96fca914d"
   },
   "cavecamp": {
-    "input": "647f4e7152b0f4b9b653c2703d69a271e317477f9d866d88bb33af19d642dc4d",
-    "image": "b8a50a51108547b1e1f7d10a5406dc9c9d210d2bed013e5560dc40810ef2a850"
+    "input": "b73666391ee1ab95794ee69473170cc9aa76037d0f0094e84c1c4bbafd5c36b1",
+    "image": "30c10f386434cef60416a05e5b4ab545e926963d7a73d909dea4cd4414c04b55"
   },
   "metro1": {
     "input": "546c46eeada179bc3bd248ccd37349d31bb263198906297ca4828454c04e0d16",
@@ -159,7 +159,7 @@
     "input": "acb57b33ecf20ea947995f9217d81c5fbeefd4e70f43ce9408d07bcbec041a00",
     "image": "7d6455f7d7f21489bac12f3d4ffb570113aa1f20c7381ac741dc3f0b1fd0b5bc"
   },
-  "recipe": "7736d9109bf5759c5fcb2c360dddfff211be9788e00a097b7e833fa3a8eea9e3",
+  "recipe": "eb2aebca175bc0994733b72e8c761ede18f14194ef3d22ad61bd44c7b73cb24e",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

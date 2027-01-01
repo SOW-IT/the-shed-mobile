@@ -35,7 +35,7 @@ const jpegSize = (file) => {
   throw new Error(`${file} has no frame header`);
 };
 /** src/world/plains/plainsArt.ts's name for a map's field: plains2 is field-plains-2.jpg. */
-const fieldOf = (map) => join(ROOT, `assets/images/plains/field-${map.replace(/(\d)$/, "-$1")}.jpg`);
+const fieldOf = (map) => join(ROOT, `assets/images/plains/field-${map === "cavecamp" ? "cave-camp" : map.replace(/(\d)$/, "-$1")}.jpg`);
 
 describe("the guides the painted fields are made over", () => {
   test("draw at the game's own pixels a unit", () => {

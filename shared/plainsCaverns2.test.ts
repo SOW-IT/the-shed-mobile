@@ -96,7 +96,7 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
     }
     expect(PLAINS.caverns2.cave?.crystals).toHaveLength(3);
     expect(PLAINS.caverns3.cave?.crystals).toHaveLength(4);
-    expect(PLAINS.caverns2.cave?.daylight).toMatchObject(on("caverns2", 16.5, 0.6));
+    expect(PLAINS.caverns2.cave?.daylight).toMatchObject(on("caverns2", 17.4, 0.6));
     expect(PLAINS.caverns3.cave?.daylight).toBeUndefined();
   });
 

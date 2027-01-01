@@ -1484,8 +1484,8 @@ export const WILFRED_CAMP = {
   id: "npc:wilfred-camp",
   name: WILFRED.name,
   place: "cavecamp",
-  x: -4.6,
-  z: 3.8,
+  x: -8.8,
+  z: -5.8,
   heading: 0.5,
   look: WILFRED.look,
 } as const;

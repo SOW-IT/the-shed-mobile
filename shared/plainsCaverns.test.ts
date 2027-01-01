@@ -115,12 +115,8 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
 
   test("a crystal is solid like a trunk, and stands TREE_EDGE_CLEAR from every block, so nothing is wedged beside one", () => {
     for (const crystal of CAVE.crystals) {
-      for (const block of PLAINS.caverns1.layout.blocks) {
-        if (block.shape !== "box") throw new Error("a box");
-        const dx = Math.max(block.minX - crystal.x, 0, crystal.x - block.maxX);
-        const dz = Math.max(block.minZ - crystal.z, 0, crystal.z - block.maxZ);
-        expect(Math.hypot(dx, dz) - TREE_TRUNK, crystal.id).toBeGreaterThanOrEqual(TREE_EDGE_CLEAR);
-      }
+      const ring = Array.from({ length: 64 }, (_, i) => ({ x: crystal.x + (TREE_TRUNK + TREE_EDGE_CLEAR) * Math.cos((i / 32) * Math.PI), z: crystal.z + (TREE_TRUNK + TREE_EDGE_CLEAR) * Math.sin((i / 32) * Math.PI) }));
+      expect(ring.filter((spot) => isBlocked(PLAINS.caverns1.layout, spot)), crystal.id).toEqual([]);
     }
     let at = { x: CRYSTAL.x - 2, z: CRYSTAL.z };
     for (let t = 0; t < 2000; t += 16) at = walkStep(at, { x: 1, z: 0 }, 0.016, "caverns1") ?? at;
@@ -210,14 +206,13 @@ describe("what you can see in the dark, as the room reckons it for auto-lock", (
   test("near anyone, near a lit crystal, in the daylight, or glowing: and on a map that isn't dark, everywhere", () => {
     const field = quiet();
     besideCrystal(field);
-    const far = { x: 0, z: 0 };
+    const far = { x: -7, z: 6.5 };
     expect(inLight(field, { kind: "scorpion", ...far })).toBe(false);
     expect(inLight(field, { kind: "glow-worm", ...far })).toBe(true);
     expect(inLight(field, { kind: "scorpion", x: field.fighters.me.x + CAVE_REACH.own - 0.1, z: field.fighters.me.z })).toBe(true);
     expect(inLight(field, { kind: "scorpion", ...CAVE.daylight })).toBe(true);
     const byCrystal = { kind: "scorpion" as const, x: IN_THE_DARK.x + 0.5, z: IN_THE_DARK.z + CAVE_REACH.crystal - 0.3 };
-    field.fighters.me.x = 0;
-    field.fighters.me.z = 0;
+    Object.assign(field.fighters.me, far);
     expect(inLight(field, byCrystal)).toBe(false);
     field.lit = { [IN_THE_DARK.id]: field.now + 1000 };
     expect(inLight(field, byCrystal)).toBe(true);
@@ -225,8 +220,8 @@ describe("what you can see in the dark, as the room reckons it for auto-lock", (
   });
 
   test("auto-lock takes a monster an arrow hits only if it is in light, and the arrow lands either way", () => {
-    // Mid-chamber, west: out of every crystal's reach (lit or not) and five units from the Archer, past their own light.
-    const at = { x: -9, z: 0 };
+    // On the trail between two crystals: out of every crystal's reach (lit or not) and five units from the Archer, past their own light.
+    const at = { x: 1.9, z: 2.6 };
     for (const crystal of CAVE.crystals) expect(distance(at, crystal)).toBeGreaterThan(CAVE_REACH.crystal);
     for (const friendNear of [false, true]) {
       const field = quiet();
