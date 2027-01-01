@@ -391,8 +391,10 @@ test("the eagle's dive can be outwalked: its target, setting off a quarter secon
 
 describe("the pack also answers a War Cry and the end of a Smoke Bomb (CodeRabbit on #877)", () => {
   test("a War Cry that turns one wolf brings the wolf beside it, outside the cry's reach, too", () => {
-    const field = fieldWith("mountains1", [], [monster("wolf", { x: 0, z: 2 }, null), { ...monster("wolf", { x: 0, z: 5.5 }, null), id: 8 }]);
+    const wolves = [monster("wolf", { x: 0, z: 2 }, null), { ...monster("wolf", { x: 0, z: 5.5 }, null), id: 8 }];
+    const field = fieldWith("mountains1", [], []);
     addFighter(field, newFighter("w", { level: LEVEL, exp: 0 }, { x: 0, z: 0 }, START, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]));
+    field.monsters = wolves;
     askCast(field, "w", "warcry", "cast", null);
     advance(field, field.now + STEP_MS);
     expect(field.monsters.slice(0, 2).map((m) => m.chasing)).toEqual(["w", "w"]);

@@ -46,6 +46,7 @@ import {
   spot2,
   steer,
   questsOn,
+  questWantsOn,
   supports,
   tooLowFor,
   unseenBy,
@@ -282,6 +283,7 @@ type Player = {
   skillsAt: number;
   skillsDue?: boolean;
   quests?: Record<string, QuestState>;
+  atSignpost?: boolean;
   /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
   killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
@@ -605,6 +607,7 @@ export class PlainsRoom<Conn> {
     fighter.party = partyable ? (joined.party ?? null) : null;
     const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
+    fighter.questWants = questWantsOn(this.map, joined.quests);
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
@@ -803,6 +806,10 @@ export class PlainsRoom<Conn> {
     return visit !== undefined && [...this.players.values()].some((p) => p.id === userId && p.visit !== undefined && p.visit > visit);
   }
 
+  private questWantsOf(player: Player) {
+    return questWantsOn(this.map, player.quests, [...player.unsent.map((sent) => sent.killedAt ?? {}), player.killedAt]);
+  }
+
   private async relearn(conn: Conn, player: Player) {
     const now = this.deps.now();
     if (now - player.skillsAt < SKILLS_GAP_MS) {
@@ -827,6 +834,10 @@ export class PlainsRoom<Conn> {
     const potions = settled ? this.heldPotions(player, joined) : undefined;
     const fighter = this.field.fighters[player.id];
     if (fighter && potions) fighter.potions = potions;
+    if (fighter && settled && joined.quests) {
+      player.quests = joined.quests;
+      fighter.questWants = this.questWantsOf(player);
+    }
     if (!settled) player.skillsDue = true;
     this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(potions ? { potions } : {}), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
   }
@@ -888,6 +899,7 @@ export class PlainsRoom<Conn> {
     if (claimed.quests) player.quests = claimed.quests;
     else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
     const f = this.field.fighters[player.id];
+    if (f) f.questWants = this.questWantsOf(player);
     if (f && !f.dead) {
       const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
       if (expected.level > f.level) {
@@ -989,12 +1001,18 @@ export class PlainsRoom<Conn> {
     this.events.push(...events);
     for (const [conn, player] of this.players) {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
+      const f = field.fighters[player.id];
+      const atSign = f !== undefined && atSignpost(this.map, f);
+      if (player.atSignpost && !atSign) player.skillsDue = true;
+      player.atSignpost = atSign;
       if (player.partyDue && now - player.partyAt >= PARTY_GAP_MS) void this.refreshParty(conn, player);
       player.partyPeak = Math.max(player.partyPeak, 1 + matesIn(field, player.id).length);
       for (const [n, part] of splitAfterDeath(events, player.id).entries()) {
         if (n > 0) this.flush(player);
         player.pending = pendingAfter(player.pending, part, player.id);
-        player.killedAt = killTimesAfter(player.killedAt, part, player.id, now);
+        const killed = player.killedAt;
+        player.killedAt = killTimesAfter(killed, part, player.id, now);
+        if (f && player.killedAt !== killed) f.questWants = this.questWantsOf(player);
       }
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
@@ -1190,6 +1208,7 @@ export class PlainsRoom<Conn> {
         if (this.field?.dungeon) wonLater(this.field.dungeon, player.id, saved.wonOn);
         if (saved.quests) player.quests = saved.quests;
         const f = this.field?.fighters[player.id];
+        if (f && saved.quests) f.questWants = this.questWantsOf(player);
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           if (expected.level > f.level) {

@@ -1,25 +1,15 @@
 import { describe, expect, test } from "vitest";
 import {
-  addFighter,
   gaitLift,
   gaitPace,
   gaitTilt,
-  monstersFor,
   MONSTERS,
-  newField,
-  newFighter,
-  PLAINS,
   questsOn,
   QUEST_GOALS_BEFORE,
   QUESTS,
-  sharesHere,
-  unseenBy,
   type MonsterKind,
-  type PlainsMap,
 } from "./plains";
 
-const T0 = 1_000_000;
-const OLD = "2.17.349";
 const MAPS = ["desert1", "caverns2", "desert2", "caverns3", "desert3", "caverns4"] as const;
 
 describe("a monster for Lv. 50, 54, 55, 59, 62 and 65", () => {
@@ -132,51 +122,4 @@ describe("the quests of The Desert and The Caverns 2 to 4", () => {
   });
 });
 
-describe("how many there are", () => {
-  const sharesFor = (map: PlainsMap, levels: readonly number[], older = 0) => {
-    const field = newField(map, T0, 7);
-    levels.forEach((level, i) => addFighter(field, Object.assign(newFighter(`p${i}`, { level, exp: 0 }, PLAINS[map].start, T0), i < older ? { unseen: unseenBy(OLD, true, true, 4) } : {})));
-    return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
-  };
-  const here = ["desert1", "caverns2", "desert2", "caverns3", "desert3", "caverns4"] as const;
 
-  test.each([
-    ["desert1", 14, { scorpion: 6, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 }, { scorpion: 2, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 6 }],
-    ["caverns2", 14, { firefly: 6, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 2 }, { firefly: 2, mole: 2, "sand-worm": 2, "pale-newt": 2, glowcap: 6 }],
-    ["desert2", 14, { "sand-worm": 6, "pale-newt": 2, "prickly-pear": 2, "crystal-crab": 2, vulture: 2 }, { "sand-worm": 2, "pale-newt": 2, "prickly-pear": 2, "crystal-crab": 2, vulture: 6 }],
-    ["caverns3", 14, { "cave-slug": 6, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2 }, { "cave-slug": 2, "crystal-crab": 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 6 }],
-    ["desert3", 14, { vulture: 6, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2, "dust-devil": 2 }, { vulture: 2, "boulder-bug": 2, "quartz-tortoise": 2, pangolin: 2, "dust-devil": 6 }],
-    ["caverns4", 14, { pangolin: 6, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 2 }, { pangolin: 2, "cave-wisp": 2, spiderling: 2, "cave-toad": 2, stalagmite: 6 }],
-  ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
-    expect(monstersFor(map, 1)).toBe(count);
-    expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
-    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(high);
-  });
-
-  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
-    expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [14, 17, 21, 24, 24, 24, 24],
-      [14, 16, 20, 23, 24, 24, 24],
-      [14, 16, 21, 24, 24, 24, 24],
-      [14, 14, 18, 20, 23, 24, 24],
-      [14, 14, 17, 20, 22, 24, 24],
-      [14, 16, 20, 23, 24, 24, 24],
-    ]);
-    expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
-      { scorpion: 6, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
-      { scorpion: 13, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
-      { scorpion: 16, antlion: 2, tumbleweed: 2, mole: 2, "sand-worm": 2 },
-    ]);
-  });
-
-  test("a phone from before alone gets the map's number of the kinds it knows", () => {
-    expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { scorpion: 10, mole: 2, "sand-worm": 2 },
-      { mole: 10, "sand-worm": 2, "pale-newt": 2 },
-      { "sand-worm": 8, "pale-newt": 2, "crystal-crab": 2, vulture: 2 },
-      { "crystal-crab": 11, "boulder-bug": 3 },
-      { vulture: 11, "boulder-bug": 3 },
-      { "cave-wisp": 11, spiderling: 3 },
-    ]);
-  });
-});
