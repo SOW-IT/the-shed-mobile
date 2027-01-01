@@ -132,7 +132,7 @@ export const LOOKS = {
   lateSnow: {
     prefix: "alpine-",
     fields: {
-      "field-mountains-1": {},
+      "field-mountains-1": { haze: 0.16, veil: 0.1, quiet: 0.1, rich: 1.25, grade: 0.26 },
       "field-mountains-2": { own: false, grade: 0.5, dim: 0.95, haze: 0.55, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
     },
     glowOwn: 0.5,

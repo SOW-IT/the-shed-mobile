@@ -3713,18 +3713,36 @@ const TREES_RUINS2 = [[-9.6, -2.6], [7, -3.2], [-9.6, 9]] as const;
 const TREES_RUINS3 = [[-12.2, -0.8], [-10.8, 4.4], [5.2, -0.4], [5.4, 3.5], [12.9, 0.1], [12.8, 3.2]] as const;
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
-const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
+const PASS_ROAD = drawnLayout({
+  round: 3,
+  w: 28,
+  d: 22.2,
+  crowd: 1.38,
+  outline: [[0, 5.3], [0, 0.9], [1.6, 0], [6.4, 0], [9.4, 0.5], [12.4, 0], [21.4, 0], [25, 1.2], [27, 3.9], [27.2, 7], [25.8, 9.9], [22.8, 11.7], [19, 12.4], [15.6, 12.8], [12.6, 13.6], [10.2, 14.7], [9.8, 15.8], [11.2, 16.5], [14.6, 16.5], [18, 17], [21.4, 17], [25, 16.5], [27.3, 18.2], [27.6, 20.4], [26.8, 22.2], [20.4, 22.2], [16, 22.2], [11.4, 22.2], [6, 22.2], [2.6, 20.2], [0.7, 16.8], [1, 13], [3.1, 9.9], [6.6, 8.6], [10.4, 8.3], [14.2, 7.3], [17.4, 7.5], [19.1, 6.6], [18.3, 5.4], [15.2, 5.2], [11.6, 5.9], [7.8, 5.6], [4, 6]],
+});
 const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
 const CLOUD_RING = drawnLayout({ round: 1, w: 32, d: 20, crowd: 1.5, ovals: [[16, 10, 6.6, 4.4], [0, 10, 3.8, 2.8], [32, 10, 3.8, 2.8], [0, 0, 3.6, 2], [32, 0, 3.6, 2], [0, 20, 3.6, 2], [32, 20, 3.6, 2]] });
 const STORM_STEPS = drawnLayout({ round: 1, w: 30, d: 22, crowd: 1.4, ovals: [[8, 14.8, 2.7, 2.2], [22, 14.8, 2.7, 2.2], [15, 7.3, 2.9, 2.2], [0, 0, 4.6, 3.4], [30, 0, 4.6, 3.4], [0, 22, 3.4, 2.4], [30, 22, 3.4, 2.4]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
-const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
+const HORSESHOE = drawnLayout({
+  round: 3,
+  w: 29,
+  d: 16.5,
+  crowd: 1.22,
+  outline: [[0, 5], [1.3, 2.3], [1.8, 0], [7.3, 0], [9.7, 1.2], [10.4, 3.5], [10.1, 5.9], [10.6, 8.4], [13, 10.1], [15.9, 10.3], [18, 8.8], [18.2, 6.3], [19.1, 3.7], [20.3, 1.2], [22.2, 0], [27.1, 0], [28.5, 2.3], [28.6, 5.4], [27.3, 8.1], [28.1, 10.7], [27.8, 13.8], [25.5, 15.8], [22.2, 15.4], [19.1, 16.1], [15.9, 16.5], [11.6, 16.5], [8.3, 15.4], [4.8, 16], [1.8, 14.6], [1.4, 11.8], [0, 10.1]],
+});
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
-const SUMMIT_SHELF = drawnLayout({ round: 2, w: 26, d: 18, crowd: 1.2, boxes: [[7, 0, 2, 5.5], [7, 12.5, 2, 5.5]] });
+const SUMMIT_SHELF = drawnLayout({
+  round: 3,
+  w: 29,
+  d: 18,
+  crowd: 1.21,
+  outline: [[0, 6.6], [0.8, 3.6], [0.4, 0], [6.2, 0], [6.4, 3], [7.8, 5.3], [9.6, 4.8], [10.6, 2.6], [11, 0], [23.6, 0], [25.6, 1.7], [27, 4], [28.4, 7], [28.2, 10.4], [26.8, 12.6], [26.2, 15], [24.9, 17], [23.6, 18], [11, 18], [10.6, 15.8], [9.4, 13.3], [7.8, 12.7], [6.6, 14.6], [6.2, 18], [0.6, 18], [0.7, 14.4], [0, 11.4]],
+});
 // No trunk fits on The Mountains 1: its ledges are 5 to 5.5 units deep, and a trunk keeps TREE_EDGE_CLEAR from rock on
 // both sides. The Mountains 3's stand on the Yeti's shelf, the pass being 7 wide with the road down its middle.
-const TREES_MOUNTAINS2 = [[-10.4, 4.4], [-6.8, -1.6], [6.6, -4.4], [10.2, 0.8], [8.2, 4.4]] as const;
-const TREES_MOUNTAINS3 = [[-0.4, -4.2], [-0.4, 6.2], [3.8, 6.4], [9.4, 1]] as const;
+const TREES_MOUNTAINS2 = [[-7.8, -0.7], [-9.2, 3.9], [8.2, -3.1], [9.1, 0.8], [9.7, 3.9]] as const;
+const TREES_MOUNTAINS3 = [[-0.2, -4.1], [-0.2, 6.2], [4.7, 6.1], [9.9, 0.6]] as const;
 /** The biggest map, one and a half times the first shape's ground (Daniel, 13 Dec), with one oasis and nothing else in the way. */
 const OASIS = drawnLayout({ round: 1, w: 34, d: 18, ovals: [[12, 8, 2.8, 1.6]] });
 /** Two open basins and a pass 6 units wide between two mesas. */
@@ -4000,14 +4018,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["blossom-hare", "blossom-hare", "mountain-goat", "mountain-goat", "mountain-goat", "ptarmigan", "ptarmigan", "wolf", "wolf", "marmot"],
     start: PASS_ROAD.at(5.4, 2.7),
     portals: [
-      { to: "outpost", ...PASS_ROAD.at(0.8, 2.8), side: "W", title: "The Outpost" },
-      { to: "mountains2", ...PASS_ROAD.at(21, 19.2), side: "S", title: "The Mountains 2" },
+      { to: "outpost", ...PASS_ROAD.at(0.8, 2.9), side: "W", title: "The Outpost" },
+      { to: "mountains2", ...PASS_ROAD.at(24.2, 21.4), side: "S", title: "The Mountains 2" },
     ],
-    signpost: { ...PASS_ROAD.at(3.6, 4.5), quests: "mountains1" },
+    signpost: { ...PASS_ROAD.at(3.9, 4.6), quests: "mountains1" },
     trees: [],
     snowfall: 10,
     // Beside the road where it turns, so cutting a corner is a wade.
-    snow: snowPatches([[-1, 3.6, 2.6, 0.8], [1, 10.8, 3, 0.8]]),
+    snow: snowPatches([[1.6, 3.7, 2.4, 0.75], [-0.6, 13.1, 2.8, 0.75]]),
     maxKillsPerMinute: 20,
   },
   mountains2: {
@@ -4015,17 +4033,17 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: HORSESHOE.layout,
     recommended: [39, 43],
     monsters: ["marmot", "marmot", "marmot", "ice-beetle", "ice-beetle", "dango", "dango", "eagle", "eagle", "snow-penguin", "snow-penguin"],
-    start: HORSESHOE.at(4.4, 3.4),
+    start: HORSESHOE.at(4.8, 3.5),
     portals: [
-      { to: "mountains1", ...HORSESHOE.at(4, 0.6), side: "N", title: "The Mountains 1" },
-      { to: "mountains3", ...HORSESHOE.at(24, 0.6), side: "N", title: "The Mountains 3" },
+      { to: "mountains1", ...HORSESHOE.at(4.6, 0.6), side: "N", title: "The Mountains 1" },
+      { to: "mountains3", ...HORSESHOE.at(24.6, 0.6), side: "N", title: "The Mountains 3" },
       { to: "terraces4", ...HORSESHOE.at(0.8, 7.6), side: "W", title: "The Terraces 4" },
     ],
-    signpost: { ...HORSESHOE.at(7, 3.4), quests: "mountains2" },
+    signpost: { ...HORSESHOE.at(7.3, 3.4), quests: "mountains2" },
     trees: fieldTrees("mountains2", ["pine"], TREES_MOUNTAINS2),
     snowfall: 18,
     // Under the spur, where the road bends round: cutting the corner means wading.
-    snow: snowPatches([[0, 6.2, 4, 1.4]]),
+    snow: snowPatches([[-0.4, 7, 3.4, 1.1]]),
     alone: 6,
     maxKillsPerMinute: 20,
   },
@@ -4042,13 +4060,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       // reach it. Leaving west, you come into The Caverns 1 on its east.
       { to: "caverns1", ...SUMMIT_SHELF.at(0.8, 9), side: "W", title: "The Caverns 1" },
     ],
-    signpost: { ...SUMMIT_SHELF.at(5.2, 14.4), quests: "mountains3" },
+    signpost: { ...SUMMIT_SHELF.at(5, 14.4), quests: "mountains3" },
     trees: fieldTrees("mountains3", ["pine"], TREES_MOUNTAINS3),
     snowfall: 30,
-    snow: snowPatches([[8, -5.4, 3, 1.4], [8, 7.4, 3, 1.4]]),
+    snow: snowPatches([[5.9, -5.5, 2.6, 1.3], [8.9, 5.6, 2, 1.3]]),
     maxKillsPerMinute: 20,
     // It wakes in the middle of its shelf and keeps to it: the pass, with all three gates, is the hunters'.
-    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(9, 0).x, maxX: SUMMIT_SHELF.at(26, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z }, doorGap: 1.6 },
+    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(11.1, 0).x, maxX: SUMMIT_SHELF.at(23.5, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z }, doorGap: 1.6, door: "W", hall: { minX: SUMMIT_SHELF.at(11.1, 0).x, maxX: SUMMIT_SHELF.at(29, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z } },
   },
   desert1: {
     title: "The Desert 1",
