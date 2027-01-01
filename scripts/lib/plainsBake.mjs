@@ -355,7 +355,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });
   for (const patch of snow) {
     const [mid, level, rx, ry] = [x(patch.x), y(patch.z), unit * patch.rx, deep * patch.rz];
-    const waves = [[2, 0.05], [5, 0.04], [9, 0.025]].map(([count, tall]) => [count, tall, random() * 6.3]);
+    const waves = [[2, 0.03], [5, 0.025], [9, 0.015]].map(([count, tall]) => [count, tall, random() * 6.3]);
     const rim = (grow, down = 0) => {
       c.beginPath();
       for (let i = 0; i < 176; i++) {

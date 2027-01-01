@@ -414,7 +414,7 @@ export const LAYOUTS = [
     signpost: { x: 5, z: 14.4 },
     boss: { x: 18, z: 9, name: "Great Yeti" },
     paths: [[[3.5, 18], [3.2, 9], [3.5, 0]], [[0, 9], [3.2, 9], [8, 9], [13, 9]]],
-    plays: "The pass winds up the west side, with a cave mouth in its cliff: the way down to The Caverns. East between two ice horns is a broad round shelf under the Great Yeti's den, open from the fence to the bottom for its avalanche.",
+    plays: "The pass runs up the west side, with a cave mouth in its cliff: the way down to The Caverns. East between two ice horns is a broad round shelf under the Great Yeti's den, open from the fence to the bottom for its avalanche.",
   },
   {
     id: "desert1",

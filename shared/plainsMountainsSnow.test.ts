@@ -237,6 +237,27 @@ describe("the Great Yeti's avalanche: lanes of boulders with a warning mark firs
     expect(boulderZ(1, "mountains3")).toBeGreaterThan(9);
   });
 
+  test("someone in the shelf's round east end, where no lane fits, still sees it fall beside them", () => {
+    const { keep, hall } = PLAINS.mountains3.boss ?? {};
+    if (!keep || !hall) throw new Error("the Great Yeti has a shelf");
+    for (let x = keep.maxX; x <= hall.maxX; x += 0.25) expect(avalancheLanes(avalanche, { to: { x, z: 1 } }, "mountains3")).toEqual([keep.maxX - 3.4, keep.maxX]);
+  });
+
+  test("the Great Yeti keeps fighting someone in the round east end, and its breath hurts them there", () => {
+    const { keep } = PLAINS.mountains3.boss ?? {};
+    if (!keep) throw new Error("the Great Yeti has a shelf");
+    const spot = { x: keep.maxX + 3, z: 0 };
+    const m = greatYeti({ x: keep.maxX - 0.5, z: 0 }, { restUntil: 0, nextMoveAt: 0, nextStompAt: Infinity });
+    const field = fieldWith([{ id: "a", at: spot }], [m]);
+    let hurt = 0;
+    for (let i = 0; i < 300; i++) {
+      hurt += ofKind(advance(field, field.now + STEP_MS), "hurt").length;
+      Object.assign(field.fighters.a, spot, { push: null, hp: 100_000 });
+      expect(m.chasing).toBe("a");
+    }
+    expect(hurt).toBeGreaterThan(0);
+  });
+
   test("it comes from past the stomp's reach, and its warning lasts longer than any other move's wind-up", () => {
     expect(avalanche.minRange).toBeGreaterThanOrEqual(MONSTERS[GREAT_YETI_KIND].stomp?.triggerRange ?? 0);
     expect(avalanche.windupMs).toBeGreaterThanOrEqual(specOf("breath").windupMs);

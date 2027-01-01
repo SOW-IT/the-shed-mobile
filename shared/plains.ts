@@ -379,9 +379,10 @@ export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "
   const minX = Math.max(edgeMin, keep?.minX ?? -Infinity);
   const maxX = Math.min(edgeMax, keep?.maxX ?? Infinity);
   const first = -Math.floor(spec.lanes.count / 2);
+  const middle = PLAINS[map].boss?.hall ? Math.max(minX, Math.min(maxX, move.to.x)) : move.to.x;
   const lanes: number[] = [];
   for (let i = 0; i < spec.lanes.count; i++) {
-    const x = move.to.x + (first + i) * spec.lanes.every;
+    const x = middle + (first + i) * spec.lanes.every;
     if (x >= minX && x <= maxX && clearWay(PLAINS[map].layout, { x, z: minZ }, { x, z: maxZ })) lanes.push(x);
   }
   return lanes;
