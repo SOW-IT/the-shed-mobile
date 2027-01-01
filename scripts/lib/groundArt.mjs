@@ -200,6 +200,44 @@ export function installGroundArt() {
     }
   };
 
+  globalThis.paintGlints = ({ c, w, h, painted, sea, from, x, y, unit, deep, seed }) => {
+    let turn = seed * 6151 + 3;
+    const random = () => ((turn = (Math.imul(turn, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const inSea = curveMask(w, h, [sea], x, y);
+    const shore = y(sea.minZ);
+    const isWater = (a, b) => {
+      const n = (Math.floor(b) * w + Math.floor(a)) * 4;
+      const [r, g, blue] = [painted[n], painted[n + 1], painted[n + 2]];
+      return blue - r > 55 && blue > g - 8 && (b < shore || inSea[n + 3] > 0);
+    };
+    const tries = ((w / unit) * (h - from)) / deep;
+    for (let i = 0; i < tries * 4.5; i++) {
+      const [a, b] = [random() * (w - 1), from + random() ** 1.5 * (h - from - 1)];
+      const near = (b - from) / (h - from);
+      const long = unit * (0.05 + 0.2 * random()) * (0.6 + 0.8 * near);
+      const light = 0.25 + 0.45 * random();
+      if (!isWater(a, b) || !isWater(Math.max(0, a - long), b) || !isWater(Math.min(w - 1, a + long), b)) continue;
+      c.fillStyle = `rgba(255,255,240,${light})`;
+      c.beginPath();
+      c.ellipse(a, b, long, 0.7 + 0.9 * near, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (let i = 0; i < tries * 0.28; i++) {
+      const [a, b, size] = [random() * (w - 1), from + random() * (h - from - 1), unit * (0.07 + 0.09 * random())];
+      if (!isWater(a, b) || !isWater(Math.max(0, a - 2 * size), b) || !isWater(Math.min(w - 1, a + 2 * size), b)) continue;
+      const glow = c.createRadialGradient(a, b, 0, a, b, size * 2);
+      glow.addColorStop(0, "#fffff2c8");
+      glow.addColorStop(1, "#fffff200");
+      c.fillStyle = glow;
+      c.fillRect(a - 2 * size, b - 2 * size, 4 * size, 4 * size);
+      c.fillStyle = "#fffffae6";
+      c.beginPath();
+      c.ellipse(a, b, size * 1.9, 0.9, 0, 0, Math.PI * 2);
+      c.ellipse(a, b, 0.9, size * 1.3, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  };
+
   globalThis.paintSea = ({ c, w, shore, deep, unit, seed }) => {
     let turn = seed * 6151 + 3;
     const random = () => ((turn = (Math.imul(turn, 1664525) + 1013904223) >>> 0) / 4294967296);

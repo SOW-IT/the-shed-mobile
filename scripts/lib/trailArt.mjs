@@ -385,7 +385,7 @@ export function installTrailArt() {
       });
     };
     c.save();
-    if (region === "beach") tide();
+    if (region === "beach" && !blocks.some((block) => block.shape === "outline")) tide();
     const motifs = {
       forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
@@ -423,7 +423,7 @@ export function installTrailArt() {
     }
     if (region === "outpost") camp();
     const coverCurve = (block, kind) => {
-      if (kind === "water") return;
+      if (kind === "water" || region === "beach") return;
       const [left, back] = [x(block.minX), y(block.minZ)];
       const [width, height] = [x(block.maxX) - left, y(block.maxZ) - back];
       const rows = Math.max(1, Math.round(height / (4.5 * deep)));
@@ -437,7 +437,6 @@ export function installTrailArt() {
         c.rect(0, 0, width, height / rows + 1);
         c.clip();
         if (region === "forest") forestWall(width, height / rows, kind === "greattree");
-        else if (region === "beach") reef(width, height / rows);
         else if (region === "highlands") terrace(width, height / rows, left, top);
         else mesa(width, height / rows);
         c.restore();
