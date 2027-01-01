@@ -3885,7 +3885,7 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **The rooms' monsters** pay 6% of that bar over the run on top, every run, so a first win is about 65% and a later one
   about 21%. They pay little so that clearing the rooms and leaving never beats hunting (Fable on #1067).
 - **A lost run** doesn't use up the day's full reward. The day turns at midnight in Sydney.
-- **Pictures** are made by `scripts/plains-temple-art.mjs`. The music is The Ruins' own.
+- **Pictures**: the boss and its things are made by `scripts/plains-temple-art.mjs`, the ground is painted ("The dungeons redrawn"). The music is The Ruins' own.
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
   the web check `plains-temple`, which plays from the party invite to a revival and out again.
 
@@ -3916,7 +3916,7 @@ ready check, a private copy, monsters at the average level, standing by someone 
 - **Each dungeon has its own day.** A win here leaves the temple's full reward, and the other way round.
 - **Older apps** ask Convex without naming a dungeon, which means the temple, so they play on as they did. They have no Cellar
   tab and never answer its ready check, which calls the run off after 30 s.
-- **Pictures** are made by `scripts/plains-cellar-art.mjs`. The music is The Caverns' own.
+- **Pictures**: the boss and its things are made by `scripts/plains-cellar-art.mjs`, the ground is painted ("The dungeons redrawn"). The music is The Caverns' own.
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-cellar`, from the party
   invite on The Plains 1 to the first room and back to The Café.
 
@@ -3950,7 +3950,7 @@ level, standing by someone to get them up, and one full reward a day, counted ap
   about what the run itself takes.
 - **Lamplighter's Coat** (`lamplighters-coat`): Lv. 50, Defence 19, as Dragonscale plate, in its own colour. No shop sells it.
 - **Older apps** have no Quarry tab and never answer its ready check, which calls the run off after 30 s.
-- **Pictures** are made by `scripts/plains-quarry-art.mjs`. The music is The Caverns' own.
+- **Pictures**: the boss and its things are made by `scripts/plains-quarry-art.mjs`, the ground is painted ("The dungeons redrawn"). The music is The Caverns' own.
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-quarry`.
 
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
@@ -5253,3 +5253,34 @@ each map. Each map has its own tiles: green, blue, striped brick, and burgundy w
 - Puddles, moss, mosaics, arrows, floor plates, the chequered tiles and the sand below the heap are paint. The archways are
   all bricked up or shuttered, so none looks like a way out.
 - **Older apps** hold the old walls. They are asked to update before they go in (`round` 3, 3, 2 and 4).
+
+## The dungeons redrawn on curves (2 Jan 2027, `feat/plains-redraw-dungeons`)
+
+Three maps, each a sheet of separate rooms. Monsters, waves, health, rewards and levels are as they were.
+
+| Room | Shape | Ground against before |
+| --- | --- | --- |
+| The Sunken Temple 1 | a flooded porch, a broken arch in its apse | 0.89 |
+| The Sunken Temple 2 | three apses, a carved stone face in each, two of them fountains | 0.95 |
+| The Sunken Temple 3 | two lobes round a jungle tree's roots | 0.91 |
+| The Sunken Temple, the hall | a great round sanctum; a feathered serpent of jade stone is its wall, and rises over a step pyramid | 0.89 |
+| The Café Cellar 1 | three brick vaults: sacks, kegs, and an oak door with a cat flap and a cat | 0.96 |
+| The Café Cellar 2 | a round-ended keg cellar | 0.92 |
+| The Café Cellar, the hall | a round tasting room under a copper coffee roaster, the cat asleep on it | 0.91 |
+| The Dark Quarry 1 | cut in three steps, with a crane and a scaffold | 0.92 |
+| The Dark Quarry 2 | three drill bores, the drill still in the middle one | 0.95 |
+| The Dark Quarry 3 | pointed bays between seams of glowing crystal | 0.91 |
+| The Dark Quarry, the hall | the stepped floor of the pit, under a giant ammonite half cut from the rock | 0.89 |
+
+- **How rooms are kept apart.** A layout has one outline, so it runs through all the rooms of a sheet by narrow passages, and a curve (a
+  plug) fills each passage from room to room. Where a plug shows in a wall it is painted as a shut door, a boarded mine or a stone face.
+  `plainsDungeonRooms.test.ts` samples all the open ground every 0.07 units: each spot is in one room's `box`, in no other's, and no walk, push,
+  charge, leap or blink gets out.
+- **You see only your own room.** `DungeonGround` says what each room's picture covers (`painted`), and the phone lays the dark between the
+  rooms over the others' (`OtherRooms` in `Temple.tsx`), in the picture's own colour, so no edge shows. The minimap still shows the whole sheet.
+- **Spawns.** A wave's spots are picked in the room's `box` and kept only if they are 0.6 or more from a wall (`isOpen`), so nothing
+  comes out of a rounded corner or bunches along it.
+- **The boss, its arms and where you arrive** keep the places they had to each other. The Lamplighter and the kettle too.
+- **The ground** is drawn and then given a painted finish by script, not by Gemini, which was signed out. The bake leaves it alone: it has its own light
+  (`dungeon` in `plainsBake.mjs`), and ships as WebP, 189 to 257 KB where the JPEGs were 223 to 274.
+- **Older apps** are asked to update before they go in, as on every map that changed shape.

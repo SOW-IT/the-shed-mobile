@@ -126,6 +126,9 @@ In `map-layouts/layouts.mjs` the same map has `outline: { kind, points }` and `c
 `shared/plainsMapShapes.test.ts` holds every map to the rules above, and says where a way is narrower than 5 units, a
 wall is thinner than 1, a shape crosses itself, or a gate, signpost, start or boss can't be walked to.
 
+**The dungeons** are sheets of sealed rooms, not maps you walk through, so they aren't in `layouts.mjs`. Their outline joins the rooms and
+curves plug the joins: `docs/plains/DESIGN.md`, "The dungeons redrawn on curves".
+
 ## The 21 layouts
 
 Sizes are width by depth in units. "Ground" is walkable ground against today's. Sides: W, E, N (the fence), S.
