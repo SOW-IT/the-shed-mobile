@@ -386,6 +386,90 @@ The outline was then moved to the tent's foot and the wagon's canvas.
 > Flat on the ground, only on the olive green: short grass tufts, a few tiny white and yellow flowers, fallen pine needles, small flat pebbles, near the walls.
 > Keep the open ground calm: details are small, flat and low at the sides, since characters stand on it. Apart from the palisade, the tent, the tower and the bonfire, nothing stands up off the open ground: no benches, log seats, stools, posts, trees, bushes, crates, pots, cooking spits, people, animals or signs on the grass, the earth or the roads, because the game draws its own. No text, no border, no frame.
 
+### The Mountains, on curves (1 Jan 2027)
+
+The canvas is a richer guide than `<map>.png`, as The Ruins' is: a cliff with a snow lip and icicles wherever the
+mountain stands above the ground, a snowy brink wherever it falls away below, and big masses of rock and ice under snow
+blankets outside. Each map is one picture (The Mountains 1 is 16 by 9 by itself, the others have filler below), then one
+or two edits. Besides field-plains-2.jpg, Gemini gets a sheet of scraps of finished rock, ice and snow, cut from an
+attempt whose walls were in the wrong place. Three things to know:
+
+- The first picture traces the guide to the pixel and leaves the cliffs as flat panels. An edit that changes "only the
+  surfaces of the cliffs, inside their own silhouettes" finishes them without moving a line. Asked to "repaint the
+  mountains" it moved all of them.
+- The mammoth came out best in an early picture. It was cut out along its ice block and put into the next canvas with
+  "painted already: keep it exactly".
+- The Mountains 3's path was painted darker than the snow, and under the dusk it read as a ditch. Its colour was made paler
+  than the snow by a script, and the shine taken off the pools the same way.
+- The painting's horizon came back 4 pixels high, and the light keeps the sky's colours, so a pale line ran across the
+  dusk. The sky is stretched those 4 pixels when the picture is cut to size.
+
+#### Every map
+
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two things in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark blue outlines on the solid things, gentle shading, lit from the upper left, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout). <place> No stripes or ruled bands across the snow: soft irregular patches that follow the lie of the land.
+> What each thing in the guide is:
+> <what>
+> - everything outside the open ground, the outlined masses of rock and ice under white blankets: a wild high mountain, painted richly: big natural masses of weathered slate blue rock with ledges, cracks and facets, glowing turquoise glacier ice with deep blue crevasses, and flowing blankets of soft thick snow with rounded edges and blue shadows lying over them, a few snowy little firs up in the rocks. Natural and uneven, never a regular pattern, never flat polygons, never a brick wall. It is solid and high and nobody could walk on it. No open snowfield and no path anywhere in it. It reaches right up to the horizon line, the corners and the bottom edge.
+> - the band of upright blue and grey facets under a white wavy cap, where the mountain stands ABOVE the open ground: a sheer cliff face towards us, long stretches of broken slate rock with ledges and long stretches of fluted turquoise glacier ice, with icicles hanging from a thick rounded overhanging lip of snow, and a darker shaded foot. The foot follows the dark line exactly.
+> - the white wavy rim with facets under it, where the mountain lies BELOW the open ground: the snowy brink of the ledge, thick rounded snow, and its cliff falling away towards us. The dark line where the open ground ends is exactly where it is in the guide, all the way round, smooth and curved, never straightened.
+> Flat on the ground, only inside the dark line: <terrain>
+> Keep the open ground calm: details are small, flat and low, since characters stand on it. Inside the dark line nothing stands up off the ground: no trees, rocks, boulders, ice blocks, snowmen, fences, posts, people, animals or signs on the open ground or the road, because the game draws its own. The open ground is a little darker and greyer than the pure white snow caps round it. No text, no border, no frame.
+> The bottom of the picture is filler: carry the snow-capped mountain above it on down.
+
+#### The Mountains 1, The Pass Road
+
+> The place is a mountain pass on a glacier in late winter, on a clear bright morning.
+>
+> - the strip along the top with two rows of peaks: a clear light morning sky, blue above and warm cream at the horizon, with far snowy mountains, ending at the same straight horizon line.
+> - pale grey blue: packed snow, the open ground people walk on, three ledges one above the other joined by wide bends.
+> - tan band: a worn mountain road of trodden earth and grit showing through the snow, with soft snowy edges and faint cart ruts.
+> - the big block of clear blue ice in the lower cliff at the right with the brown animal in it: the landmark of the place. A huge woolly MAMMOTH frozen whole inside the glacier, seen from the side through clear blue ice, facing right: shaggy dark brown coat in long locks, domed head, small ear, closed peaceful eye, trunk hanging down, two great curved cream tusks. The ice in front of it is like thick old glass, with pale cracks, tiny bubbles and a soft shine, so it is a little blue and misty: it is clearly INSIDE the ice wall and not standing on the ground. A thick lip of snow with icicles hangs over it. Same place, same size, same outline as in the guide.
+> - blue shapes with a pale rim: shallow puddles frozen through, level with the ground: a thin skin of MATT, frosted, milky pale blue ice, dusted with snow, with a few fine white cracks and soft feathered snowy edges. No dark outline, no gloss, no reflections, no open water: it is clearly safe rough ground you can walk over.
+> - soft white shapes: low wind-blown drifts of powder snow, ankle deep, with soft edges.
+> - thin curved lines: faint wind ripples in the snow.
+> - soft green shapes: patches where the wind has swept the snow thin, short frosted alpine turf with tiny pale blue and white flowers, completely flat.
+> - small blue marks: a light trail of wolf pawprints pressed in the snow.
+>
+> Flat on the ground: wind ripples, a few small flat grey pebbles along the road, tiny tufts of frosted grass, a few fine cracks in the packed snow near the cliffs.
+
+#### The Mountains 2, The Horseshoe
+
+> The place is a high mountain bowl at a holy spur, in the last snow of winter, in soft lilac afternoon light.
+>
+> - the strip along the top with two rows of peaks: a soft lilac and rose afternoon sky with far snowy mountains, ending at the same straight horizon line.
+> - pale lilac grey: packed snow, the open ground people walk on, a wide horseshoe round the spur.
+> - greyish pink band: a worn pilgrims' road of trodden gravel showing through the snow, with soft snowy edges.
+> - the big crag in the middle at the top, between the two arms of the open ground: a high spur with sheer cliffs of rock and blue ice all the way round its foot, and on its flat snowy top the landmark of the place, a small Himalayan mountain SHRINE: a white domed stupa with a gold band and a golden ringed spire on two stone steps, with a little dark red door, and strings of small square prayer flags in blue, white, red, green and yellow running from the spire to four wooden poles, and three little cairns of stacked stones. The top is high above the open ground. Same things, same places, same size as in the guide, all of it inside the top of the crag.
+> - blue shapes with a pale rim: shallow puddles frozen through, level with the ground: a thin skin of MATT, frosted, milky pale blue ice, dusted with snow, with a few fine white cracks and soft feathered snowy edges. No dark outline, no gloss, no reflections, no open water: it is clearly safe rough ground you can walk over.
+> - soft white shapes: low wind-blown drifts of powder snow, ankle deep, with soft edges.
+> - thin curved lines: faint wind ripples in the snow.
+> - soft grey green shapes: patches where the wind has swept the snow thin, frosted turf and lichen, completely flat.
+> - small blue marks: a light trail of pawprints pressed in the snow.
+>
+> Flat on the ground: wind ripples, a few small flat grey pebbles along the road, a few fine cracks in the packed snow near the cliffs, a few tiny scraps of fallen prayer flag near the spur.
+
+#### The Mountains 3, The Summit Shelf
+
+> The place is a shelf near the summit of a great mountain, deep in winter, at dusk.
+>
+> - the strip along the top with two rows of peaks: a dusk sky, deep blue above and a last peach glow at the horizon, with far violet snowy mountains, ending at the same straight horizon line.
+> - pale blue: wind-packed snow, the open ground people walk on. At the left a narrow pass, at the right a broad round shelf.
+> - grey lilac band: a worn path of trodden old snow and grit, with soft edges, that fades out on the shelf.
+> - the great dark peak in the top right corner, which rises above the horizon into the sky: the landmark of the place, the DEN of a giant yeti. A steep snow-capped summit crag of dark slate rock, and high up in it a dark cave with long icicles hanging over its mouth like teeth and a small warm amber glow deep inside. On the snowy ledge before the cave, high above the shelf, a torn red expedition flag on a leaning pole and a few old bones. Under the ledge the crag falls sheer and unclimbable down to the dark line. Same place, same size, same outline as in the guide.
+> - the two big snow-capped horns of rock and ice at the top and the bottom, between the pass and the shelf: steep solid ridges, like a gateway, exactly as wide and as long as in the guide.
+> - blue shapes with a pale rim: shallow pools frozen through (the big one in the middle of the shelf too), level with the ground: a thin skin of MATT, frosted, milky pale blue ice, dusted with snow, with a few fine white cracks and soft feathered snowy edges. No dark outline, no gloss, no reflections, no open water: it is clearly safe rough ground you can walk over.
+> - soft white shapes: low wind-blown drifts of powder snow, ankle deep, with soft edges.
+> - thin curved lines: faint wind ripples in the snow.
+> - dull blue grey shapes: patches where the wind has scoured the snow down to old grey ice and grit, completely flat.
+> - big blue marks: one trail of GIANT pawprints, each as big as a person's body, pressed softly into the snow, from under the den across the shelf.
+>
+> Flat on the ground: long soft wind ripples, a few fine cracks in the packed snow, faint long grooves where old avalanches slid down the shelf from top to bottom.
+
+#### The finish
+
+> Edit the first picture and change only what is listed. Everything else, above all every line where cliff or snow lip meets the open ground, the landmark, the road, the colours and the framing, stays exactly as it is, in the same place to the pixel. Nothing new may stand on the open ground.
+> Change only the surfaces of the cliffs and mountains outside the open ground. They are still made of ruled upright rectangles and flat panels: repaint those surfaces, inside their own silhouettes, in the finish of the second picture. Dark slate becomes broken natural rock with slanting cracks, ledges and facets and soft light from the upper left; turquoise becomes flowing glacier ice with slanting flutes, deep blue clefts and pale highlights. Each cliff keeps its exact height, its foot line and its snow lip. The snow blankets on the mountains get soft blue shadows underneath. No parallel vertical lines left anywhere.
 
 ### The Blossom Terraces 1 to 4, on curves (1 Jan 2027)
 

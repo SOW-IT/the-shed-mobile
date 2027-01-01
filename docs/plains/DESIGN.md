@@ -5153,4 +5153,24 @@ One landmark a map, all behind a wall: a red shrine gate, a pagoda between two f
 - **The Terraces 4:** the Paper Dragon wakes at (14.5, 10.2) on the drawing, in a clear round 13 across between its four
   solid lanterns, and a ring of old paving marks the spot.
 - **Light:** the same four times of day. The pictures are painted at their own hour, so the light lays less colour over them,
-  the walls and bushes keep most of theirs (`terrace` in `WALLS_KEPT`), and The Terraces 4's leaves go to night with the grass.
+  the walls and bushes keep most of theirs (`terrace` in `WALLS_KEPT`), and the leaves on The Terraces 3 and 4 take the evening and the night with the grass.
+
+## The Mountains redrawn on curves (1 Jan 2027, `feat/plains-redraw-mountains`)
+
+The wall is snow-capped rock and glacier ice: one `outline` of kind `ridge` round each map.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Mountains 1 | 28 by 22.2 | A switchback of three ledges, two fingers of ice between them | A woolly mammoth frozen in the lower finger | 48.0, 48.7 |
+| The Mountains 2 | 29 by 16.5 | A horseshoe round a spur, with a bay at each foot | A white shrine with prayer flags, up on the spur | North to north 29.3, 29.1; to The Terraces 4 from The Mountains 1 6.2, 6.5, from The Mountains 3 27.6, 28.1 |
+| The Mountains 3 | 29 by 18 | The pass, a gap between two ice horns, and a round shelf | The Great Yeti's den, a lit cave high in the peak at the shelf's north-east corner | 14.9, 7.0 and 7.2, as before |
+
+- No map holds more monsters than before at any party size (`crowd` 1.38, 1.22 and 1.21).
+- The Great Yeti's `keep` is the part of the shelf that is open from the fence to the bottom, 12.5 wide, so every lane of
+  his avalanche inside it still runs the whole way. `hall` adds the round east end: someone there is still on his shelf
+  and he fights on, and the lanes beside them still fall. `door: "W"` keeps him 1.6 clear of the pass and no other side.
+- Deep snow is drawn as a wind-blown drift inside the ellipse that slows you (`plainsBake.mjs`). The frozen pools, the
+  faint drifts, the pawprints and the patches of turf are paint: you walk over them at full speed.
+- The light draws no ice walls or peaks of its own over The Mountains any more (`areaArt.mjs` is gone) and keeps most of
+  the painting's colours. The Mountains 3 keeps its dusk; the rock outside fades into it (`walls` in `plainsMoods.mjs`) and
+  the den glows.

@@ -23,8 +23,9 @@
 export const LOOKS = {
   snowyDusk: {
     prefix: "",
-    fields: { "field-mountains-3": {} },
+    fields: { "field-mountains-3": { own: true, walls: 0.22, haze: 0.4, veil: 0.16, quiet: 0.2, from: 0, bend: 1.55, dim: 0.68, rich: 1.22, gateFrom: 90 } },
     ground: { grade: 0.94, dim: 0.74, quiet: 0.62, haze: 0.8, ramp: ["#101c4a", "#3459a6", "#b4d3fb"], air: "#86aae0", warm: "#ffc266", keep: 0.3, warmFrom: 0, gateFrom: 205, ice: 0.7, from: 0.35, bend: 2.1, rich: 1, sunny: ["rgba(255,214,160,0.3)", "rgba(10,16,52,0.5)"] },
+    pools: { spots: [{ x: 12.3, z: -5.4, reach: 4.6, colour: "#ff8a1c", share: 0.42 }, { x: 12.9, z: -6.1, reach: 2, colour: "#ffc45c", share: 0.2, unlit: 0.66 }] },
     sprite: { rim: 1, cool: 0.38, shade: "#24408c", sun: "#ffdca0" },
     standing: ["eagle", "eagle-flying", "yeti", "great-yeti", "snow-penguin", "snowman", "snow-fox", "snow-yak"],
     dying: ["eagle-dying", "yeti-dying", "great-yeti-dying", "snow-penguin-dying", "snowman-dying", "snow-fox-dying", "snow-yak-dying"],
@@ -132,8 +133,8 @@ export const LOOKS = {
   lateSnow: {
     prefix: "alpine-",
     fields: {
-      "field-mountains-1": {},
-      "field-mountains-2": { own: false, grade: 0.5, dim: 0.95, haze: 0.55, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
+      "field-mountains-1": { haze: 0.16, veil: 0.1, quiet: 0.1, rich: 1.25, grade: 0.26 },
+      "field-mountains-2": { grade: 0.46, dim: 0.95, quiet: 0.12, haze: 0.28, veil: 0.14, rich: 1.25, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
     },
     glowOwn: 0.5,
     ground: { grade: 0.32, dim: 0.96, quiet: 0.3, haze: 0.36, ramp: ["#3c5a9c", "#9fbfe8", "#fffaf0"], air: "#ffe9d2", warm: "#ffc266", keep: 0.25, warmFrom: 0, gateFrom: 205, ice: 0.7, own: true, from: 0.3, bend: 1.6, rich: 1.15, sunny: ["rgba(255,220,164,0.6)", "rgba(50,70,170,0.4)"] },

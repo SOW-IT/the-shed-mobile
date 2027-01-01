@@ -13,7 +13,6 @@ const SUNS = {
   terraces1: DAY, terraces2: DAY, terraces3: EVENING, terraces4: NIGHT,
 };
 const WALLS = {
-  mountains1: 1.2, mountains2: 1.2, mountains3: 1.2,
   desert2: 1.3, desert3: 1.3,
 };
 const CROWNS = {

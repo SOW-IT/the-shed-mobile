@@ -222,13 +222,14 @@ type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 const standingBox = (map: PlainsMap): Box => {
   const boss = PLAINS[map].boss;
   if (!boss?.keep || boss.doorGap === undefined) throw new Error("no keep");
-  const { keep, doorGap } = boss;
+  const { keep, doorGap, door } = boss;
+  const gapAt = (side: "N" | "S" | "E" | "W", shortOfEdge: boolean) => ((door === undefined ? shortOfEdge : door === side) ? doorGap : 0);
   const edges = edgesOf(map);
   return {
-    minX: keep.minX > edges.minX ? keep.minX + doorGap : keep.minX,
-    maxX: keep.maxX < edges.maxX ? keep.maxX - doorGap : keep.maxX,
-    minZ: keep.minZ > edges.minZ ? keep.minZ + doorGap : keep.minZ,
-    maxZ: keep.maxZ < edges.maxZ ? keep.maxZ - doorGap : keep.maxZ,
+    minX: keep.minX + gapAt("W", keep.minX > edges.minX),
+    maxX: keep.maxX - gapAt("E", keep.maxX < edges.maxX),
+    minZ: keep.minZ + gapAt("N", keep.minZ > edges.minZ),
+    maxZ: keep.maxZ - gapAt("S", keep.maxZ < edges.maxZ),
   };
 };
 const inBox = (box: Box, p: Spot) => p.x >= box.minX - 1e-6 && p.x <= box.maxX + 1e-6 && p.z >= box.minZ - 1e-6 && p.z <= box.maxZ + 1e-6;
@@ -263,8 +264,8 @@ describe("a boss's new move that carries it keeps it on its ground", () => {
     const within = (p: Spot) => inBox(standingBox(map), p);
     let made = 0;
     let byTheEdge = 0;
-    for (let x = keep.minX; x <= keep.maxX; x += 2.5) {
-      for (let z = keep.minZ; z <= keep.maxZ; z += 2.5) {
+    for (let x = keep.minX; x <= keep.maxX; x += 2) {
+      for (let z = keep.minZ; z <= keep.maxZ; z += 2) {
         for (let turn = 0; turn < 8; turn++) {
           const from = { x, z };
           const at = { x: x + Math.sin((turn * Math.PI) / 4) * 5, z: z + Math.cos((turn * Math.PI) / 4) * 5 };
@@ -499,7 +500,7 @@ describe("a boss's new move that carries it keeps it on its ground", () => {
   });
 
   test("the Great Yeti never leaps at someone down in the pass", () => {
-    const keep = PLAINS.mountains3.boss?.keep;
+    const keep = PLAINS.mountains3.boss?.hall;
     if (!keep) throw new Error("no keep");
     const edges = edgesOf("mountains3");
     const spots = [

@@ -65,7 +65,7 @@ const readTones = async (src) => {
   return Array.from({ length: 21 }, (_, n) => seen[Math.round((n / 20) * (seen.length - 1))].slice(1));
 };
 
-const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, veil = 0.26, rich = 1, pools = [], sea = null }) => {
+const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, walls = null, horizon = 0, veil = 0.26, rich = 1, pools = [], sea = null }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
   const art = await load(src);
   const { width: w, height: h } = art;
@@ -95,7 +95,7 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
     // Ice is far bluer than snow, and keeps its shine.
     // Its own colours kept: the sky, and what is pinker than grass or stone.
     const bare = sea?.leaves ? 1 - Math.min(1, Math.max(0, (data[i + 1] - data[i] - 2) / 16)) : 1;
-    const kept = !own ? 0 : y < horizon ? 0.9 * bare : inSea && inSea[i + 3] > 0 ? sea.kept * bare : 0.75 * Math.min(1, Math.max(0, (data[i] - data[i + 1] - 14) / 34)) * Math.min(1, Math.max(0, (data[i + 2] - data[i + 1] + 12) / 16));
+    const kept = !own ? 0 : y < horizon ? 0.9 * bare : inSea && inSea[i + 3] > 0 ? (walls === null ? sea.kept : walls + (0.9 - walls) * Math.max(0, 1 - (y - horizon) / 0.16) ** 1.6) * bare : 0.75 * Math.min(1, Math.max(0, (data[i] - data[i + 1] - 14) / 34)) * Math.min(1, Math.max(0, (data[i + 2] - data[i + 1] + 12) / 16));
     const ice = shine * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
     const t = Math.min(1, Math.max(0, (tone - from) / (1 - from))) ** bend;
     const back = horizon <= 0 ? 0 : y < horizon ? Math.exp(-(horizon - y) / 0.05) : Math.exp(-(y - horizon) / 0.085);
@@ -363,7 +363,7 @@ const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spra
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 const SEA_UNITS = 1000;
-const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, terrace: 0.72 };
+const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, ridge: 0.6, terrace: 0.72 };
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
 const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] } = {}) => {
   const map = field.replace("field-", "").replaceAll("-", "");
