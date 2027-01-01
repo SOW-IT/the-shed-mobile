@@ -15,6 +15,8 @@ import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
+import { EAST, runEnd, standWithRoom } from "../../lib/plainsRoomToRun.mjs";
+import { plainsGround } from "../../lib/plainsWalkToGate.mjs";
 import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 import { backToGarden, drew, holdAndLetGo, ringKey, signIntoWorld, walkEast, zoneOf } from "../../lib/plainsSteps.mjs";
 
@@ -214,11 +216,15 @@ try {
   if (whirl) await expect(whirler, `the sweep is ${WHIRL_UNITS} units round (got ${whirl.size})`, Math.abs(whirl.size - WHIRL_UNITS) < 0.05);
   await expect(whirler, "the sweep is drawn", drew(whirler, "plains-zone-whirlwind"));
 
+  await expect(whirler, "the Warrior stands where Trample has room to the east", standWithRoom(whirler, "plains1", TRAMPLE_UNITS, { headings: [EAST], face: "ArrowRight" }));
   const run = await rushes(whirler, whirlerRoom, "trample", await ringKey(whirler, "Trample"));
   await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-10-trample.png` });
   await expect(whirler, "the room casts Trample", run.cast !== null);
   const ran = run.cast ? gap(run.cast.to, run.cast) : null;
-  await expect(whirler, `the room's Trample run is ${TRAMPLE_UNITS} units long (${ran === null ? "no run" : `${ran.toFixed(2)} units`})`, ran !== null && Math.abs(ran - TRAMPLE_UNITS) < RUN_SLACK);
+  const open = run.cast ? runEnd(await plainsGround(), "plains1", run.cast, run.cast.heading, TRAMPLE_UNITS) : null;
+  const cast = run.cast ? `${ran.toFixed(2)} units, from ${JSON.stringify({ x: run.cast.x, z: run.cast.z, heading: run.cast.heading })} to ${JSON.stringify(run.cast.to)}` : "no run";
+  await expect(whirler, `the room's Trample run ends where the map's walls and trees let it (${cast})`, open !== null && gap(run.cast.to, open) < RUN_SLACK);
+  await expect(whirler, `the room's Trample run is ${TRAMPLE_UNITS} units long (${cast})`, ran !== null && Math.abs(ran - TRAMPLE_UNITS) < RUN_SLACK);
   await expect(whirler, `the room takes the Warrior to the end of the run (within ${RUSH_END_NEAR} units)`, run.reached);
   await expect(whirler, "Trample leaves a rush trail", whirler.evaluate(() => window.seen.trails.some((trail) => trail.skill === "rush")));
   // Leave the map, so the next check's sign-in starts from the Garden.

@@ -1,4 +1,5 @@
 import "../test/openMeadow";
+import "../test/openHighlands";
 import { describe, expect, test } from "vitest";
 import {
   acceptClaim,

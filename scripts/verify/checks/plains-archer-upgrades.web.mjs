@@ -14,6 +14,7 @@
 import { chromium } from "playwright";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_PIERCER, UPGRADE_TRIPLE } from "../../lib/sweepSeedData.mjs";
+import { standWithRoom } from "../../lib/plainsRoomToRun.mjs";
 import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
 import { backToGarden, drew, holdAndLetGo, ringKey, signIntoWorld, walkEast, zoneOf } from "../../lib/plainsSteps.mjs";
 
@@ -76,7 +77,9 @@ const arrows = (page, since, count) =>
     () => shotsSince(page, since),
   );
 /** Presses, and waits for the Archer to have rolled back from where they stood. */
-const rolls = async (page, key) => {
+const rolls = async (page, skill) => {
+  const key = await ringKey(page, skill);
+  await expect(page, `the Archer stands where ${skill} has room to roll`, standWithRoom(page, "plains1", ROLL_UNITS));
   const from = await page.evaluate(() => ({ ...window.seen.me }));
   const since = Date.now();
   await page.keyboard.press(key);
@@ -102,7 +105,7 @@ try {
   const killed = await triple.evaluate((since) => window.seen.kills.some((kill) => kill.seenAt >= since), loosed);
   await expect(triple, `Triple Shot looses three arrows (saw ${three.length}${killed ? ", after a kill" : ""})`, three.length > 0 && (three.length >= 3 || killed) && three.every((shot) => shot.shot === "arrow"));
 
-  const pin = await rolls(triple, await ringKey(triple, "Pinning Shot"));
+  const pin = await rolls(triple, "Pinning Shot");
   await triple.screenshot({ path: `${OUT}/plains-archer-upgrades-3-pinning-shot.png` });
   await expect(triple, `Pinning Shot rolls the Archer back (${pin.rolled ? gap(pin.rolled, pin.from).toFixed(2) : "no"} units)`, pin.rolled !== null);
   const pinArrow = await arrows(triple, pin.since, 1);
@@ -135,7 +138,7 @@ try {
   await piercer.screenshot({ path: `${OUT}/plains-archer-upgrades-8-piercing-arrow.png` });
   await expect(piercer, `Piercing Arrow is one heavy arrow (saw ${JSON.stringify(heavy)})`, heavy.length === 1 && heavy[0].heavy);
 
-  const scatter = await rolls(piercer, await ringKey(piercer, "Scatter Shot"));
+  const scatter = await rolls(piercer, "Scatter Shot");
   const fan = await arrows(piercer, scatter.since, 3);
   await piercer.screenshot({ path: `${OUT}/plains-archer-upgrades-9-scatter-shot.png` });
   await expect(piercer, `Scatter Shot rolls the Archer back (${scatter.rolled ? gap(scatter.rolled, scatter.from).toFixed(2) : "no"} units)`, scatter.rolled !== null);
