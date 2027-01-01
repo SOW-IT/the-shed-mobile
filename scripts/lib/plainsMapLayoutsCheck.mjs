@@ -39,6 +39,8 @@ export const NEAR_MAPS = [
   { map: "highlands3", title: "The Highlands 3", blocks: 1 },
   { map: "terraces1", title: "The Terraces 1", blocks: 1 },
   { map: "terraces2", title: "The Terraces 2", blocks: 1 },
+  { map: "metro1", title: "The Metro 1", blocks: 1 },
+  { map: "metro2", title: "The Metro 2", blocks: 1 },
 ];
 /** The other half. */
 export const FAR_MAPS = [
@@ -54,6 +56,8 @@ export const FAR_MAPS = [
   { map: "desert3", title: "The Desert 3", blocks: 1 },
   { map: "terraces3", title: "The Terraces 3", blocks: 1 },
   { map: "terraces4", title: "The Terraces 4", blocks: 1 },
+  { map: "metro3", title: "The Metro 3", blocks: 2 },
+  { map: "metro4", title: "The Metro 4", blocks: 2 },
 ];
 
 const toGarden = async (page) => {

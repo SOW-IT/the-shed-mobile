@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { METRO_FOUR_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
@@ -30,6 +31,7 @@ const BUFFER_WITHIN_MS = 12_000;
  * (Fable on #985), so an early throw would leave none for the corner.
  */
 const WAIT_OFF = 2;
+const CLOSE_BY = 3;
 /** How near the engine's middle is to the corner or the buffer to count as there. */
 const THERE = 0.6;
 const DRINK_BELOW_HP = 500;
@@ -73,12 +75,14 @@ const stepWith = async (page, keys) => {
 const walkTo = async (page, to, minusZ) => {
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
-    const { me } = await seen(page);
+    const { ground, me } = await seen(page);
     if (!me || me.dead) return false;
     const dx = to.x - me.x;
     const dz = to.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
-    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    const way = Math.hypot(dx, dz) > CLOSE_BY ? pathTo(ground, me, to, { near: NEAR }) : null;
+    const head = way ? headFor(ground, way) : to;
+    await stepWith(page, way ? arrowKeys(head.x - me.x, head.z - me.z, minusZ) : keysFor(dx, dz, NEAR / 2, minusZ));
   }
   return false;
 };
@@ -120,11 +124,7 @@ try {
   const leverAt = rails.levers.findIndex((l) => l.spur === NORTH_SPUR);
   const lever = rails.levers[leverAt];
   const waitAt = { x: lever.x + WAIT_OFF, z: lever.z };
-  // Through the barrier's way, then north up the strip of platform between it and the loop, then west to the lever: a
-  // straight line from the gate runs into the barrier's north block (walkTo doesn't find a way round).
-  const [, ne, se] = rails.loop;
-  const strip = ne.x + 2.5;
-  const walked = (await walkTo(page, { x: strip, z: (ne.z + se.z) / 2 }, minusZ)) && (await walkTo(page, { x: strip, z: lever.z }, minusZ)) && (await walkTo(page, waitAt, minusZ));
+  const walked = await walkTo(page, waitAt, minusZ);
   await expect(page, "walked through the barrier and up the platform to the north lever", walked);
   const came = await waitUntil(page, ENGINE_WITHIN_MS, (now) => engineOf(now) !== undefined);
   await expect(page, "the Runaway Engine came within two minutes", came);

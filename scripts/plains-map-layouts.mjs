@@ -71,6 +71,7 @@ const toBlock = (p, b) => Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Ma
  * every edge and block, clear of gates, the signpost, the boss and the path, and apart from each other.
  */
 const treesOf = (map) => {
+  if (map.trees) return map.trees.map(([x, z]) => ({ x, z }));
   const random = seeded(map.id);
   const want = map.id === "outpost" ? 4 : 6;
   const keepOff = [...map.gates, ...(map.signpost ? [map.signpost] : [])];
@@ -91,7 +92,7 @@ const treesOf = (map) => {
   return trees;
 };
 
-const TREE_FILL = { plains: "#4f9a48", forest: "#2f6b33", beach: "#3f9a5a", highlands: "#3d7d46", ruins: "#4a8050", outpost: "#3d7d46", mountains: "#2f5f4a", desert: "#5a9a4e", terraces: "#e79ab8" };
+const TREE_FILL = { plains: "#4f9a48", forest: "#2f6b33", beach: "#3f9a5a", highlands: "#3d7d46", ruins: "#4a8050", outpost: "#3d7d46", mountains: "#2f5f4a", desert: "#5a9a4e", terraces: "#e79ab8", metro: "#c9912f" };
 
 const OUT = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] };
 

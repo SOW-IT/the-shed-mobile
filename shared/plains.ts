@@ -3303,7 +3303,7 @@ type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
 export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
-export const hasFence = (map: PlainsMap) => !isCloudtop(map) && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
 export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
 /**
@@ -3528,12 +3528,24 @@ const spurRails = (drawn: { at: (x: number, z: number) => Spot }, spur: { dir: "
  * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
  * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
  */
-const METRO_1 = drawnLayout({ round: 2, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24, 12, 6, 4]] });
+const METRO_1 = drawnLayout({
+  round: 3,
+  w: 31,
+  d: 17,
+  crowd: 1.05,
+  outline: [[0, 6.4], [0.7, 5.2], [0.8, 3.4], [1.9, 1.6], [3.8, 0.4], [6, 0.3], [8, 1.1], [9.1, 2.6], [10.2, 4.3], [11.9, 5.4], [14.2, 5.9], [16.4, 5.4], [17.8, 4], [18.6, 2.2], [20, 0.7], [22, 0], [26.4, 0], [28.6, 0.5], [30.2, 1.2], [31, 1.8], [31, 10.6], [30.2, 11.6], [30.4, 13.4], [29.4, 15.4], [27.6, 16.3], [25.8, 15.6], [24.9, 13.9], [23.9, 12.2], [22, 11.5], [20, 11.9], [18.8, 13.3], [18, 15.2], [16.4, 16.5], [13.6, 17], [7, 17], [4.4, 16.5], [2.4, 15.2], [1.5, 13.4], [0.9, 12], [0, 10.9]],
+});
 /**
  * The Metro 2, "The Junction": two lines crossing in the middle, so four platforms, a wall in each corner, and three
  * drain grates (docs/plains/plans/metro/layouts.mjs).
  */
-const METRO_2 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29, 0, 5, 4], [0, 0, 5, 3.5], [29, 16.5, 5, 3.5]] });
+const METRO_2 = drawnLayout({
+  round: 3,
+  w: 35,
+  d: 20.5,
+  crowd: 1.01,
+  outline: [[0, 4.4], [1.2, 3.4], [1.7, 1.8], [3.4, 0.5], [6, 0.2], [8, 1], [8.9, 2.8], [10, 3.9], [11.5, 3.7], [12.6, 2.2], [13.4, 0.8], [14.6, 0], [20.2, 0], [21.4, 0.9], [22.2, 2.2], [23.8, 3], [25.3, 2.4], [26.4, 0.9], [28.2, 0.2], [31, 0.4], [33, 1.6], [33.9, 3.4], [35, 4.4], [35, 12.4], [33.9, 13.6], [33.2, 15.4], [31.6, 17], [29.6, 18.4], [27, 19.4], [25.2, 18.6], [24.2, 17.2], [22.8, 17.1], [21.8, 18.4], [20.8, 20.5], [14.4, 20.5], [13.3, 19], [12, 17.4], [10.2, 17], [8.8, 18], [7.6, 19.6], [5.2, 20.2], [2.8, 19.3], [1.3, 17.2], [1.5, 14.8], [0.8, 13.2], [0, 12.4]],
+});
 /**
  * The Metro 3, "The Depot": one live line across the middle and a siding either side of it, two parked carriages on each
  * (solid, cover from a leap or a lunge), and four drain grates (docs/plains/plans/metro.md, "The maps").
@@ -3541,21 +3553,35 @@ const METRO_2 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29
 // The carriages where docs/plains/plans/metro/layouts.mjs puts them, so every way round them is 5 units or more (#927;
 // Fable on #976): 5 behind the north pair, 5 behind the south, 5 between each pair and 5 or 6 to the side walls. The
 // carriages break the ground up, so it holds a few more monsters than its area gives (`crowd`), as the plan's spacing rule wants.
-const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.1, boxes: [[6, 5, 9, 2.5], [20, 5, 9, 2.5], [5, 12.5, 9, 2.5], [19, 12.5, 9, 2.5]] });
+const METRO_3 = drawnLayout({
+  round: 2,
+  w: 35,
+  d: 20.5,
+  crowd: 1.18,
+  outline: [[0, 0.8], [1.4, 0], [9, 0], [12.4, 0], [13.9, 0.8], [14.5, 2.6], [14.2, 4.5], [13, 5.1], [11.4, 5.1], [10.5, 5.2], [10.2, 6.3], [10.5, 7.3], [11.6, 7.5], [23.4, 7.5], [24.5, 7.3], [24.8, 6.3], [24.5, 5.2], [23.6, 5.1], [21.8, 5.1], [20.7, 4.6], [20.4, 2.6], [21.1, 0.8], [22.6, 0], [29, 0], [31.6, 0.6], [33.4, 2], [34.2, 4.2], [33.9, 6.4], [35, 8], [35, 12.4], [34.2, 13.4], [34.3, 15], [35, 16], [35, 19.4], [33.6, 20.5], [13.6, 20.5], [12.2, 19], [11.6, 17], [12.2, 15.4], [13, 14.4], [12.7, 13.1], [11.4, 12.9], [7.6, 12.9], [6.1, 13.1], [5.7, 14.2], [6.3, 15.3], [6.6, 17], [5.6, 18.8], [3.4, 19.6], [1.4, 18.4], [0.7, 16], [1, 13.6], [0, 12.4], [0, 8], [0.9, 6.6], [0.8, 5.2], [0, 4.4]],
+  curves: [[[20.4, 13], [24, 12.9], [27.8, 13], [28.15, 14.2], [27.8, 15.3], [24, 15.35], [20.4, 15.3], [20.05, 14.2]]],
+});
 
 /**
  * The Metro 4, "The Terminus", as docs/plains/plans/metro/layouts.mjs draws it: the concourse in the east, through the
  * barrier (two blocks with a 6-unit way between), a strip of platform 2.5 wide, then a loop of track round the old
  * booking hall (solid), with a spur west and a spur north to buffer stops and a lever by each.
  */
-const METRO_4 = drawnLayout({ round: 3, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
-const METRO_4_LOOP = loopRails(METRO_4, { x: 6.5, z: 3.5, w: 18, d: 13 });
+const METRO_4 = drawnLayout({
+  round: 4,
+  w: 36,
+  d: 20.4,
+  crowd: 1.1,
+  outline: [[0.4, 4], [1, 1.6], [2.8, 0.3], [6, 0], [8.4, 0.8], [10.4, 2.1], [12.4, 2], [13.8, 0.8], [15, 0], [20, 0], [23.6, 0], [25.4, 1.4], [26.6, 3.4], [28, 5.6], [29.2, 6.9], [30.4, 5.8], [31, 3.6], [32.2, 2.2], [33.9, 1.6], [35.3, 2.6], [35.4, 4.8], [36, 6.6], [36, 13.8], [35.3, 15.6], [35.3, 17.6], [33.9, 18.8], [32.2, 18.1], [31, 16.8], [30.4, 15.2], [29.2, 14.1], [27.9, 15.4], [26.8, 17.2], [25.4, 19], [23.2, 20], [20.6, 19.9], [18.6, 18.9], [16.4, 18.5], [14.2, 18.9], [12.2, 20], [9, 20.4], [4.6, 20.2], [2, 19.2], [0.8, 17.4], [0.7, 15.4], [2.2, 14.5], [4, 14.2], [4.3, 13.4], [2.6, 12.9], [0.6, 12.7], [0, 11.8], [0, 9.2], [0.6, 8.3], [2.6, 8.1], [4.3, 7.6], [4, 6.8], [2.2, 6.5], [0.8, 5.8]],
+  curves: [[[11.3, 10.5], [11.9, 8.6], [13.8, 7.9], [16.5, 7.7], [19.2, 7.9], [21.1, 8.6], [21.7, 10.5], [21.1, 12.3], [19.2, 13], [16.5, 13.2], [13.8, 13], [11.9, 12.3]]],
+});
+const METRO_4_LOOP = loopRails(METRO_4, { x: 7.5, z: 4, w: 18, d: 13 });
 const METRO_4_RAILS: EngineRails = {
   ...METRO_4_LOOP,
-  spurs: [spurRails(METRO_4, { dir: "x", at: 8.75, from: 0.6, to: 6.5, junction: 7.75 }), spurRails(METRO_4, { dir: "z", at: 14.75, from: 0.6, to: 3.5, junction: 4.75 })],
-  levers: [{ ...METRO_4.at(3.5, 5.5), spur: 0 }, { ...METRO_4.at(20.5, 1.8), spur: 1 }],
+  spurs: [spurRails(METRO_4, { dir: "x", at: 9.25, from: 0.6, to: 7.5, junction: 8.75 }), spurRails(METRO_4, { dir: "z", at: 15.75, from: 0.6, to: 4, junction: 5.25 })],
+  levers: [{ ...METRO_4.at(3.6, 4.6), spur: 0 }, { ...METRO_4.at(21.5, 2), spur: 1 }],
   // From the barrier (x 27) to the east wall.
-  concourse: { minX: METRO_4.at(27, 0).x, maxX: METRO_4.at(34, 20).x, minZ: METRO_4.at(27, 0).z, maxZ: METRO_4.at(34, 20).z },
+  concourse: { minX: METRO_4.at(29.2, 0).x, maxX: METRO_4.at(36, 20.4).x, minZ: METRO_4.at(29.2, 0).z, maxZ: METRO_4.at(36, 20.4).z },
 };
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
@@ -4318,72 +4344,72 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [65, 67],
     monsters: ["stalagmite", "stalagmite", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon", "pigeon"],
     alone: 8,
-    start: METRO_1.at(9, 13.6),
+    start: METRO_1.at(9.6, 14.6),
     // The stairs up to The Desert 3, and the way on east from the north platform to The Metro 2.
     portals: [
-      { to: "desert3", ...METRO_1.at(9, 15.2), side: "S", title: "The Desert 3" },
-      { to: "metro2", ...METRO_1.at(29.2, 3), side: "E", title: "The Metro 2" },
+      { to: "desert3", ...METRO_1.at(9.6, 16.2), side: "S", title: "The Desert 3" },
+      { to: "metro2", ...METRO_1.at(30.2, 3.4), side: "E", title: "The Metro 2" },
     ],
-    signpost: { ...METRO_1.at(12, 12.6), quests: "metro1" },
+    signpost: { ...METRO_1.at(12.8, 13.9), quests: "metro1" },
     trees: [],
     maxKillsPerMinute: 20,
-    tracks: [trackAcross(METRO_1, 7)],
+    tracks: [trackAcross(METRO_1, 7.5)],
   },
   metro2: {
     title: "The Metro 2",
     layout: METRO_2.layout,
     recommended: [67, 70],
     monsters: ["pigeon", "pigeon", "pigeon", "pigeon", "lamp-moth", "lamp-moth", "lamp-moth", "mop-bucket", "mop-bucket", "raccoon"],
-    start: METRO_2.at(2.6, 6),
+    start: METRO_2.at(2.6, 6.2),
     // Back west to The Metro 1, and on east to The Metro 3 from the north-east platform.
     portals: [
-      { to: "metro1", ...METRO_2.at(0.8, 6), side: "W", title: "The Metro 1" },
-      { to: "metro3", ...METRO_2.at(33.2, 6), side: "E", title: "The Metro 3" },
+      { to: "metro1", ...METRO_2.at(0.8, 6.2), side: "W", title: "The Metro 1" },
+      { to: "metro3", ...METRO_2.at(34.2, 6.2), side: "E", title: "The Metro 3" },
     ],
-    signpost: { ...METRO_2.at(4.4, 7), quests: "metro2" },
+    signpost: { ...METRO_2.at(4.4, 7.4), quests: "metro2" },
     trees: [],
     maxKillsPerMinute: 20,
     // Two lines crossing in the middle; their trains take turns (`runTrains`).
-    tracks: [trackAcross(METRO_2, 8.75), trackDown(METRO_2, 15.75)],
-    drains: [METRO_2.at(9, 15), METRO_2.at(25, 4.5), METRO_2.at(24, 15.5)],
+    tracks: [trackAcross(METRO_2, 9), trackDown(METRO_2, 16.25)],
+    drains: [METRO_2.at(9.4, 14.4), METRO_2.at(25.2, 6.6), METRO_2.at(25.4, 14.6)],
     // junction-light's pools (x 182 to 586, y 100 and 352 of 768 by 452, 22.6 px a unit), clear of both lines. Not the
     // four corner pools: a loop round one runs into the corner blocks and over where you arrive (Fable on #989).
-    lamps: [8.05, 12.9, 21.05, 25.9].flatMap((x) => [METRO_2.at(x, 4.4), METRO_2.at(x, 15.6)]),
+    lamps: [METRO_2.at(6.4, 3.2), METRO_2.at(13.6, 6.3), METRO_2.at(21.4, 5.9), METRO_2.at(28.9, 3.4), METRO_2.at(5, 15.6), METRO_2.at(13.6, 14.4), METRO_2.at(21.4, 14.3), METRO_2.at(28.6, 15)],
   },
   metro3: {
     title: "The Metro 3",
     layout: METRO_3.layout,
     recommended: [70, 73],
     monsters: ["raccoon", "raccoon", "raccoon", "track-cricket", "track-cricket", "track-cricket", "rust-centipede", "rust-centipede", "spanner-crab"],
-    start: METRO_3.at(2.6, 2.5),
+    start: METRO_3.at(2.6, 2.6),
     // Back west to The Metro 2, and on east to The Metro 4 from the south-east platform.
     portals: [
-      { to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" },
-      { to: "metro4", ...METRO_3.at(33.2, 17.5), side: "E", title: "The Metro 4" },
-      { to: "cloudtop", ...METRO_3.at(16.5, 19.2), side: "S", title: "The Cloudtop 1" },
+      { to: "metro2", ...METRO_3.at(0.8, 2.6), side: "W", title: "The Metro 2" },
+      { to: "metro4", ...METRO_3.at(34.2, 17.8), side: "E", title: "The Metro 4" },
+      { to: "cloudtop", ...METRO_3.at(16.9, 19.7), side: "S", title: "The Cloudtop 1" },
     ],
-    signpost: { ...METRO_3.at(5, 3.2), quests: "metro3" },
+    signpost: { ...METRO_3.at(5, 3.4), quests: "metro3" },
     trees: [],
     maxKillsPerMinute: 20,
-    tracks: [trackAcross(METRO_3, 8.75)],
-    sidings: [trackAcross(METRO_3, 5), trackAcross(METRO_3, 12.5)],
+    tracks: [trackAcross(METRO_3, 9)],
+    sidings: [trackAcross(METRO_3, 5), trackAcross(METRO_3, 13)],
     // Two on each wide platform, none on the rails (the plan's (31, 6.5) is on the north siding as built).
-    drains: [METRO_3.at(12, 2.5), METRO_3.at(25, 2.5), METRO_3.at(8, 17.5), METRO_3.at(24, 17)],
+    drains: [METRO_3.at(8.4, 2.6), METRO_3.at(27, 3), METRO_3.at(3.6, 17.2), METRO_3.at(25, 18)],
   },
   metro4: {
     title: "The Metro 4",
     layout: METRO_4.layout,
     recommended: [73, 75],
     monsters: ["suitcase-mimic", "suitcase-mimic", "suitcase-mimic", "clockwork-porter", "clockwork-porter", "clockwork-porter", "fuse-sprite", "fuse-sprite"],
-    start: METRO_4.at(31.5, 10),
+    start: METRO_4.at(33.5, 10.5),
     // A dead end: the way back is through the concourse's gate in the east (layouts.mjs).
-    portals: [{ to: "metro3", ...METRO_4.at(33.2, 10), side: "E", title: "The Metro 3" }],
-    signpost: { ...METRO_4.at(30.6, 7.2), quests: "metro4" },
+    portals: [{ to: "metro3", ...METRO_4.at(35.2, 10.5), side: "E", title: "The Metro 3" }],
+    signpost: { ...METRO_4.at(32.6, 7.4), quests: "metro4" },
     trees: [],
     maxKillsPerMinute: 20,
     // No trains: the boss is the train.
     engine: METRO_4_RAILS,
-    boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(15.5, 4.75), prize: ENGINEERS_PLATE_PRIZE },
+    boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(16.5, 5.25), prize: ENGINEERS_PLATE_PRIZE },
   },
   cloudtop: {
     title: "The Cloudtop 1",

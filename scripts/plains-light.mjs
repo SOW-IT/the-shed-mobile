@@ -4,8 +4,29 @@
 import { writeFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
+import { runnerImport } from "vite";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { bake } from "./lib/plainsBake.mjs";
+import { PICTURE_SCALE } from "./lib/plainsFieldGuide.mjs";
+
+const { PLAINS } = (await runnerImport(new URL("../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+const STATION_LAMPS = {
+  metro1: { cool: [[3.4, 3.4], [7.2, 4.6], [21.6, 3.2], [25.6, 2.6], [29, 4.4]], warm: [[4.2, 13], [9.6, 13.4], [15.4, 13.2], [27.4, 12.8, 0.8]] },
+  metro3: { cool: [[4.4, 2.6], [11.6, 2.4, 0.8], [23.4, 2.4, 0.8], [29.4, 3]], warm: [[2.3, 16.2, 0.55], [15.6, 17.4], [21.4, 18], [29, 17.8]] },
+  metro4: { cool: [[3.6, 3.2], [8.4, 2.4, 0.7], [13.4, 2.6, 0.7], [21.6, 2.2, 0.7], [26.6, 7.2, 0.7]], warm: [[4.6, 17.8], [10.4, 19, 0.7], [23.2, 18.8, 0.7], [26.8, 14, 0.7], [32.6, 5.4, 0.9], [32.6, 10.5], [32.6, 15.6, 0.9]] },
+};
+const PICTURE_WIDE = 768;
+const lampsOn = (map) => {
+  const { art, edges } = PLAINS[map].layout;
+  const unit = PICTURE_WIDE / (art.maxX - art.minX);
+  const tall = ((art.maxZ - art.minZ) * PICTURE_SCALE.down) / ((art.maxX - art.minX) * PICTURE_SCALE.across);
+  const deep = (PICTURE_WIDE * tall) / (art.maxZ - art.minZ);
+  const on = ([x, z, wide]) => [(x + edges.minX - art.minX) * unit, (z + edges.minZ - art.minZ) * deep, wide];
+  const middle = (edges.maxZ - edges.minZ) / 2;
+  const lamps = (PLAINS[map].lamps ?? []).map((lamp) => [lamp.x - edges.minX, lamp.z - edges.minZ]);
+  const { cool, warm } = STATION_LAMPS[map] ?? { cool: lamps.filter(([, z]) => z < middle), warm: lamps.filter(([, z]) => z >= middle) };
+  return { unit, deep, tall, cool: cool.map(on), warm: warm.map(on) };
+};
 
 const browser = await chromium.launch();
 try {
@@ -16,9 +37,9 @@ try {
       const outdoor = Array.isArray(palette);
       const halo = palette === "halo";
       const sunny = palette === "sun";
-      const indoor = palette === "station" || palette === "junction" || palette === "depot" || palette === "terminus";
+      const indoor = !outdoor && Boolean(palette?.cool);
       canvas.width = outdoor ? 384 : indoor ? 768 : sunny ? 192 : 128;
-      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" || palette === "depot" || palette === "terminus" ? 452 : sunny ? 72 : 48;
+      canvas.height = outdoor ? 215 : indoor ? Math.round(768 * palette.tall) : sunny ? 72 : 48;
       const c = canvas.getContext("2d");
       let seed = 385;
       const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
@@ -47,43 +68,12 @@ try {
       } else if (!palette) {
         wash(64, 24, 64, 24, "#0B3541", 0.38);
         wash(64, 24, 40, 13, "#112C37", 0.4);
-      } else if (palette === "station") {
-        // Two rows of overhead lights leave the track and its signals clear.
-        c.fillStyle = "#14385338";
+      } else if (indoor) {
+        c.fillStyle = "#14385320";
         c.fillRect(0, 0, canvas.width, canvas.height);
-        for (let x = 64; x < canvas.width; x += 128) {
-          wash(x, 150, 86, 98, "#CDFAFF", 0.52);
-          wash(x, 336, 86, 68, "#FFEBAB", 0.43);
-        }
-      } else if (palette === "junction") {
-        // The Metro 2 (34 by 20, 22.6 px a unit): a row of lights on each of its four platforms, clear of the line across
-        // (y 198 to 254) and the line down (x 356 to 412).
-        c.fillStyle = "#14385338";
-        c.fillRect(0, 0, canvas.width, canvas.height);
-        for (const x of [72, 182, 292, 476, 586, 696]) {
-          wash(x, 100, 58, 78, "#CDFAFF", 0.52);
-          wash(x, 352, 58, 72, "#FFEBAB", 0.43);
-        }
-      } else if (palette === "depot") {
-        // The Metro 3: a row of lights over each wide platform, behind each row of carriages, clear of the sidings and the
-        // live line (measured on field-metro-3.jpg, whose back wall takes its top: the line is at y 233 to 286 of this
-        // picture, the north platform 74 to 166 and the south one 355 to 448).
-        c.fillStyle = "#14385338";
-        c.fillRect(0, 0, canvas.width, canvas.height);
-        for (const x of [72, 196, 320, 448, 572, 696]) {
-          wash(x, 120, 62, 40, "#CDFAFF", 0.5);
-          wash(x, 402, 62, 40, "#FFEBAB", 0.43);
-        }
-      } else if (palette === "terminus") {
-        // The Metro 4: lamps over the platforms round the engine's loop, clear of its rails and spurs, and a warm row over
-        // the concourse east of the barrier (measured on field-metro-4.jpg: the loop is x 155 to 548 and y 139 to 381 of
-        // this picture, the north spur x 335 to 389, the west spur y 237 to 283, the barrier x 602 to 646).
-        c.fillStyle = "#14385338";
-        c.fillRect(0, 0, canvas.width, canvas.height);
-        for (const [x, y] of [[70, 130], [70, 380], [230, 100], [480, 100], [260, 420], [450, 420]]) wash(x, y, 56, 36, "#CDFAFF", 0.5);
-        // The strip between the loop and the barrier is narrow: a smaller lamp, so it doesn't light the rails.
-        wash(575, 260, 30, 44, "#CDFAFF", 0.5);
-        for (const y of [110, 250, 390]) wash(710, y, 56, 40, "#FFEBAB", 0.45);
+        const { unit, deep } = palette;
+        for (const [x, y, wide = 1] of palette.cool) wash(x, y, unit * 2.7 * wide, deep * 2.6 * wide, "#CDFAFF", 0.5);
+        for (const [x, y, wide = 1] of palette.warm) wash(x, y, unit * 2.7 * wide, deep * 2.6 * wide, "#FFDF98", 0.5);
       } else {
         c.scale(canvas.width / 1024, canvas.height / 572);
         const [cool, warm, fleck, strength] = palette;
@@ -140,7 +130,7 @@ try {
       // Keep the translucent pictures small enough for over-the-air updates.
       const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < pixels.data.length; i++) {
-        const step = i % 4 === 3 ? 6 : 20;
+        const step = i % 4 === 3 ? (indoor ? 2 : 6) : indoor ? 5 : 20;
         pixels.data[i] = Math.round(pixels.data[i] / step) * step;
       }
       c.putImageData(pixels, 0, 0);
@@ -151,10 +141,7 @@ try {
     writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), PNG.sync.write(png, { filterType: 0, deflateStrategy: 0 }));
   };
   await draw("crystal-halo", "halo");
-  await draw("station-light", "station");
-  await draw("junction-light", "junction");
-  await draw("depot-light", "depot");
-  await draw("terminus-light", "terminus");
+  for (const [map, name] of [["metro1", "station"], ["metro2", "junction"], ["metro3", "depot"], ["metro4", "terminus"]]) await draw(`${name}-light`, lampsOn(map));
   await draw("foot-shade", null);
   await draw("sun-shade", "sun");
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);

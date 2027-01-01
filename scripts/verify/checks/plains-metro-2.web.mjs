@@ -150,7 +150,7 @@ try {
   const lunged = await holdNear(page, beside, LUNGE_WITHIN_MS, minusZ, (now) => eelBy(now.monsters, drain, 4)?.off > OUT_OF_GRATE);
   await expect(page, "the drain eel lunged out of its grate at the Warrior beside it", lunged);
   if (lunged) await page.screenshot({ path: `${OUT}/plains-metro-2-eel.png` });
-  const away = { x: drain.x - 8, z: drain.z };
+  const away = { x: drain.x - 6, z: drain.z };
   const backIn = await holdNear(page, away, BACK_IN_MS, minusZ, (now) => eelBy(now.monsters, drain, IN_GRATE) !== undefined);
   await expect(page, "the eel slid back into its grate", backIn);
 

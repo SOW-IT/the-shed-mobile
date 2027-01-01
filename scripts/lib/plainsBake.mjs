@@ -227,6 +227,8 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
     c.fillRect(-1, -1, 2, 2);
     c.restore();
   };
+  const OWN_LIGHT = { tint: 0.16, punch: 24 };
+  const walls = shadows.blocks;
   const camp = map === "cavecamp";
   const station = region === "metro";
   if (cave || camp || station) {
@@ -240,9 +242,11 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
       const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
       const amber = station ? Math.min(1, Math.max(0, (data[i] - data[i + 2] + 4) / 26)) : 0;
       const t = tone ** 2;
+      const tint = kinds ? OWN_LIGHT.tint : 0.38;
+      const punch = kinds ? OWN_LIGHT.punch : 68;
       for (let j = 0; j < 3; j++) {
         const top = highlights[j] + (sodium[j] - highlights[j]) * amber;
-        data[i + j] = data[i + j] * 0.62 + (shadows[j] * (1 - t) + top * t) * 0.38 + (tone - 0.5) * 68;
+        data[i + j] = data[i + j] * (kinds ? 1 - tint : 0.62) + (shadows[j] * (1 - t) + top * t) * tint + (tone - 0.5) * punch;
       }
     }
     c.putImageData(pixels, 0, 0);
@@ -340,6 +344,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
         // Include the full streak and its soft edge, including at crossings.
         if (rails.some((rail) => px + unit * 0.74 >= x(rail.minX) && px - unit * 0.74 <= x(rail.maxX)
           && py + 3 >= y(rail.minZ) && py - 3 <= y(rail.maxZ))) continue;
+        if (kinds && (i % 3 > 0 || walls.some((block) => globalThis.curves.inside(block, art.minX + px / unit, art.minZ + py / deep, 0.9)))) continue;
         const tint = data[k] > data[k + 2] ? "#ffbd41" : "#82efff";
         pool(px, py, unit * 0.74, 3, tint + "65");
         oval(px, py, random() * unit * 0.21, 0.8, "#fffde975");

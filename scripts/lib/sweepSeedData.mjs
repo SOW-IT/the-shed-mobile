@@ -418,8 +418,8 @@ export const CAVERNS_DEEP_LEVEL = 55;
 // at once. The Crystal helmet is Lv. 65, so neither can wear it.
 export const CRYSTAL_SPIDER_FIGHTER = 251;
 export const CAVERNS_FOUR_IOS_PERSON = 252;
-// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 57 Warriors, high enough to teleport
-// to every map redrawn so far, The Desert 3 the highest, apart from the Lv. 7 one plains-teleport signs in as.
+// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 74 Warriors, high enough to teleport
+// to every map redrawn so far, The Metro 4 the highest, apart from the Lv. 7 one plains-teleport signs in as.
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
@@ -445,7 +445,7 @@ export const METRO_MAX_HP = 875;
  * Where the iOS fighter left the World: The Metro 1's arrival spot (PLAINS.metro1.start, which a test pins). A field
  * puts whoever comes back to it at its start (`arrivalSpot`), wherever they were saved, so it can't be put on the line.
  */
-export const METRO_IOS_LAST = { lastPlace: "metro1", lastX: -6, lastZ: 5.6 };
+export const METRO_IOS_LAST = { lastPlace: "metro1", lastX: -5.9, lastZ: 6.6 };
 // The Metro 2 check's fighters (plains-metro-2, web and iOS): Lv. 68 Warriors in the same kit, among rats, lamp moths
 // and drain eels. The Metro 2 isn't on the World map either, and walking there takes The Desert 3's stairs and The
 // Metro 1's line, so both were last in The Metro 2 (METRO_TWO_LAST): the World puts them back there as it opens, and
@@ -454,14 +454,14 @@ export const METRO_TWO_PERSON = 276;
 export const METRO_TWO_IOS_PERSON = 277;
 export const METRO_TWO_LEVEL = 68;
 /** The Metro 2's arrival spot (PLAINS.metro2.start, which a test pins). */
-export const METRO_TWO_LAST = { lastPlace: "metro2", lastX: -14.4, lastZ: -2 };
+export const METRO_TWO_LAST = { lastPlace: "metro2", lastX: -14.9, lastZ: -1.7999999999999998 };
 // The Metro 3 check's fighters (plains-metro-3, web and iOS): Lv. 71 Warriors in the Lv. 70 kit, among track crickets,
 // rust centipedes and drain eels, last in The Metro 3 (METRO_THREE_LAST) as The Metro 2's are in theirs.
 export const METRO_THREE_PERSON = 278;
 export const METRO_THREE_IOS_PERSON = 279;
 export const METRO_THREE_LEVEL = 71;
 /** The Metro 3's arrival spot (PLAINS.metro3.start, which a test pins). */
-export const METRO_THREE_LAST = { lastPlace: "metro3", lastX: -14.4, lastZ: -5.5 };
+export const METRO_THREE_LAST = { lastPlace: "metro3", lastX: -14.9, lastZ: -5.4 };
 // The Metro 4 check's fighters (plains-metro-4, web and iOS): Lv. 74 Warriors in the Lv. 70 kit, among rust centipedes,
 // clockwork porters and a fuse sprite, with the Runaway Engine lapping its loop; last in The Metro 4 (METRO_FOUR_LAST)
 // as The Metro 3's are in theirs, so the World puts them back there and each run ends there.
@@ -469,9 +469,9 @@ export const METRO_FOUR_PERSON = 320;
 export const METRO_FOUR_IOS_PERSON = 321;
 export const METRO_FOUR_LEVEL = 74;
 /** The Metro 4's arrival spot (PLAINS.metro4.start, which a test pins). */
-export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
+export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 15.5, lastZ: 2.5 };
 export const CLOUDTOP_PERSON = 480;
-export const CLOUDTOP_LAST = { lastPlace: "metro3", lastX: -0.5, lastZ: 9.5 };
+export const CLOUDTOP_LAST = { lastPlace: "metro3", lastX: -0.6000000000000014, lastZ: 10 };
 export const CLOUDTOP_IOS_PEOPLE = [629, 630, 631];
 export const CLOUDTOP_IOS_LAST = [
   { lastPlace: "cloudtop", lastX: 0, lastZ: 8.5 },
@@ -676,7 +676,7 @@ const plainsRows = (now) => [
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   // In Dragonscale, The Desert's own set: in the Runed set a Lv. 57 Warrior could fall to The Desert 3's vultures while
   // the iOS check waits there, and the defeated dialog would take its taps (Fable on #958).
-  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: 57, gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, jobSince: now - DAY })),
+  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: METRO_FOUR_LEVEL, gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, jobSince: now - DAY })),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),

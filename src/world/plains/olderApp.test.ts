@@ -211,7 +211,7 @@ describe("an app from before The Cloudtop 2 and 3, with The Cloudtop up from The
   });
 
   test("isn't turned away from The Cloudtop 1, The Metro 3 or The Mountains 1: their rounds are the ones it draws", () => {
-    expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([1, 1, 3]);
+    expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([1, 2, 3]);
   });
 
   test("hears someone on The Cloudtop 2 or 3 as being elsewhere, and a home left from there opens on the Garden", async () => {
