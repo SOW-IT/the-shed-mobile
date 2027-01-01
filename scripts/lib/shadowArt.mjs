@@ -14,7 +14,6 @@ const SUNS = {
 };
 const WALLS = {
   desert2: 1.3, desert3: 1.3,
-  terraces1: 0.8, terraces2: 0.8, terraces3: 0.8,
 };
 const CROWNS = {
   round: { shape: "leaves", share: 0.72, trunk: 0.21 }, autumn: { shape: "leaves", share: 0.72, trunk: 0.21 }, blossom: { shape: "leaves", share: 0.72, trunk: 0.21 },

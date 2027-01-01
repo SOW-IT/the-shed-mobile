@@ -23,8 +23,8 @@ export const plainsGround = async () => {
   if (!loaded) {
     const { runnerImport } = await import("vite");
     const load = async (file) => (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
-    const [{ PLAINS, pushEnd }, { clearWay, isBlocked, wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
-    loaded = { PLAINS, clearWay, isBlocked, pushEnd, wayRound };
+    const [{ PLAINS, pushEnd, STREAM_WIDE, streamMiddle }, { clearWay, isBlocked, wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
+    loaded = { PLAINS, clearWay, isBlocked, pushEnd, STREAM_WIDE, streamMiddle, wayRound };
   }
   return loaded;
 };

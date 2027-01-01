@@ -322,10 +322,10 @@ describe("Battering Ram", () => {
   });
 
   test("a stray kite is carried no further than its string", () => {
-    const start = { x: 0.5, z: 5 };
-    const post = { x: 0.5, z: 2 };
+    const start = { x: -9.5, z: 1 };
+    const post = { x: -9.5, z: -2 };
     const field = warrior(taking("batteringram"), "me", start, newField("terraces2", T0, 11));
-    const [kite] = monsters(field, [{ x: 0.5, z: 6.2 }], "stray-kite", { post });
+    const [kite] = monsters(field, [{ x: -9.5, z: 2.2 }], "stray-kite", { post });
     press(field, "rush");
     const events: FieldEvent[] = [];
     let far = 0;
