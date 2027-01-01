@@ -3302,10 +3302,10 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
-export const hasFence = (map: PlainsMap) => !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && map !== "cavecamp" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => map !== "cavecamp" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
-export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
+export const hasSky = (map: PlainsMap) => map !== "cavecamp" && !map.startsWith("metro") && !isDungeon(map);
 /**
  * What a spoil sells for, from the level band of the maps its monster lives on (Daniel, 10 Dec 2026: "everything up
  * to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins"). A map counts by the first level
@@ -3420,7 +3420,7 @@ type MapSpec = {
  * map for `CRYSTAL_LIT_MS`, a hit while lit starting the time again. Nothing else: no damage, healing or EXP.
  */
 type Crystal = Spot & { id: string };
-type CaveSpec = { crystals: readonly Crystal[]; daylight?: Spot & { reach: number } };
+type CaveSpec = { crystals: readonly Crystal[]; daylight?: Spot & { reach: number }; glow?: Spot & { reach: number } };
 export const CRYSTAL_LIT_MS = 20_000;
 /**
  * How far each light reaches, in units ("Picked", 5): your own, a lit crystal's and a beaten glow-worm's puddle, which
@@ -3438,29 +3438,41 @@ export const ownLightShare = (f: { gear?: { helmet: GearId | null }; dimmedUntil
 export const PUDDLE_MS = 8000;
 export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
 
-/**
- * The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit
- * tunnel. Round 3: its west gate leads to The Lantern Camp, no longer straight on to The Caverns 2 (Daniel, 14 Dec).
- */
-const CAVERNS_1 = drawnLayout({ round: 4, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
-/**
- * The Caverns 2, "The Burrows": three chambers joined by two short tunnels, zig-zag, and the way up to The Desert 2 in
- * the middle one's roof. Round 2: its east gate leads back to The Lantern Camp, no longer to The Caverns 1.
- */
-const CAVERNS_2 = drawnLayout({ round: 3, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
-/** The Caverns 3, "The Crystal Ring": a ring tunnel round a block of rock, with a pocket in the middle, The Geode. */
-const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [9, 13, 12, 2], [18, 7, 3, 6], [27, 0, 3, 3], [0, 0, 3, 3], [27, 17, 3, 3], [0, 17, 3, 3]] });
-/**
- * The Caverns 4, "The Spider's Hollow": an antechamber, one tunnel, and a round hollow with five crystals in a ring
- * round its boss. The hollow's corners are rock, rounding it off.
- */
-const CAVERNS_4 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[20, 0, 4, 7.5], [20, 12.5, 4, 7.5], [16, 0, 4, 3.5], [0, 0, 4, 3.5], [16, 16.5, 4, 3.5], [0, 16.5, 4, 3.5]] });
-/**
- * The Lantern Camp, between The Caverns 1 and 2 (Daniel, 14 Dec 2026: "a resting place similar to the outpost but for lvl
- * 50+"): one chamber with rock in its four corners, a gate in the middle of each side. Its lanterns light it, so it
- * isn't dark.
- */
-const CAVE_CAMP = drawnLayout({ round: 1, w: 26, d: 16, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 12, 5, 4], [21, 12, 5, 4]] });
+const CAVERNS_1 = drawnLayout({
+  round: 5,
+  w: 31,
+  d: 17,
+  crowd: 1.05,
+  outline: [[0, 7.4], [1.2, 5], [3.4, 3.2], [6, 2.8], [8.2, 4], [9.3, 6.4], [10.6, 8.4], [12.8, 9.2], [15, 8.4], [16.2, 6], [17.1, 3.5], [18.7, 1.6], [21, 0], [25, 0], [27.2, 1.1], [29, 2.8], [30, 4.6], [31, 5.6], [31, 9.4], [30.2, 11.4], [29.2, 13.6], [27.2, 14.6], [25.2, 13.6], [24, 11.4], [22.2, 10], [20.2, 10.4], [18.8, 12.2], [17.6, 14.6], [15, 16.2], [11.6, 16.9], [7.6, 16.8], [3.8, 15.8], [1.6, 13.8], [0.6, 12.2], [0, 11.6]],
+});
+const CAVERNS_2 = drawnLayout({
+  round: 4,
+  w: 35,
+  d: 21,
+  crowd: 1.1,
+  outline: [[0, 4.9], [1.2, 4.1], [1.9, 3.2], [3.6, 2.7], [5.2, 2.1], [6.7, 2.6], [8, 3.4], [9.4, 3.5], [10.4, 3.1], [11.3, 3.1], [12.5, 3.6], [13.8, 3.5], [14.7, 2.3], [15.1, 1.1], [15.5, 0], [19.2, 0], [19.7, 1.6], [20.1, 3.4], [20.6, 5], [20.4, 7.2], [21.1, 8.5], [22.7, 9.2], [24, 9.9], [25.4, 9.8], [26.4, 9], [26.9, 7.2], [27.7, 5], [29.3, 3], [31, 2.5], [33.6, 2.7], [35, 3.1], [35, 7.6], [34.3, 9.8], [33.6, 12.4], [34.2, 15.4], [33, 18.4], [30.2, 20], [26.8, 19.9], [23.6, 19], [20.4, 20], [17.2, 19.8], [15, 17.6], [14.2, 14.6], [13.2, 12], [11.2, 11.1], [9.4, 12.4], [8.6, 15.4], [7.6, 18.4], [5.2, 20.1], [2.6, 19.2], [0.9, 16.4], [1.3, 13], [0.7, 10.6], [0, 8.8]],
+});
+const CAVERNS_3 = drawnLayout({
+  round: 2,
+  w: 31,
+  d: 21.8,
+  crowd: 1.08,
+  outline: [[0, 8.4], [1, 7.4], [1.5, 5.6], [2.5, 4.1], [4.5, 3.2], [7.1, 2.9], [8.7, 3], [10.3, 2], [12, 0.8], [13.4, 0.5], [15, 0], [19, 0], [20.4, 0.4], [21.9, 1.1], [23.8, 1.4], [26, 1.6], [27.4, 3], [28.5, 4.9], [29.5, 6.7], [31, 8.6], [31, 13.2], [30.1, 14], [29.2, 15.1], [28.9, 16.7], [27.3, 18.5], [25.9, 18.9], [25.1, 18.7], [23.7, 18.7], [22.3, 19.2], [20.7, 20.3], [18.6, 21.1], [16.7, 21.8], [9.7, 21.8], [8.1, 20.9], [6, 20], [4.6, 19], [3, 17], [2.1, 14.8], [0.7, 13.8], [0, 13.1]],
+  curves: [[[9.9, 9.8], [10.7, 8.2], [11.7, 7.3], [12.9, 6.4], [14.5, 5.7], [16.6, 5.2], [18.8, 5.4], [20.2, 6.2], [21.3, 8.1], [21.8, 10.6], [21.6, 12.9], [20.4, 14.2], [18.9, 15.3], [16.8, 16.4], [15, 16.8], [13.9, 16.3], [14.1, 15.4], [15.1, 14.3], [16.8, 13.8], [18.3, 12.7], [19, 11.3], [18.8, 10], [17.9, 9.1], [16.6, 8.5], [14.8, 8.8], [13, 9.4], [11.7, 9.9], [10.5, 10.1]]],
+});
+const CAVERNS_4 = drawnLayout({
+  round: 3,
+  w: 34,
+  d: 20,
+  crowd: 1.14,
+  outline: [[1.2, 6.6], [1.7, 4.6], [3, 3.1], [5, 2.2], [6.2, 1.6], [7.8, 2.2], [10, 2.7], [12.4, 2.2], [14.8, 1], [18, 0.4], [21.6, 0.6], [24.6, 0], [28.2, 0.3], [31.2, 1.8], [32.6, 4.6], [33, 6.8], [34, 8.2], [34, 11.8], [33, 13.2], [33.2, 16], [31.6, 18.6], [28.8, 19.2], [26.4, 17.6], [25.8, 14.6], [25.8, 11.6], [24, 9.4], [21.4, 9], [19.6, 10.4], [19.2, 13], [18.4, 16], [16, 18.4], [13, 19.3], [10, 19.6], [7, 19.3], [4, 18.4], [1.6, 16], [0.6, 13], [0.6, 9.6]],
+});
+const CAVE_CAMP = drawnLayout({
+  round: 2,
+  w: 28,
+  d: 18,
+  outline: [[0, 7.5], [1.5, 7.2], [2, 6.3], [1.5, 4.8], [1.6, 3.4], [2.4, 1.6], [3.2, 0], [7.4, 0], [9.1, 2], [10.4, 4.9], [12.2, 7.2], [14.2, 7.9], [16.2, 7.2], [17.8, 5], [18.9, 2.2], [20.6, 0], [25, 0], [25.6, 1.3], [26.3, 3], [27.1, 4.8], [26.9, 6.2], [27.3, 7.1], [28, 7.4], [28, 11.2], [27.2, 13.8], [25.6, 15.9], [22.8, 16.9], [20, 16.6], [17.4, 17.2], [14, 17.8], [10.6, 17.2], [8, 16.6], [5.2, 16.9], [2.4, 15.9], [0.8, 13.8], [0, 11.2]],
+});
 /**
  * A line of The Metro (docs/plains/plans/metro.md, "Trains"): walkable ground, `along` x (west to east) or z, edge to
  * edge of its map, `TRACK_WIDTH` across. A train runs along it now and then, its lane the whole box.
@@ -4210,22 +4222,23 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_1.layout,
     recommended: [48, 50],
     monsters: ["antlion", "antlion", "glow-worm", "glow-worm", "glow-worm", "firefly"],
-    start: CAVERNS_1.at(27, 6.6),
+    start: CAVERNS_1.at(27.6, 7.6),
     portals: [
-      { to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" },
-      { to: "cavecamp", ...CAVERNS_1.at(0.8, 8), side: "W", title: "The Lantern Camp" },
+      { to: "mountains3", ...CAVERNS_1.at(30.2, 7.4), side: "E", title: "The Mountains 3" },
+      { to: "cavecamp", ...CAVERNS_1.at(0.8, 9.6), side: "W", title: "The Lantern Camp" },
     ],
-    signpost: { ...CAVERNS_1.at(26.4, 4.4), quests: "caverns1" },
+    signpost: { ...CAVERNS_1.at(27.4, 4.4), quests: "caverns1" },
     trees: [],
     maxKillsPerMinute: 20,
     cave: {
       crystals: [
-        { id: "caverns1-crystal-0", ...CAVERNS_1.at(25, 12.5) },
-        { id: "caverns1-crystal-1", ...CAVERNS_1.at(4, 3.5) },
-        { id: "caverns1-crystal-2", ...CAVERNS_1.at(4, 12.5) },
+        { id: "caverns1-crystal-0", ...CAVERNS_1.at(21.6, 5.6) },
+        { id: "caverns1-crystal-1", ...CAVERNS_1.at(12.2, 13) },
+        { id: "caverns1-crystal-2", ...CAVERNS_1.at(5, 8.6) },
       ],
       // Round the gate, and far enough in that the signpost stands in it: the first thing done in the dark is by choice.
-      daylight: { ...CAVERNS_1.at(29.2, 8), reach: 4.8 },
+      daylight: { ...CAVERNS_1.at(30.2, 7.4), reach: 4.8 },
+      glow: { ...CAVERNS_1.at(12.8, 6.6), reach: 3.8 },
     },
   },
   caverns2: {
@@ -4234,23 +4247,24 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [50, 55],
     // Three of the easiest, two of the middle, one of the hardest: half the map is the kind met on the map before.
     monsters: ["firefly", "firefly", "firefly", "firefly", "mole", "mole", "mole", "sand-worm", "sand-worm", "pale-newt", "pale-newt", "glowcap", "cave-slug"],
-    start: CAVERNS_2.at(30.6, 6),
+    start: CAVERNS_2.at(31.6, 5.9),
     portals: [
-      { to: "cavecamp", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Lantern Camp" },
-      { to: "caverns3", ...CAVERNS_2.at(0.8, 6), side: "W", title: "The Caverns 3" },
-      { to: "desert2", ...CAVERNS_2.at(16.5, 0.6), side: "N", title: "The Desert 2" },
+      { to: "cavecamp", ...CAVERNS_2.at(34.2, 5.6), side: "E", title: "The Lantern Camp" },
+      { to: "caverns3", ...CAVERNS_2.at(0.8, 6.7), side: "W", title: "The Caverns 3" },
+      { to: "desert2", ...CAVERNS_2.at(17.4, 0.6), side: "N", title: "The Desert 2" },
     ],
-    signpost: { ...CAVERNS_2.at(30.4, 8.4), quests: "caverns2" },
+    signpost: { ...CAVERNS_2.at(31.4, 8.4), quests: "caverns2" },
     trees: [],
     maxKillsPerMinute: 20,
     cave: {
       crystals: [
-        { id: "caverns2-crystal-0", ...CAVERNS_2.at(29.5, 15) },
-        { id: "caverns2-crystal-1", ...CAVERNS_2.at(16.5, 15) },
-        { id: "caverns2-crystal-2", ...CAVERNS_2.at(4, 14.5) },
+        { id: "caverns2-crystal-0", ...CAVERNS_2.at(30, 10.2) },
+        { id: "caverns2-crystal-1", ...CAVERNS_2.at(18.4, 12) },
+        { id: "caverns2-crystal-2", ...CAVERNS_2.at(5.2, 9.8) },
       ],
       // The sinkhole up to The Desert 2 lets the sky in, a little: the middle chamber's one patch of daylight.
-      daylight: { ...CAVERNS_2.at(16.5, 0.6), reach: 3.5 },
+      daylight: { ...CAVERNS_2.at(17.4, 0.6), reach: 3.5 },
+      glow: { ...CAVERNS_2.at(10.4, 2), reach: 3.6 },
     },
   },
   caverns3: {
@@ -4258,22 +4272,23 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_3.layout,
     recommended: [55, 60],
     monsters: ["cave-slug", "cave-slug", "cave-slug", "crystal-crab", "crystal-crab", "crystal-crab", "vulture", "boulder-bug", "boulder-bug", "quartz-tortoise", "quartz-tortoise", "pangolin"],
-    start: CAVERNS_3.at(26.6, 9.2),
+    start: CAVERNS_3.at(27.8, 10.7),
     portals: [
-      { to: "caverns2", ...CAVERNS_3.at(29.2, 10), side: "E", title: "The Caverns 2" },
-      { to: "caverns4", ...CAVERNS_3.at(0.8, 10), side: "W", title: "The Caverns 4" },
+      { to: "caverns2", ...CAVERNS_3.at(30.2, 10.6), side: "E", title: "The Caverns 2" },
+      { to: "caverns4", ...CAVERNS_3.at(0.8, 11), side: "W", title: "The Caverns 4" },
     ],
-    signpost: { ...CAVERNS_3.at(26.4, 7.2), quests: "caverns3" },
+    signpost: { ...CAVERNS_3.at(27.6, 7.6), quests: "caverns3" },
     trees: [],
     maxKillsPerMinute: 20,
     cave: {
       crystals: [
-        { id: "caverns3-crystal-0", ...CAVERNS_3.at(25, 14) },
-        { id: "caverns3-crystal-1", ...CAVERNS_3.at(5, 6) },
-        { id: "caverns3-crystal-2", ...CAVERNS_3.at(5, 14) },
+        { id: "caverns3-crystal-0", ...CAVERNS_3.at(25.5, 9.9) },
+        { id: "caverns3-crystal-1", ...CAVERNS_3.at(4.9, 7.2) },
+        { id: "caverns3-crystal-2", ...CAVERNS_3.at(6.1, 15.4) },
         // The Geode's own, in the pocket in the middle.
-        { id: "caverns3-crystal-3", ...CAVERNS_3.at(13.5, 10) },
+        { id: "caverns3-crystal-3", ...CAVERNS_3.at(15.3, 11.4) },
       ],
+      glow: { ...CAVERNS_3.at(16.6, 8), reach: 3.8 },
     },
   },
   caverns4: {
@@ -4281,23 +4296,24 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVERNS_4.layout,
     recommended: [60, 65],
     monsters: ["pangolin", "pangolin", "pangolin", "cave-wisp", "cave-wisp", "cave-wisp", "dust-devil", "spiderling", "spiderling", "cave-toad", "stalagmite"],
-    start: CAVERNS_4.at(30.6, 10),
+    start: CAVERNS_4.at(30.6, 7.8),
     portals: [{ to: "caverns3", ...CAVERNS_4.at(33.2, 10), side: "E", title: "The Caverns 3" }],
-    signpost: { ...CAVERNS_4.at(30.4, 6.6), quests: "caverns4" },
+    signpost: { ...CAVERNS_4.at(29.8, 10.4), quests: "caverns4" },
     trees: [],
     maxKillsPerMinute: 20,
     // It wakes in the middle of the hollow and keeps to it: the tunnel and the antechamber are the hunters'.
-    boss: { kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, drops: CRYSTAL_SPIDER_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: CAVERNS_4.at(10, 10), keep: { minX: CAVERNS_4.at(0, 0).x, maxX: CAVERNS_4.at(19, 0).x, minZ: CAVERNS_4.at(0, 0).z, maxZ: CAVERNS_4.at(0, 20).z }, doorGap: 1.1, prize: CRYSTAL_HELMET_PRIZE },
+    boss: { kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, drops: CRYSTAL_SPIDER_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: CAVERNS_4.at(10, 11), keep: { minX: CAVERNS_4.at(3, 0).x, maxX: CAVERNS_4.at(17, 0).x, minZ: CAVERNS_4.at(0, 4.25).z, maxZ: CAVERNS_4.at(0, 16.5).z }, hall: { minX: CAVERNS_4.at(0, 0).x, maxX: CAVERNS_4.at(19, 0).x, minZ: CAVERNS_4.at(0, 0).z, maxZ: CAVERNS_4.at(0, 20).z }, door: "E", doorGap: 1.1, prize: CRYSTAL_HELMET_PRIZE },
     cave: {
       crystals: [
-        { id: "caverns4-crystal-0", ...CAVERNS_4.at(29, 15) },
+        { id: "caverns4-crystal-0", ...CAVERNS_4.at(28.4, 5.6) },
         // The hollow's ring of five, round where the spider wakes.
-        { id: "caverns4-crystal-1", ...CAVERNS_4.at(10, 3.5) },
-        { id: "caverns4-crystal-2", ...CAVERNS_4.at(15.5, 7) },
-        { id: "caverns4-crystal-3", ...CAVERNS_4.at(13, 15.5) },
-        { id: "caverns4-crystal-4", ...CAVERNS_4.at(7, 15.5) },
-        { id: "caverns4-crystal-5", ...CAVERNS_4.at(4.5, 7) },
+        { id: "caverns4-crystal-1", ...CAVERNS_4.at(10, 6.3) },
+        { id: "caverns4-crystal-2", ...CAVERNS_4.at(15.5, 8.3) },
+        { id: "caverns4-crystal-3", ...CAVERNS_4.at(13.1, 15.6) },
+        { id: "caverns4-crystal-4", ...CAVERNS_4.at(6.9, 15.6) },
+        { id: "caverns4-crystal-5", ...CAVERNS_4.at(4.5, 8.4) },
       ],
+      glow: { ...CAVERNS_4.at(10, -0.4), reach: 4.2 },
     },
   },
   cavecamp: {
@@ -4305,15 +4321,15 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVE_CAMP.layout,
     recommended: [50, null],
     monsters: [],
-    // A teleport sets you down by the campfire, with Wilfred's stall in view.
-    start: CAVE_CAMP.at(11.4, 9.2),
+    // A teleport sets you down by Wilfred's stall, where a phone shows him clear of the minimap.
+    start: CAVE_CAMP.at(8.4, 3.2),
     // Back to The Caverns 1 the way you came in, on to The Caverns 2 across the chamber.
     portals: [
-      { to: "caverns1", ...CAVE_CAMP.at(25.2, 8), side: "E", title: "The Caverns 1" },
-      { to: "caverns2", ...CAVE_CAMP.at(0.8, 8), side: "W", title: "The Caverns 2" },
+      { to: "caverns1", ...CAVE_CAMP.at(27.2, 9.3), side: "E", title: "The Caverns 1" },
+      { to: "caverns2", ...CAVE_CAMP.at(0.8, 9.3), side: "W", title: "The Caverns 2" },
     ],
     // Two stalagmites, clear of the path between the gates, the campfire and Wilfred's stall.
-    trees: fieldTrees("cavecamp", ["stalagmite"], [[-4.2, -4.4], [4.4, 4.4]]),
+    trees: fieldTrees("cavecamp", ["stalagmite"], [[8.9, -2.8], [8.4, 4.9]]),
     maxKillsPerMinute: 0,
     keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
   },
@@ -6676,6 +6692,8 @@ const slay = (field: Field, target: Monster, striker: string | null, push: Push 
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
+const alwaysLit = ({ daylight, glow }: CaveSpec, at: Spot) => [daylight, glow].some((light) => light !== undefined && Math.hypot(at.x - light.x, at.z - light.z) <= light.reach);
+
 /**
  * Whether a monster is in light on a dark map, as the phones draw it: near anyone (their own light), near a lit
  * crystal, in the daylight, or glowing itself. Everywhere on a map that isn't dark. A puddle's light is left out: it
@@ -6686,7 +6704,7 @@ const inCrystalLight = (field: Pick<Field, "map" | "lit" | "now">, at: Spot) => 
   const cave = PLAINS[field.map].cave;
   if (!cave) return true;
   const near = (spot: Spot, reach: number) => Math.hypot(at.x - spot.x, at.z - spot.z) <= reach;
-  if (cave.daylight && near(cave.daylight, cave.daylight.reach)) return true;
+  if (alwaysLit(cave, at)) return true;
   return cave.crystals.some((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && near(crystal, CAVE_REACH.crystal));
 };
 
@@ -6694,7 +6712,7 @@ export const inLight = (field: Pick<Field, "map" | "fighters" | "lit" | "now"> &
   const cave = PLAINS[field.map].cave;
   if (!cave || MONSTERS[m.kind].glows || MONSTERS[m.kind].light !== undefined) return true;
   const near = (at: Spot, reach: number) => Math.hypot(m.x - at.x, m.z - at.z) <= reach;
-  if (cave.daylight && near(cave.daylight, cave.daylight.reach)) return true;
+  if (alwaysLit(cave, m)) return true;
   if (Object.values(field.fighters).some((f) => !f.dead && near(f, CAVE_REACH.own * ownLightShare(f, field.now)))) return true;
   // A cave wisp lights what is near it.
   if (field.monsters?.some((other) => { const light = MONSTERS[other.kind].light; return light !== undefined && near(other, light); })) return true;

@@ -7,7 +7,7 @@ import type { FieldView } from "./usePlainsRoom";
 type Spot = { x: number; z: number };
 
 /** Something that stands still and lights the ground round it while it is lit: a crystal, or the daylight at a cave's mouth. */
-export type Lamp = Spot & { id: string; kind: "crystal" | "daylight"; reach: number };
+export type Lamp = Spot & { id: string; kind: "crystal" | "daylight" | "glow"; reach: number };
 
 /** A map that is dark. `litUntil`: until when each of `lamps` is lit, in their order, on the view's clock. */
 export type DarkField = {
@@ -90,8 +90,9 @@ export const caveFieldOf = (map: PlainsMap, picture: ImageSourcePropType): DarkF
   const lamps: Lamp[] = [
     ...cave.crystals.map((crystal): Lamp => ({ id: crystal.id, kind: "crystal", x: crystal.x, z: crystal.z, reach: CAVE_REACH.crystal })),
     ...(cave.daylight ? [{ id: `${map}-daylight`, kind: "daylight" as const, x: cave.daylight.x, z: cave.daylight.z, reach: cave.daylight.reach }] : []),
+    ...(cave.glow ? [{ id: `${map}-glow`, kind: "glow" as const, ...cave.glow }] : []),
   ];
-  return { map, picture, lamps, litUntil: (view) => lamps.map((lamp) => (lamp.kind === "daylight" ? ALWAYS : (view.lit?.[lamp.id] ?? 0))), trees: PLAINS[map].trees };
+  return { map, picture, lamps, litUntil: (view) => lamps.map((lamp) => (lamp.kind !== "crystal" ? ALWAYS : (view.lit?.[lamp.id] ?? 0))), trees: PLAINS[map].trees };
 };
 
 const SEEN_FROM = 0.35;

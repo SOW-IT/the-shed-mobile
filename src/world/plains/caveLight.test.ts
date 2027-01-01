@@ -76,7 +76,7 @@ test("a friend's light shows you the monster beside them", () => {
   expect(lightAt(lightsOf(field, { ...view, others: [] }, REACH, false), beside)).toBeLessThan(0.3);
 });
 
-test("The Caverns 1's dark: its crystals, lit until the room says, and the daylight at its mouth, always lit; no dark elsewhere", () => {
+test("The Caverns 1's dark: its crystals, lit until the room says, and the daylight at its mouth and the glow-worm grotto, always lit; no dark elsewhere", () => {
   const picture = 0;
   expect(caveFieldOf("desert1", picture)).toBeNull();
   const field = caveFieldOf("caverns1", picture);
@@ -86,11 +86,12 @@ test("The Caverns 1's dark: its crystals, lit until the room says, and the dayli
     ["crystal", CAVE_REACH.crystal],
     ["crystal", CAVE_REACH.crystal],
     ["daylight", 4.8],
+    ["glow", 3.8],
   ]);
   const view = { ...darkTestView("alone", NOW, false), lit: { [field.lamps[1].id]: NOW + 5000 } };
-  expect(field.litUntil(view)).toEqual([0, NOW + 5000, 0, Number.POSITIVE_INFINITY]);
-  expect(field.litUntil({ ...view, lit: undefined })).toEqual([0, 0, 0, Number.POSITIVE_INFINITY]);
-  expect(lightsOf(field, view, REACH, false).map((light) => light.reach)).toEqual([CAVE_REACH.crystal, 4.8, REACH]);
+  expect(field.litUntil(view)).toEqual([0, NOW + 5000, 0, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]);
+  expect(field.litUntil({ ...view, lit: undefined })).toEqual([0, 0, 0, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]);
+  expect(lightsOf(field, view, REACH, false).map((light) => light.reach)).toEqual([CAVE_REACH.crystal, 4.8, 3.8, REACH]);
 });
 
 test("a beaten glow-worm's puddle lights 2.5 units for 8 seconds, going out as a crystal does", () => {

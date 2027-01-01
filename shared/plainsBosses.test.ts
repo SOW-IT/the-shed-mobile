@@ -540,7 +540,7 @@ describe("a boss with a hall of its own stays in it, body and all", () => {
   const HALLS = [
     { map: "ruins3", kind: GOLEM_KING_KIND, doorX: 3, inward: 1, middleZ: 1, drawnHalf: 1.42 },
     { map: "mountains3", kind: GREAT_YETI_KIND, doorX: -3.5, inward: 1, middleZ: 1, drawnHalf: 1.54 },
-    { map: "caverns4", kind: CRYSTAL_SPIDER_KIND, doorX: 3, inward: -1, middleZ: 2, drawnHalf: 2.01 },
+    { map: "caverns4", kind: CRYSTAL_SPIDER_KIND, doorX: 1, inward: -1, middleZ: -2, drawnHalf: 2.01 },
   ] as const;
 
   const dice = (seed: number) => {
@@ -652,7 +652,7 @@ describe("a boss with a hall of its own stays in it, body and all", () => {
     expect(slams).toBeGreaterThan(0);
   });
 
-  test.each([-7, -6, -5, 9, 10, 11])("the Crystal Spider drops from the roof in its hollow, never in the rock by the tunnel, at someone in the antechamber (z %i)", (z) => {
+  test.each([-7, -6, -5, -4, -3, -2])("the Crystal Spider drops from the roof in its hollow, never in the rock by the chasm, at someone on the arch (z %i)", (z) => {
     const keep = PLAINS.caverns4.boss?.keep;
     if (!keep) throw new Error("the spider has no hollow");
     const field = newField("caverns4", START, 7);

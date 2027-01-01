@@ -34,7 +34,7 @@ import { distance, monster as resting, START } from "../test/plainsField";
 const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
 
-/** A spot on a map drawn as in docs/plains/plans/caverns/layouts.mjs: x right and z down from its top-left corner. */
+/** A spot on a map drawn as in docs/plains/plans/map-layouts/layouts.mjs: x right and z down from its top-left corner. */
 const on = (map: PlainsMap, x: number, z: number) => ({ x: PLAINS[map].layout.edges.minX + x, z: PLAINS[map].layout.edges.minZ + z });
 
 const quiet = (map: PlainsMap) => {
@@ -96,7 +96,7 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
     }
     expect(PLAINS.caverns2.cave?.crystals).toHaveLength(3);
     expect(PLAINS.caverns3.cave?.crystals).toHaveLength(4);
-    expect(PLAINS.caverns2.cave?.daylight).toMatchObject(on("caverns2", 16.5, 0.6));
+    expect(PLAINS.caverns2.cave?.daylight).toMatchObject(on("caverns2", 17.4, 0.6));
     expect(PLAINS.caverns3.cave?.daylight).toBeUndefined();
   });
 

@@ -81,9 +81,9 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "${OUT}/check-plains-cave-camp"
-# Wilfred, at his stall down and to the left of where you arrive.
+# Wilfred, at his stall to the left of where you arrive.
 - tapOn:
-    point: "66%, 43%"
+    point: "64%, 31%"
 - waitForAnimationToEnd:
     timeout: 3000
 - runFlow:
@@ -92,7 +92,7 @@ appId: au.org.sow.theshed
         id: world-shop
     commands:
       - tapOn:
-          point: "38%, 34%"
+          point: "59%, 31%"
       - waitForAnimationToEnd:
           timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-cave-camp-shop"

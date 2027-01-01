@@ -5,6 +5,9 @@ below, in its own PRs; PR 1, the dark on a test map, is built ("How the dark is 
 Caverns 1 ("Build plan", "As built (PR 2)"). The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
 (`node docs/plains/plans/caverns/draw.mjs`, from `caverns/layouts.mjs`).
 
+**Redrawn on curves, 2 Jan 2027** (`feat/plains-redraw-caverns`): the shapes, crystals and art below are the first ones. Today's
+are in `map-layouts/layouts.mjs` and DESIGN.md, "The Caverns redrawn on curves".
+
 Status, 13 Dec 2026: **round 1 answered, "yes to all"; nothing is left open.** The level cap's rise to 65 is being
 built by another agent (`plains-level-cap`) from its section below.
 

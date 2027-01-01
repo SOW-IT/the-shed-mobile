@@ -27,7 +27,7 @@ export const BONFIRE = { x: 3.4, z: 1.1 } as const;
  * The Lantern Camp's campfire, in the middle of its chamber and a little up from the path between its gates
  * (field-cave-camp.jpg draws it here). It heals as The Outpost's bonfire does.
  */
-export const CAMPFIRE = { x: 0, z: -2.6 } as const;
+export const CAMPFIRE = { x: 0.2, z: 5.6 } as const;
 
 /** Where resting heals: one rule for each. The Garden's world (Convex) and the rest maps' rooms all read this list. */
 export const HEALING_SPOTS: readonly { place: string; x: number; z: number; reach: number }[] = [

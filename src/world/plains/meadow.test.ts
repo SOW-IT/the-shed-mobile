@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { artOf, hasMeadow, PLAINS, type PlainsMap } from "../../../shared/plains";
+import { artOf, hasFence, hasMeadow, hasSky, PLAINS, type PlainsMap } from "../../../shared/plains";
 import { bakedPlant, plantsOn } from "./meadow";
 
 test("the ground painter and swaying plants get the same positions in every meadow", () => {
@@ -13,9 +13,7 @@ test("the ground painter and swaying plants get the same positions in every mead
   }
 });
 
-test("the Lantern Camp keeps all plants live while outdoor meadows paint three in four", () => {
-  const camp = plantsOn(artOf("cavecamp"));
-  expect(camp.some((plant) => plant.id === "0-1")).toBe(true);
-  expect(camp.some((_, i) => bakedPlant("cavecamp", i))).toBe(false);
+test("The Lantern Camp is a cave, with no meadow, fence or sky; outdoor meadows paint three plants in four", () => {
+  expect([hasMeadow("cavecamp"), hasFence("cavecamp"), hasSky("cavecamp")]).toEqual([false, false, false]);
   expect([0, 1, 2, 3, 4].map((i) => bakedPlant("forest1", i))).toEqual([false, true, true, true, false]);
 });

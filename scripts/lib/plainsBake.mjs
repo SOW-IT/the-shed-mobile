@@ -242,6 +242,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
       const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
       const amber = station ? Math.min(1, Math.max(0, (data[i] - data[i + 2] + 4) / 26)) : 0;
       const t = tone ** 2;
+      if (kinds && !station) continue;
       const tint = kinds ? OWN_LIGHT.tint : 0.38;
       const punch = kinds ? OWN_LIGHT.punch : 68;
       for (let j = 0; j < 3; j++) {
@@ -264,7 +265,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
     };
     if (camp) {
       // Lantern heads and feet in the original painting.
-      for (const [a, b] of [[110, 28], [210, 24], [310, 28], [110, 162], [310, 162]]) {
+      for (const [a, b] of kinds ? [] : [[110, 28], [210, 24], [310, 28], [110, 162], [310, 162]]) {
         const px = w * a / 420;
         const py = h * b / 194;
         pool(px, py, w * 0.047, h * 0.1, "#ffb328ca");

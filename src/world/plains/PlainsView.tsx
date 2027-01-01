@@ -2932,6 +2932,7 @@ const styles = StyleSheet.create({
   cellar: { backgroundColor: colours.cellarEdge },
   cloudtop: { backgroundColor: colours.cloudEdge },
   quarry: { backgroundColor: colours.quarryEdge },
+  cavecamp: { backgroundColor: colours.caveCampEdge },
   metro1: { backgroundColor: colours.plainsEdges.metro1 },
   metro2: { backgroundColor: colours.plainsEdges.metro2 },
   metro3: { backgroundColor: colours.plainsEdges.metro3 },
@@ -3073,4 +3074,4 @@ const LABELS = {
   gold: [styles.floatLabel, styles.gold, styles.labelAt],
 };
 
-const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop, metro1: styles.metro1, metro2: styles.metro2, metro3: styles.metro3, metro4: styles.metro4 };
+const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cavecamp: styles.cavecamp, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop, metro1: styles.metro1, metro2: styles.metro2, metro3: styles.metro3, metro4: styles.metro4 };

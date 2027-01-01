@@ -113,6 +113,12 @@ describe.each([...LAYOUTS, CURVED_MAP])("$title as drawn", (map) => {
   });
 });
 
+test.each(LAYOUTS.filter(({ crystals }) => crystals))("$title's crystals are drawn where the game has them", ({ id, w, crystals }) => {
+  const places = PLAINS[id].cave.crystals.map(({ x, z }) => [x + w / 2, z - PLAINS[id].layout.edges.minZ]);
+  expect(places).toHaveLength(crystals.length);
+  crystals.forEach((crystal, i) => crystal.forEach((v, axis) => expect(places[i][axis]).toBeCloseTo(v, 9)));
+});
+
 /** The drawing takes the middle of The Ruins 2's crossed wall off twice: once for each wall. */
 const crossedTwice = ({ blocks }) => {
   const across = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.z + a.d, b.z + b.d) - Math.max(a.z, b.z));
