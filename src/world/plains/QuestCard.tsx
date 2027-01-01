@@ -34,14 +34,17 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
 
 type Claim = ((quest: QuestId) => Promise<boolean>) | undefined;
 
-const useQuestActions = (onClaim: Claim, onClose: () => void) => {
+const useQuestActions = (onClaim: Claim, onClose: () => void, onAccepted?: () => void) => {
   const accept = useMutation(api.plains.acceptQuest);
   const [problem, setProblem] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<QuestId | null>(null);
   const take = (quest: QuestId) => {
     setProblem(null);
     accept({ quest, showsSavedGoal: true })
-      .then(() => playEffect("quest-accept"))
+      .then(() => {
+        playEffect("quest-accept");
+        onAccepted?.();
+      })
       .catch(() => setProblem("Couldn't accept that quest. Try again."));
   };
   const claim = (quest: QuestId) => {
@@ -61,11 +64,11 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
   return { problem, claiming, take, claim };
 };
 
-type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; atSignpost?: boolean; onClaim?: (quest: QuestId) => Promise<boolean>; onClose: () => void };
+type Props = { intro: boolean; maps?: readonly PlainsMap[] | null; unsavedKills?: Kills; acceptIn?: PlainsMap | null; atSignpost?: boolean; onClaim?: (quest: QuestId) => Promise<boolean>; onAccepted?: () => void; onClose: () => void };
 
-export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, atSignpost = false, onClaim, onClose }: Props) => {
+export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = null, atSignpost = false, onClaim, onAccepted, onClose }: Props) => {
   const mine = useQuery(api.plains.mine, {});
-  const { problem, claiming, take, claim } = useQuestActions(onClaim, onClose);
+  const { problem, claiming, take, claim } = useQuestActions(onClaim, onClose, onAccepted);
   const { width } = useWindowDimensions();
   const wide = intro && width >= WIDE;
   return (
@@ -120,11 +123,11 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
   );
 };
 
-type TabProps = { unsavedKills: Kills; acceptIn: PlainsMap; atSignpost: boolean; onClaim: (quest: QuestId) => Promise<boolean>; onClose: () => void };
+type TabProps = { unsavedKills: Kills; acceptIn: PlainsMap; atSignpost: boolean; onClaim: (quest: QuestId) => Promise<boolean>; onAccepted?: () => void; onClose: () => void };
 
-export const QuestsTab = ({ unsavedKills, acceptIn, atSignpost, onClaim, onClose }: TabProps) => {
+export const QuestsTab = ({ unsavedKills, acceptIn, atSignpost, onClaim, onAccepted, onClose }: TabProps) => {
   const mine = useQuery(api.plains.mine, {});
-  const { problem, claiming, take, claim } = useQuestActions(onClaim, onClose);
+  const { problem, claiming, take, claim } = useQuestActions(onClaim, onClose, onAccepted);
   const level = mine ? settledProgress(mine).level : 1;
   const groups = questMaps(mine?.quests ?? {}, level, acceptIn, unsavedKills);
   const [toggled, setToggled] = useState<Partial<Record<PlainsMap, boolean>>>({});

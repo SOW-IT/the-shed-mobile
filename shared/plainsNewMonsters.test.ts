@@ -124,6 +124,7 @@ const alone = (map: PlainsMap, kind: MonsterKind, off: number) => {
   field.monsters = [m];
   field.respawns = [];
   field.owed = [];
+  delete field.trains;
   return { field, m, me: field.fighters.me, at };
 };
 
@@ -137,7 +138,7 @@ const levelsOf = (map: PlainsMap) => {
   return Array.from({ length: (high ?? low) - low + 1 }, (_, i) => low + i);
 };
 
-test("every level a map recommends has an ordinary monster on its list, but these six, on maps already at their crowd cap alone", () => {
+test("every level a map recommends has an ordinary monster on its list, but these six", () => {
   const missing = HUNTING_MAPS.flatMap((map) => {
     const held = new Set(PLAINS[map].monsters.filter(listed).map((kind) => MONSTERS[kind].level));
     const gaps = levelsOf(map).filter((level) => !held.has(level));
@@ -151,7 +152,6 @@ test("every level a map recommends has an ordinary monster on its list, but thes
     caverns3: [57],
     caverns4: [62],
   });
-  for (const [map] of missing) expect(monstersFor(map, 1), map).toBe(Math.ceil(monstersFor("plains1", 1) * 1.55));
 });
 
 test("every kind a map lists is of a level the map recommends (Daniel, 31 Dec 2026: \"obviously the monsters will stay in the range of the area\")", () => {

@@ -3,7 +3,8 @@ import {
   gaitLift,
   gaitPace,
   gaitTilt,
-  monsterShares,
+  nearLevelShares,
+  newFighter,
   monstersFor,
   MONSTERS,
   PLAINS,
@@ -71,10 +72,12 @@ describe("the quests of The Terraces 3 and 4 and The Mountains 3", () => {
   });
 });
 
-test("alone, you meet at least two of each kind, every one of them a quest's since 31 Dec 2026", () => {
+test("alone at a new kind's own level, most of what you meet is that kind (Daniel, 1 Jan 2027)", () => {
   for (const map of ["terraces3", "terraces4", "mountains3"] as const) {
-    const shares = monsterShares(map, monstersFor(map, 1));
-    for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
-    for (const kind of questsOn(map).flatMap((id) => Object.keys(QUESTS[id].goal) as MonsterKind[])) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
+    const want = monstersFor(map, 1);
+    for (const { kind } of NEW.filter((one) => one.map === map)) {
+      const shares = nearLevelShares([...new Set(PLAINS[map].monsters)], want, [newFighter("me", { level: MONSTERS[kind].level, exp: 0 }, { x: 0, z: 0 }, 0)]);
+      expect(shares.get(kind) ?? 0, kind).toBeGreaterThan(want / 2);
+    }
   }
 });

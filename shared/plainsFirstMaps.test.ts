@@ -11,7 +11,6 @@ import {
   newField,
   newFighter,
   removeFighter,
-  sharesHere,
   RESPAWN_MS,
   STEP_MS,
   type Field,
@@ -200,7 +199,6 @@ describe("a phone from before them is never left short of monsters it can fight"
     const field = roomOf("plains1", 2);
     const total = () => field.monsters.filter((m) => listed(m.kind)).length;
     expect(total()).toBe(monstersFor("plains1", 2));
-    expect(sharesHere(field).get("sprout")).toBe(2);
     const there = field.monsters.map((m) => m.id);
     removeFighter(field, "p1");
     advance(field, field.now + 1000);
@@ -208,21 +206,21 @@ describe("a phone from before them is never left short of monsters it can fight"
     addFighter(field, newFighter("p1", { level: 30, exp: 0 }, PLAINS.plains1.start, field.now));
     advance(field, field.now + 1000);
     expect(field.monsters.map((m) => m.id)).toEqual(there);
-    expect(counts(field, "old")).toEqual({ seen: 9, hidden: 0 });
+    expect(counts(field, "old")).toEqual({ seen: monstersFor("plains1", 2), hidden: 0 });
   });
 
   test("an older Warrior's War Cry turns the monsters it can see, not the ones it can't", () => {
     const field = newField("plains1", T0, 3);
     field.miniAt = null;
     advance(field, field.now + STEP_MS);
-    field.monsters = field.monsters.filter((m) => m.kind === "sprout").slice(0, 1).concat(field.monsters.filter((m) => m.kind === "green-snail").slice(0, 1));
+    const warrior = Object.assign(newFighter("w", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]), { unseen: unseenBy(OLD, true, true) });
+    addFighter(field, warrior);
+    field.monsters = field.monsters.slice(0, 2).map((m, i) => ({ ...m, kind: i === 0 ? "sprout" : "green-snail", hp: MONSTERS[i === 0 ? "sprout" : "green-snail"].hp }));
     field.respawns = [];
     field.owed = [];
     const [sprout, snail] = field.monsters;
     Object.assign(sprout, { x: 1, z: 1, chasing: null, restUntil: Infinity, bornAt: -Infinity });
     Object.assign(snail, { x: -1, z: 1, chasing: null, restUntil: Infinity, bornAt: -Infinity });
-    const warrior = Object.assign(newFighter("w", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]), { unseen: unseenBy(OLD, true, true) });
-    addFighter(field, warrior);
     askCast(field, "w", "warcry", "cast", null);
     advance(field, field.now + STEP_MS);
     expect([sprout.chasing, snail.chasing]).toEqual([null, "w"]);

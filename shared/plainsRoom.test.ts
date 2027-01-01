@@ -1,7 +1,7 @@
 import "../test/openMeadow";
 import { REAL_MEADOW } from "../test/plainsFirstMeadow";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, QUESTS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, type JobSkillId } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -2007,6 +2007,107 @@ describe("the map room", () => {
       await room.message("a", JSON.stringify({ t: "claim", quest: "not-a-quest" }));
       expect(claims).toHaveLength(0);
       expect(to("a").at(-1)).toEqual({ t: "claimed", quest: "not-a-quest", ok: false });
+    });
+
+    test("a quest taken at the signpost reaches the room when its taker walks away from it, so its monsters are about without waiting for a save", async () => {
+      let quests: Record<string, { kills: number; acceptedAt: number }> = {};
+      const { join, step, field } = setup({ joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests }) });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+      step(1);
+      expect(field().fighters.a.questWants).toEqual({});
+      quests = { "snail-trouble": { kills: 0, acceptedAt: 1 } };
+      step(1);
+      expect(field().fighters.a.questWants).toEqual({});
+      Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(field().fighters.a.questWants).toEqual(QUESTS["snail-trouble"].goal);
+    });
+
+    test("a failed read of its taker's quests leaves what the room knew", async () => {
+      let reads = 0;
+      const { join, step, field } = setup({
+        joined: () => {
+          reads += 1;
+          if (reads > 1) throw new Error("down");
+          return { name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: {} };
+        },
+      });
+      await join("a");
+      Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+      step(1);
+      Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toBe(2);
+      expect(field().fighters.a.questWants).toEqual({});
+    });
+
+    test("stepping on and off the signpost over and over reads the quests once in a while, and the last step off still counts", async () => {
+      let reads = 0;
+      let quests: Record<string, { kills: number; acceptedAt: number }> = {};
+      const { join, step, field } = setup({
+        joined: () => {
+          reads += 1;
+          return { name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests };
+        },
+      });
+      await join("a");
+      const onAndOff = async () => {
+        Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+        step(1);
+        Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
+        step(1);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      for (let i = 0; i < 10; i++) await onAndOff();
+      expect(reads).toBe(2);
+      quests = { "snail-trouble": { kills: 0, acceptedAt: 1 } };
+      step(Math.ceil(SKILLS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toBe(3);
+      expect(field().fighters.a.questWants).toEqual(QUESTS["snail-trouble"].goal);
+    });
+
+    test("a kill not saved yet counts toward what the quest still needs, so a finished kind gives up its places at once", async () => {
+      const { "green-snail": snails = 0, ...others } = QUESTS["snail-trouble"].goal;
+      const { room, join, step, field, saves } = setup({ saved: "throw", joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: snails - 2, acceptedAt: 1, progress: { "green-snail": snails - 2 } } } }) });
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      expect(me.questWants).toEqual({ "green-snail": 2, ...others });
+      const snail = f.monsters[0];
+      f.monsters = [{ ...snail, kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
+      step(CHECKPOINT_MS / STEP_MS);
+      await room.settled;
+      expect(saves[0].claim.killsBy).toEqual({ "green-snail": 1 });
+      f.monsters = [{ ...snail, kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      me.heading = 0;
+      step(20);
+      expect(me.questWants).toEqual(others);
+    });
+
+    test("a kill from before its quest was taken counts for nothing toward it", async () => {
+      const { "green-snail": snails = 0, ...others } = QUESTS["snail-trouble"].goal;
+      const { room, join, step, field } = setup({ joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: snails - 1, acceptedAt: Number.MAX_SAFE_INTEGER, progress: { "green-snail": snails - 1 } } } }) });
+      await join("a");
+      const f = field();
+      const me = f.fighters.a;
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
+      f.monsters = [{ ...f.monsters[0], kind: "green-snail", x: me.x, z: me.z + 0.9, hp: 1, bornAt: -Infinity, restUntil: Infinity }];
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      me.heading = 0;
+      await room.message("a", JSON.stringify({ t: "input", stick: null, attack: true }));
+      step(10);
+      expect(f.monsters.filter((m) => m.hp > 0)).toEqual([]);
+      expect(me.questWants).toEqual({ "green-snail": 1, ...others });
     });
 
     test("refuses when the quest is not ready yet", async () => {
