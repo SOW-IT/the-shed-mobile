@@ -133,7 +133,7 @@ export const LOOKS = {
     prefix: "alpine-",
     fields: {
       "field-mountains-1": { haze: 0.16, veil: 0.1, quiet: 0.1, rich: 1.25, grade: 0.26 },
-      "field-mountains-2": { own: false, grade: 0.5, dim: 0.95, haze: 0.55, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
+      "field-mountains-2": { grade: 0.46, dim: 0.95, quiet: 0.12, haze: 0.28, veil: 0.14, rich: 1.25, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
     },
     glowOwn: 0.5,
     ground: { grade: 0.32, dim: 0.96, quiet: 0.3, haze: 0.36, ramp: ["#3c5a9c", "#9fbfe8", "#fffaf0"], air: "#ffe9d2", warm: "#ffc266", keep: 0.25, warmFrom: 0, gateFrom: 205, ice: 0.7, own: true, from: 0.3, bend: 1.6, rich: 1.15, sunny: ["rgba(255,220,164,0.6)", "rgba(50,70,170,0.4)"] },
