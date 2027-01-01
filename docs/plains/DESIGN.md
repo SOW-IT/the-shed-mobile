@@ -4944,10 +4944,16 @@ level of the player. So it doesn't have to be that many monsters."
   up) is the kind at their level and the rest the kinds a level either side (`kindsNear`). With no kind at their level the
   kinds a level either side share the part; with none within a level (below or above the map's band, or a gap) the
   nearest kind or kinds take it all. A phone that can't see a kind is given the near kinds it can see.
-- **A quest's monsters stay in reach**: a kind that an unfinished quest of someone there still needs keeps 2 places, 1
-  each when there aren't twice as many places as such kinds. The room already holds each player's quests (from joining,
-  saves and claims), so it works them out itself (`questKindsWanted`, `Fighter.questKinds`); nothing new is sent or
-  saved. A quest accepted at the signpost reaches the room with the next save.
+- **A quest's monsters stay in reach**: half of a person's part (rounded) goes to the kinds their unfinished quests on
+  the map still need, split by how many of each are left; the rest follows the rule above. Each such kind keeps at least 2
+  places, 1 each when there aren't twice as many places as such kinds. Without this, a quest kind a few levels off had
+  only its 2 places and solo quests ran up to 68% longer on the pacing model; with it, and 11 quests re-split in the
+  next PR, none is more than 15% slower than before. The room already holds each player's quests (from joining, saves
+  and claims) and works out what is left itself (`questWantsOn`, `Fighter.questWants`); nothing new is sent or saved.
+- **A quest taken at the signpost**: the app takes it straight from Convex, so the room would only hear of it with the
+  next save, which needs a kill at least a minute after the last one (`CHECKPOINT_MS`). Instead the room reads the
+  player's quests again when they step away from the signpost (`rereadQuests`), so its monsters start coming back at
+  once. Released apps need nothing new.
 - **How many** (`monstersFor`): by the map's ground and `crowd` and the people there, and never more than 14 alone. The
   raise that fitted two of every kind and its spares is gone, so most maps hold fewer alone (The Plains 1 5, The Desert 1
   8, The Cloudtop 1 8). No map holds more than before at any party size (`plainsSpawnKinds.test.ts` pins both). The Beach 1
