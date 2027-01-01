@@ -373,6 +373,8 @@ attempt whose walls were in the wrong place. Three things to know:
   mountains" it moved all of them.
 - The mammoth came out best in an early picture. It was cut out along its ice block and put into the next canvas with
   "painted already: keep it exactly".
+- The Mountains 3's path was painted darker than the snow, and under the dusk it read as a ditch. Its colour was made paler
+  than the snow by a script, and the shine taken off the pools the same way.
 - The painting's horizon came back 4 pixels high, and the light keeps the sky's colours, so a pale line ran across the
   dusk. The sky is stretched those 4 pixels when the picture is cut to size.
 
