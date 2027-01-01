@@ -133,9 +133,9 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Plains 1 | The Meadow | 26 × 20 | 100% | W The Garden, E The Plains 2 | An hourglass: two meadows and a waist, a farm on one bank and a spring pond on the other | |
 | The Plains 2 | The Long Meadow | 34 × 15 | 95% | W, E | An S between two hedge banks, with a willow pond and a brook to wade | |
 | The Plains 3 | Snail Hollow | 29 × 22 | 100% | W, E | A snail's curl: the road across the top, and a neck that winds round a giant shell into a round hollow | Giant Snail, in the hollow |
-| The Forest 1 | Three Clearings | 32 × 18 | 95% | W, E, S The Beach 1 | Three thickets leave three clearings | |
-| The Forest 2 | The Winding Wood | 32 × 16 | 110% | W The Forest 1, N The Forest 3 | Two thickets, one from the top, one from the bottom | |
-| The Forest 3 | The Great Tree | 26 × 20 | 124% | S The Forest 2, W The Highlands 1 | A ring round one huge tree | Giant Monkey, north of the tree |
+| The Forest 1 | Three Clearings | 35 × 20 | 104% | W, E, S The Beach 1 | Three round clearings that meet at a stream, under a giant fallen log | |
+| The Forest 2 | The Winding Wood | 35 × 17.5 | 116% | W The Forest 1, N The Forest 3 | An S round two thickets, a ford between them and giant toadstools on the second | |
+| The Forest 3 | The Great Tree | 29 × 24 | 122% | S The Forest 2, W The Highlands 1 | A ring round one huge tree, with a cove on each side of a headland | Giant Monkey, north of the tree |
 | The Beach 1 | The Long Shore | 37 × 14 | 82% | N The Forest 1, E | Sea all round: a shore that winds round a north cove with a sea arch and a south one with a rock pool | |
 | The Beach 2 | The Sandbar | 36 × 14 | 81% | W | Sea all round: a sandbar past a wreck, then a ford to an islet | |
 | The Highlands 1 | The High Tarn | 31 × 19 | 89% | E high The Forest 3, W low The Highlands 2 | A deep U between crags, round a tarn and its waterfall | |

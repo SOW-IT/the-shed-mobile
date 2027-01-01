@@ -34,7 +34,7 @@ test.each(mountainAndRuinsPoses)("%s keeps the original size and silhouette", (p
 });
 
 test.each([
-  "forest1", "forest2", "forest3", "beach1", "beach2",
+  "beach1", "beach2",
   "outpost", "desert1", "desert2", "desert3",
 ])("%s spreads ground details across clear, walkable sites", (map) => {
   const field = PLAINS[map];

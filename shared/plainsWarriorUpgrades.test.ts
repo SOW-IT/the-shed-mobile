@@ -1,3 +1,4 @@
+import "../test/openForest";
 // The Warrior's upgrades (Daniel, 8 Dec 2026; docs/plains/DESIGN.md "Plan:
 // upgrades"): Crushing Blow and Whirlwind from Cleave, Stunning Charge and
 // Trample from Charge, Fortress and War Cry from Iron Wall. The tree, choosing

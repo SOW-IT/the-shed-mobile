@@ -134,7 +134,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     const field = newField("forest1", T0, 11);
     field.monsters = [];
     field.respawns = Array.from({ length: 30 }, () => Infinity);
-    addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: FIELD_TOP + 0.5 }, T0, undefined, {}, [], job, [{ id: skill, level: 10 }]));
+    addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: underSky("forest1").x, z: FIELD_TOP + 0.5 }, T0, undefined, {}, [], job, [{ id: skill, level: 10 }]));
     askCast(field, "me", skill, "cast", UP);
     for (let t = 0; t < 2000; t += STEP_MS) {
       run(field, STEP_MS);

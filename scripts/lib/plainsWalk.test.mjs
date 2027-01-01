@@ -78,7 +78,7 @@ describe("a check's walk across a Plains map", () => {
   test("steps off a wall it was pushed flat against, where plains-beach stood still on #1065", () => {
     const ground = groundOf("forest1");
     const gate = ground.gates.find((g) => g.to === "beach1");
-    const against = { x: -7.3, z: 2.99 };
+    const against = { x: -4.85, z: 6.5 };
     expect(standable(ground, against.x, against.z)).toBe(false);
     const way = pathTo(ground, against, gate, { near: GATE_CLEAR + 0.5 });
     expect(way).not.toBeNull();
