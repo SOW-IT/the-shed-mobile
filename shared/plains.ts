@@ -4096,7 +4096,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: OUTPOST.layout,
     recommended: [30, null],
     monsters: [],
-    start: OUTPOST.at(10.6, 5.9),
+    start: OUTPOST.at(9.6, 5.3),
     // In the middle of the maps it joins (Daniel, 10 Dec): The Ruins 2 below, The Mountains 1 above, The Highlands 3 east.
     portals: [
       { to: "ruins2", ...OUTPOST.at(4.45, 13.8), side: "S", title: "The Ruins 2" },
