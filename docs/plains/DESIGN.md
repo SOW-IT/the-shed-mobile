@@ -5196,7 +5196,8 @@ of its own: slate blue, brown earth, periwinkle and violet, ash grey, and a warm
 - **The Crystal Spider** keeps to a box 14 by 12.2 inside her round hollow (`keep`), with `hall` for the whole room and `door` E,
   so nobody in a corner of the hollow is out of the fight. The five crystals ring her at 4.7 to 6.2 units.
 - **The Lantern Camp:** Wilfred's stall stands in the back wall at the west, the campfire is at (14.2, 13.6) on the drawing
-  with room all round it, and there is a quiet nook by a tent in the east. No plants grow in it now.
+  with room all round it, and there is a quiet nook by a tent in the east. It is a
+  cave, so the meadow plants, butterflies, birds and the field fence the game drew over it are gone.
 - **Monsters:** as many as before at every party size or fewer. The nearest is 1.05 to 1.13 times as far as in The Plains 1 (was
   1.08 to 1.18).
 - **Gate walks:** The Caverns 1 26.7 to 27.9 units. The Caverns 2 33.9 to 33.6 between the camp and The Caverns 3, 24.6 to 22.6 from the

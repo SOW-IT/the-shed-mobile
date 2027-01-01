@@ -37,7 +37,7 @@ import { distance, monster as resting, START } from "../test/plainsField";
 
 const EAST = Math.PI / 2;
 
-/** A spot on a map drawn as in docs/plains/plans/caverns/layouts.mjs: x right and z down from its top-left corner. */
+/** A spot on a map drawn as in docs/plains/plans/map-layouts/layouts.mjs: x right and z down from its top-left corner. */
 const on = (map: PlainsMap, x: number, z: number) => ({ x: PLAINS[map].layout.edges.minX + x, z: PLAINS[map].layout.edges.minZ + z });
 
 /** The Caverns 4 with no monsters but the test's, and none coming. */

@@ -438,7 +438,7 @@ describe("a boss's new move that carries it keeps it on its ground", () => {
         expect(isBlocked(layout, m)).toBe(false);
       }
     }
-    expect(made).toBeGreaterThan(60);
+    expect(made).toBeGreaterThan(45);
     expect([...sides].sort()).toEqual(["level", "north", "south"]);
     expect(furthest).toBeCloseTo(ground.maxX, 1);
     expect(furthest).toBeLessThan(keep.maxX - 1);

@@ -3302,10 +3302,10 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
-export const hasFence = (map: PlainsMap) => !isCloudtop(map) && !isDungeon(map);
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && map !== "cavecamp" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => map !== "cavecamp" && !isCloudtop(map) && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
-export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
+export const hasSky = (map: PlainsMap) => map !== "cavecamp" && !map.startsWith("metro") && !isDungeon(map);
 /**
  * What a spoil sells for, from the level band of the maps its monster lives on (Daniel, 10 Dec 2026: "everything up
  * to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins"). A map counts by the first level
@@ -4289,7 +4289,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
         { id: "caverns4-crystal-4", ...CAVERNS_4.at(6.9, 15.6) },
         { id: "caverns4-crystal-5", ...CAVERNS_4.at(4.5, 8.4) },
       ],
-      glow: { ...CAVERNS_4.at(10, 1.6), reach: 3 },
+      glow: { ...CAVERNS_4.at(10, -0.4), reach: 4.2 },
     },
   },
   cavecamp: {
@@ -4298,7 +4298,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [50, null],
     monsters: [],
     // A teleport sets you down by the campfire, with Wilfred's stall in view.
-    start: CAVE_CAMP.at(9.6, 8.7),
+    start: CAVE_CAMP.at(7.6, 4.9),
     // Back to The Caverns 1 the way you came in, on to The Caverns 2 across the chamber.
     portals: [
       { to: "caverns1", ...CAVE_CAMP.at(27.2, 9.3), side: "E", title: "The Caverns 1" },
@@ -4306,7 +4306,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     // Two stalagmites, clear of the path between the gates, the campfire and Wilfred's stall.
     trees: fieldTrees("cavecamp", ["stalagmite"], [[8.9, -2.8], [8.4, 4.9]]),
-    trodden: [{ ...CAVE_CAMP.at(14, 9), rx: 22, rz: 15 }],
     maxKillsPerMinute: 0,
     keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
   },

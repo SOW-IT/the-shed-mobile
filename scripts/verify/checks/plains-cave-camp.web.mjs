@@ -77,20 +77,20 @@ try {
   await page.getByTestId("plains-keeper-wilfred-camp").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns2").waitFor({ state: "attached" });
-  // The fire at (0, -2.6) lights its patch of floor. The southern wall stays cool and dark.
-  const [fire, wall] = await page.getByTestId("plains-field-art").locator("img").evaluate(async (img) => {
+  // The fire at (0.2, 5.6) lights its patch of floor. The black hollow beside the lantern pillar stays cool and dark.
+  const [fire, hollow] = await page.getByTestId("plains-field-art").locator("img").evaluate(async (img) => {
     await img.decode();
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    return [-2.0, 3.26].map((z) => {
-      const [red, , blue] = ctx.getImageData(canvas.width / 2, (z + 12) * canvas.height / 20.3, 1, 1).data;
+    return [[0.2, 6.8], [-2.56, -7.2]].map(([x, z]) => {
+      const [red, , blue] = ctx.getImageData(((x + 14.6) * canvas.width) / 29.2, ((z + 12) * canvas.height) / 22.3, 1, 1).data;
       return red - blue;
     });
   });
-  await expect(page, "the Lantern Camp has a warm fire and cool shade beyond its reach", fire > 20 && fire < 65 && wall < -10);
+  await expect(page, "the Lantern Camp has a warm fire and cool shade beyond its reach", fire > 60 && fire < 130 && hollow < 5);
   await page.screenshot({ path: `${OUT}/plains-cave-camp.png` });
 
   await openShop(page);
