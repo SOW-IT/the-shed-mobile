@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import {
   acceptClaim,
   addFighter,
@@ -14,7 +14,6 @@ import {
   GATE_SPOTS,
   GREAT_YETI_BANNER,
   GREAT_YETI_KIND,
-  inBounds,
   isBossKind,
   isPlainsMap,
   levelToEnter,
@@ -46,6 +45,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { drawnLayout } from "./plainsLayout";
 import { upgradeFrom } from "./plainsJobs";
 import { isPlace, WALK_SPEED } from "./world";
 import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
@@ -337,7 +337,12 @@ describe("the eagle circles a little further out than the hawk", () => {
 
   test("landed on someone in a corner of the field, it still climbs away before it dives again (CodeRabbit on #877)", () => {
     if (!eagle) throw new Error("expected a dive");
-    const corner = inBounds({ x: PLAINS.mountains2.layout.edges.maxX, z: PLAINS.mountains2.layout.edges.maxZ }, "mountains2");
+    const real = PLAINS.mountains2;
+    PLAINS.mountains2 = { ...real, layout: drawnLayout({ round: 1, w: 28, d: 16 }).layout, trees: [] };
+    onTestFinished(() => {
+      PLAINS.mountains2 = real;
+    });
+    const corner = { x: PLAINS.mountains2.layout.edges.maxX, z: PLAINS.mountains2.layout.edges.maxZ };
     const m = monster("eagle", corner, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 1000, restUntil: 0 });
     const field = fieldWith("mountains2", [{ id: "target", at: corner }], [m]);
     field.fighters.target.hp = 100_000;
