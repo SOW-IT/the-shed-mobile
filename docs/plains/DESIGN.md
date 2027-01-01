@@ -4977,6 +4977,26 @@ each area's maps are redrawn in their own PR. How to draw one is in
 - The way round turns only at the corners that stick out, one for about every 60 degrees of bend.
 - Rectangles, ovals and maps without an outline walk exactly as they did.
 
+## The Plains redrawn on curves (1 Jan 2027, `feat/plains-redraw-plains`)
+
+The first area on curved ground. Each map is one `outline` of hedge bank and one solid shape that leans on it.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Plains 1 | 26 by 20 | An hourglass: two meadows and a waist, the road corner to corner | A windmill in the west hedge, a spring pond in the east | 24.3, 26.3 |
+| The Plains 2 | 34 by 15 | An S between two banks | A lily pond, and a brook the road fords | 26.9, 30.7 |
+| The Plains 3 | 29 by 22 | A snail's curl: the road across the top, a neck that winds down into a round hollow | The giant's old shell, as solid as a boulder | 22.7, 25.7 |
+
+- The Plains 1 is on round 1, so an app from before is turned away from it too. `FIRST_LAYOUT` stays the 22.8 by 17.3
+  rectangle it was: it is only the ground every map's monster count is measured against, so no other map's count moved.
+- No map holds more monsters than before at any party size, and a monster is as near you as the pace rule wants.
+- The Plains 3's shell and the hedge behind it are more than a blink thick. A thinner wall lets a Mage blink from the
+  road into the hollow, further ahead of the Giant Snail than a walk round would put them (`plainsBlinkWalls.test.ts`).
+- Tests that used The Plains 1 only as open ground put the old rectangle back with `import "../test/openMeadow"`.
+- The guide paints the outline first, so a shape that leans on it shows whole. On a curved map the light keeps the
+  colours of painted flowers, leaves, brooks and landmarks (`keepPetals` in `scripts/lib/groundArt.mjs`): under the
+  meadow's light they turned grey. Painted hedges bring their own shade, so only landmarks can take the bake's.
+
 ## The last six levels, and quests that climb every map (1 Jan 2027, `feat/plains-six-levels`)
 
 Daniel decided the six levels still without a monster get one we already have. With near-level spawning (the section

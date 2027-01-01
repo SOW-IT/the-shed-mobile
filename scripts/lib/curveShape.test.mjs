@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { BLOCK_KINDS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
 import { CURVED, CURVED_DRAWING } from "../../test/plainsCurvedMap";
 import { isBlocked, isClearBy } from "../../shared/plainsGround";
 import { drawnLayout } from "../../shared/plainsLayout";
@@ -41,6 +42,14 @@ describe("a curved map in the picture tools and the web checks", () => {
   test("a box's painting is left as it was, a curve's is cut to its edge", () => {
     expect(clippedTo({ shape: "box" }, (x) => x, (z) => z, "<g/>", "stroke")).toBe("<g/>");
     expect(clippedTo(layout.blocks[0], (x) => x, (z) => z, "<g/>")).toMatch(/^<clipPath id="(curve\d+)"><path d="M[^"]+Z"\/><\/clipPath><g clip-path="url\(#\1\)"><g\/><\/g>$/);
+  });
+
+  test("the outline is painted first, so a pond or a rock that leans on it shows whole, and the sky covers what rises past the horizon", () => {
+    const { svg } = guideSvg(spec, CURVED_DRAWING);
+    const fills = [...svg.matchAll(/fill="(#\w+)" stroke="#\w+" stroke-width="3" stroke-linejoin="round"/g)].map(([, fill]) => fill);
+    expect(fills[0]).toBe(BLOCK_KINDS.thicket.fill);
+    expect(fills.slice(1)).toEqual(["water", "cliff", "rock", "greattree", "mesa"].map((kind) => BLOCK_KINDS[kind].fill));
+    expect(svg.lastIndexOf("#cdeef0")).toBeGreaterThan(svg.lastIndexOf('stroke-linejoin="round"'));
   });
 
   test("the guide and the stand-in draw every shape", () => {

@@ -1,10 +1,12 @@
+import "../test/openMeadow";
+import { REAL_MEADOW } from "../test/plainsFirstMeadow";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, GLOW_WORM_MOVE_APP_VERSION, unseenBy, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, QUESTS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, type JobSkillId } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, QUESTS_GAP_MS, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 const shut = vi.hoisted(() => new Set<string>());
 vi.mock("./closedPlaces", async (original) => {
@@ -161,7 +163,7 @@ describe("the map room", () => {
       expect(made.room.current).toBeNull();
     });
 
-    test.each(["plains2", "plains3"] as const)("%s, redrawn, turns away every app with the old drawing, while The Plains 1 still takes them", async (map) => {
+    test.each(["plains2", "plains3"] as const)("%s, redrawn, turns away every app with the old drawing, while a map on its first drawing still takes them", async (map) => {
       PLAINS.plains1.layout = layout;
       for (const [said, answer] of [[{}, "denied"], [{ layout: 0 }, "outdated"]] as const) {
         const changed = setup({ map });
@@ -2045,6 +2047,32 @@ describe("the map room", () => {
       expect(field().fighters.a.questWants).toEqual({});
     });
 
+    test("stepping on and off the signpost over and over reads the quests once in a while, and the last step off still counts", async () => {
+      let reads = 0;
+      let quests: Record<string, { kills: number; acceptedAt: number }> = {};
+      const { join, step, field } = setup({
+        joined: () => {
+          reads += 1;
+          return { name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests };
+        },
+      });
+      await join("a");
+      const onAndOff = async () => {
+        Object.assign(field().fighters.a, { x: sign.x, z: sign.z });
+        step(1);
+        Object.assign(field().fighters.a, { x: sign.x + SIGNPOST_REACH + 1, z: sign.z });
+        step(1);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      };
+      for (let i = 0; i < 10; i++) await onAndOff();
+      expect(reads).toBe(2);
+      quests = { "snail-trouble": { kills: 0, acceptedAt: 1 } };
+      step(Math.ceil(QUESTS_GAP_MS / STEP_MS));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toBe(3);
+      expect(field().fighters.a.questWants).toEqual(QUESTS["snail-trouble"].goal);
+    });
+
     test("refuses when the quest is not ready yet", async () => {
       const { room, join, field, claims, to } = setup({
         joined: () => ({ name: "Anna", look: LOOK, level: 1, exp: 0, batch: 0, spoils: {}, quests: { "snail-trouble": { kills: 11, acceptedAt: 1 } } }),
@@ -3728,8 +3756,8 @@ describe("the new monsters of The Plains 1 to 3 and a phone from before them", (
     expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), () => true, undefined, "old").events).toEqual([...spoils, shell]);
   });
 
-  test("The Plains 1 to 3 keep their drawings, so no phone is asked to update to go in", () => {
-    expect((["plains1", "plains2", "plains3"] as const).map(layoutRound)).toEqual([0, 1, 2]);
+  test("The Plains 1 to 3 are on their curved drawings", () => {
+    expect([REAL_MEADOW.layout.round, layoutRound("plains2"), layoutRound("plains3")]).toEqual([1, 2, 3]);
   });
 });
 

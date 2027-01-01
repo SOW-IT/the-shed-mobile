@@ -17,38 +17,71 @@ EXACTLY its composition", the way #925's Ruins fields lined up with the pictures
 (`docs/plains/art/field-ruins-1.jpg`). It is given the guide on a canvas of an aspect it can paint (extra plain ground
 below), and the canvas is cut back to the guide's own size: the test holds the picture to it.
 
-### The Plains 2, The Long Meadow
+### The Plains, on curves (1 Jan 2027)
 
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat
-> cartoon colours, thin dark outlines, broad horizontal bands of lighter and darker grass, little grass tufts and a
-> few pebbles, a pale sky with soft clouds and low distant hills along the horizon. Keep the colours of
-> docs/plains/art/field-plains-2.jpg: bright spring green grass, a cream sandy road, small blue and lilac flowers.
-> Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light blue sky meets the
-> green, the road exactly where the cream band runs from the left edge to the right edge, and a small pond exactly
-> filling the blue oval, with a reedy rim and two or three lily pads inside the oval. Nothing in the guide may move,
-> grow or shrink. The purple rings are where the game draws its gates: paint plain road under them, no rings. The
-> yellow square is where the game draws a signpost: paint plain grass there, no square. Paint nothing that stands up
-> off the ground (no trees, bushes, fences, posts, big rocks, buildings, people, animals) and no text: only flat
-> things. Hills and a few far trees may stand behind the horizon only. Save it as a PNG at <out>, exactly as wide and
-> tall as the guide.
+`<canvas>` is the guide without its gate rings and signpost square, on a 16 by 9 canvas with the hedge's green below. Keep
+the painting to the guide by drawing the layout's shapes over it, and repaint or move the shape when an edge is more
+than 0.3 units off. What stuck out of its shape (the windmill, the giant shell) was cut out, made smaller, pasted back
+roughly in the right place, and given to a second call to blend: asking for "smaller" in words did nothing.
 
-### The Plains 3, Snail Hollow
+#### The Plains 1, The Meadow
 
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat
-> cartoon colours, thin dark outlines, broad horizontal bands of lighter and darker grass, little grass tufts and a
-> few pebbles, a pale sky with soft clouds and low distant hills along the horizon. Keep the colours of
-> docs/plains/art/field-plains-3.jpg: early autumn olive and yellow-green grass, a warm tan dirt road, small red and
-> cream mushrooms. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light blue
-> sky meets the green, the road exactly where the cream band runs from the left edge to the right edge, the fork that
-> leads down from its middle and stops in the open ground between the two dark green blocks, and a thick hedge bank
-> exactly filling each dark green block: a dense mass of autumn hedge seen from above at the game's tilt, leafy, with
-> a few orange and red leaves, a darker shadowed edge along its top and inner side, filling the block to the picture's
-> edges. The open ground between the hedges is a sheltered hollow, a little darker and mossier. Nothing in the guide
-> may move, grow or shrink. The purple rings are where the game draws its gates: paint plain road under them, no
-> rings. The yellow square is where the game draws a signpost: paint plain grass there, no square. Paint nothing that
-> stands up off the ground apart from the hedges (no trees, bushes, fences, posts, big rocks, buildings, people,
-> animals) and no text. Hills and a few far trees may stand behind the horizon only. Save it as a PNG at <out>,
-> exactly as wide and tall as the guide.
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like docs/plains/art/field-plains-1.jpg but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a light sky with soft clouds and low distant green hills, ending at the same straight horizon line.
+> - light green: bright spring meadow grass, the open ground.
+> - cream band: a worn sandy farm road with soft grassy edges and faint cart ruts.
+> - dark green: thick, tall hedge banks, a solid mass of rounded leafy bushes packed together with no gaps, clearly raised above the meadow, lit from the upper left, with a darker shaded foot along the edge that faces the meadow. The leafy edge follows the dark line exactly. In the middle of the big dark green shape that comes in from the left, well inside it and surrounded by bushes, stands a small old farm windmill with a round cream tower, a red cap and four wooden sails, and a tiny red-roofed cottage beside it. Both fit wholly inside that dark green shape.
+> - blue oval: a deep spring pond, clearly water, with a stony and reedy rim, a few lily pads and two or three cattail clumps on its far side, all inside the blue shape.
+> Flat on the ground, only where the guide is light green, never on the road: drifts of pink and red poppies near the top left, buttercups and daisies near the bottom right, clover patches, a few small flat pebbles, short grass tufts, a small damp mossy patch beside the pond.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the pond, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
+#### The Plains 2, The Long Meadow
+
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like <the finished field of The Plains 1> (the finished field of the map next door: same brush, same grass, same bushes; copy its look and not its layout) but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a light sky with soft clouds and low distant blue-green hills, ending at the same straight horizon line.
+> - light green: bright spring meadow grass, the open ground.
+> - cream band: a worn sandy road with soft grassy edges.
+> - dark green: thick, tall hedge banks. EVERY part of the dark green is filled from edge to edge with rounded leafy bushes packed together, right up to the horizon line, the corners and the bottom of the picture: no grass, no sky and no gaps inside it, and the bushes never rise above the horizon line. The large dark green shape at the top right of the middle is one unbroken mass of bushes, and so is the whole dark bottom of the picture. A few white blossoms, clearly raised above the meadow, lit from the upper left, with a darker shaded foot along the edge that faces the meadow. The leafy edge follows the dark line exactly.
+> - strong blue shape: a deep willow pond, clearly deep water, with a low stony and reedy rim, lily pads with pink flowers, cattails along its lower side. The pond ends at its lower edge: below it is hedge.
+> - narrow pale blue band across the road: it comes out from under the hedge and ends in the pond. A very shallow trickling brook you can walk through, only ankle deep: nearly clear water over sand and pebbles, no dark outline, with a wide sandy ford and a few flat stepping stones where the road crosses it.
+> Flat on the ground, only where the guide is light green, never on the road: a drift of small blue and lilac flowers near the top left, pink clover at the bottom left, buttercups at the bottom right, a few daisies in the top right nook, short grass tufts, a few small flat pebbles.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the deep pond, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
+#### The Plains 3, Snail Hollow
+
+> Look at <canvas> and the reference picture(s) first. Use Garden classic image generation (the image edit tool, with the canvas as the base picture), one picture. Save the picture exactly as the tool gives it as <out> (copy the file, do not resize, crop or redraw it with code). Do not edit any other file. Do not use scripts to draw.
+>
+> The prompt for the picture:
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two colours in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark green outlines, gentle shading, like docs/plains/art/field-plains-3.jpg but richer and more natural: no stripes or ruled bands across the grass, instead soft irregular patches of lighter and darker grass that follow the curves of the land.
+> What each colour in the guide is:
+> - pale blue strip along the top: a soft late afternoon sky with low distant hazy hills, ending at the same straight horizon line.
+> - light green: early autumn olive and golden green grass, the open ground. The big round hollow in the lower half is a little darker, mossier and damper than the ground along the top.
+> - cream band: a warm tan dirt road with soft edges, and its fork that bends down into the hollow and fades out there.
+> - dark green: thick, tall autumn hedge banks, a solid mass of rounded leafy bushes packed together with no gaps, olive green with clusters of orange, red and gold leaves, clearly raised above the ground, lit from the upper left, with a darker shaded foot along the edge that faces the ground. The leafy edge follows the dark line exactly.
+> - grey oval: one enormous ancient empty snail shell lying on its side, filling the whole grey oval from edge to edge, a big spiral of weathered cream and brown stripes, with moss and small ferns growing on it and a dark shaded foot. It is the landmark of the place and as solid as a boulder.
+> Flat on the ground, only where the guide is light green, never on the road: faint shiny silvery snail trails curling through the hollow, rings of tiny red and cream mushrooms close to the hedges, scattered fallen leaves, damp mossy patches, short grass tufts, a few small flat pebbles.
+> Keep the light green ground calm and open: flowers and details are small and in drifts at the sides, the middle is plain grass, since characters stand on it. Apart from the dark green and the giant shell, nothing stands up off the ground: no single trees, bushes, fences, posts, big rocks, buildings, people, animals or signs on the light green ground or the road, because the game draws its own. No text, no border, no frame, no rings.
+> The bottom of the picture is filler: carry whatever is above it on down.
+
+#### The blend
+
+> Edit this picture and change only what is listed. Everything else, above all every hedge edge, the road, the pond, the
+> horizon, the colours and the framing, stays exactly as it is, in the same place to the pixel. This picture has a rough
+> cut-and-paste in it. Blend it in and change nothing else: remove the straight seams, doubled lines and flat patches
+> round <the thing>. <The thing> stays exactly as small and as low as it is now.
 
 ## Stand-ins still to paint
 

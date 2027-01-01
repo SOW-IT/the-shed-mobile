@@ -13,7 +13,7 @@ const SUNS = {
   terraces1: DAY, terraces2: DAY, terraces3: EVENING, terraces4: NIGHT,
 };
 const WALLS = {
-  plains3: 1.1, forest1: 1.9, forest2: 1.9, forest3: 0.5,
+  forest1: 1.9, forest2: 1.9, forest3: 0.5,
   highlands1: 0.9, highlands2: 0.9, highlands3: 0.9,
   ruins1: 1.3, ruins2: 1.3, ruins3: 1.3,
   mountains1: 1.2, mountains2: 1.2, mountains3: 1.2,
@@ -33,7 +33,7 @@ export function installShadowArt() {
   const SIDEWAYS = 0.8;
   const FORWARD = 0.62;
 
-  globalThis.paintShadows = async ({ c, w, h, x, y, unit, deep, sun, wall, indoors, crowns, edges, blocks, trees, silhouettes }) => {
+  globalThis.paintShadows = async ({ c, w, h, x, y, unit, deep, sun, wall, indoors, crowns, edges, blocks, standing, trees, silhouettes }) => {
     const layer = () => {
       const canvas = document.createElement("canvas");
       canvas.width = w;
@@ -95,7 +95,7 @@ export function installShadowArt() {
       n.fillStyle = indoors ? "#3a4468" : sun.ink;
       n.strokeStyle = n.fillStyle;
       n.lineWidth = unit * (indoors ? 0.7 : 0.34);
-      for (const block of blocks) {
+      for (const block of standing) {
         const foot = new Path2D();
         outline(foot, block, 0, indoors ? 0.12 : 0);
         n.fill(foot);
@@ -111,7 +111,7 @@ export function installShadowArt() {
     const down = sun.reach * FORWARD;
     const [cast, s] = layer();
     if (wall > 0)
-      for (const block of blocks) {
+      for (const block of standing) {
         const steps = 24;
         const path = new Path2D();
         for (let i = 0; i <= steps; i++) outline(path, block, (across * wall * i) / steps, (down * wall * i) / steps);

@@ -1,3 +1,4 @@
+import "../test/openMeadow";
 import { describe, expect, onTestFinished, test } from "vitest";
 import {
   addFighter,

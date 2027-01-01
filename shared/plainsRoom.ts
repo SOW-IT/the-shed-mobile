@@ -155,6 +155,7 @@ const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
 export const SKILLS_GAP_MS = 2000;
+export const QUESTS_GAP_MS = 5000;
 const PARTY_GAP_MS = 1000;
 
 export type Stick = { x: number; z: number };
@@ -284,6 +285,8 @@ type Player = {
   skillsDue?: boolean;
   quests?: Record<string, QuestState>;
   atSignpost?: boolean;
+  questsAt?: number;
+  questsDue?: boolean;
   /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
   killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
@@ -807,6 +810,9 @@ export class PlainsRoom<Conn> {
   }
 
   private async rereadQuests(player: Player) {
+    player.questsDue = false;
+    player.questsAt = this.deps.now();
+    const before = { ...this.saveCount(player.id) };
     let joined: Joined | null;
     try {
       joined = await this.deps.join(player.id);
@@ -815,6 +821,11 @@ export class PlainsRoom<Conn> {
     }
     const f = this.field?.fighters[player.id];
     if (!joined?.quests || !f) return;
+    const after = this.saveCount(player.id);
+    if (before.flying > 0 || after.flying > 0 || after.landed !== before.landed) {
+      player.questsDue = true;
+      return;
+    }
     player.quests = joined.quests;
     f.questWants = questWantsOn(this.map, joined.quests);
   }
@@ -1008,8 +1019,9 @@ export class PlainsRoom<Conn> {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
       const f = field.fighters[player.id];
       const atSign = f !== undefined && atSignpost(this.map, f);
-      if (player.atSignpost && !atSign) void this.rereadQuests(player);
+      if (player.atSignpost && !atSign) player.questsDue = true;
       player.atSignpost = atSign;
+      if (player.questsDue && now - (player.questsAt ?? -Infinity) >= QUESTS_GAP_MS) void this.rereadQuests(player);
       if (player.partyDue && now - player.partyAt >= PARTY_GAP_MS) void this.refreshParty(conn, player);
       player.partyPeak = Math.max(player.partyPeak, 1 + matesIn(field, player.id).length);
       for (const [n, part] of splitAfterDeath(events, player.id).entries()) {

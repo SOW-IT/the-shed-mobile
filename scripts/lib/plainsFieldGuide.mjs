@@ -4,7 +4,7 @@
 // draws it to a PNG; plainsFieldGuide.test.mjs fails when a layout changes and its guide hasn't been drawn again.
 import { AREAS, BLOCK_KINDS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
 import { curveShape } from "./curveShape.mjs";
-import { kindsOf } from "./drawnMap.mjs";
+import { kindsOf, outlineFirst } from "./drawnMap.mjs";
 
 const curves = curveShape();
 
@@ -87,20 +87,21 @@ export const fieldPlan = (spec, drawing) => {
 export const guideSvg = (spec, drawing) => {
   const { width, height, px, py, roads, blocks, kinds } = fieldPlan(spec, drawing);
   const area = AREAS.find((a) => a.id === drawing.area);
+  const sky = `<rect x="0" y="0" width="${width}" height="${n(py(HORIZON_Z))}" fill="${SKY}"/><path d="M0 ${n(py(HORIZON_Z))} H${width}" stroke="${INK}" stroke-width="2"/>`;
   const parts = [
     `<rect x="0" y="0" width="${width}" height="${height}" fill="${area.ground}"/>`,
-    `<rect x="0" y="0" width="${width}" height="${n(py(HORIZON_Z))}" fill="${SKY}"/>`,
-    `<path d="M0 ${n(py(HORIZON_Z))} H${width}" stroke="${INK}" stroke-width="2"/>`,
+    sky,
   ];
   // Every road's outline under every road, so a fork joins the road it leaves with no line across it.
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${n((PATH_WIDE + 0.15) * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${area.path}" stroke-width="${n(PATH_WIDE * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
-  blocks.forEach((b, i) => {
-    const fill = BLOCK_KINDS[kinds[i]].fill;
+  for (const { block: b, kind } of outlineFirst(blocks, kinds)) {
+    const fill = BLOCK_KINDS[kind].fill;
     if (b.shape === "box") parts.push(`<rect x="${n(px(b.minX))}" y="${n(py(b.minZ))}" width="${n((b.maxX - b.minX) * PICTURE_SCALE.across)}" height="${n((b.maxZ - b.minZ) * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);
     else if (curves.isCurve(b)) parts.push(`<path d="${curves.path(b, px, py)}" fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`);
     else parts.push(`<ellipse cx="${n(px(b.x))}" cy="${n(py(b.z))}" rx="${n(b.rx * PICTURE_SCALE.across)}" ry="${n(b.rz * PICTURE_SCALE.down)}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`);
-  });
+  }
+  if (blocks.some(curves.isCurve)) parts.push(sky);
   for (const gate of spec.portals) parts.push(`<ellipse cx="${n(px(gate.x))}" cy="${n(py(gate.z))}" rx="${n(PAD * PICTURE_SCALE.across)}" ry="${n(PAD * PICTURE_SCALE.down)}" fill="none" stroke="${GATE}" stroke-width="5"/>`);
   if (spec.signpost) parts.push(`<rect x="${n(px(spec.signpost.x) - 12)}" y="${n(py(spec.signpost.z) - 12)}" width="24" height="24" fill="${SIGN}" stroke="${INK}" stroke-width="2"/>`);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${parts.join("")}</svg>`;

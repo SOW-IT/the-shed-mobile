@@ -1,3 +1,4 @@
+import "../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import {
   FIELD_TOP,

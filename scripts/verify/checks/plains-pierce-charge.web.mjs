@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { curveShape } from "../../lib/curveShape.mjs";
+import { plainsGround } from "../../lib/plainsWalkToGate.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
@@ -17,12 +19,11 @@ const PIERCE_MIN_MS = 300;
 const PIERCE_FULL_MS = 600;
 const reachFor = (held) => FLOOR_REACH + (FULL_REACH - FLOOR_REACH) * Math.min(1, Math.max(0, (held - PIERCE_MIN_MS) / (PIERCE_FULL_MS - PIERCE_MIN_MS)));
 
-// The Plains 1's gates and edges (NEAR_GATE, FAR_GATE and MAP_BOUNDS in shared/plains.ts; plainsPierceNumbers.test.mjs
-// keeps them the same). You arrive 1.7 from the near gate, whose pad reaches 0.8, and a snail's bump is 1. A fighter
+// You arrive 1.7 from the near gate, whose pad reaches 0.8, and a snail's bump is 1. A fighter
 // who turned and charged on the pad was taken home to the Garden as it lunged, and the check waited a minute for The
 // Plains (run 48947582552, 12 Dec 2026). From there the map's edge also cut the lunge to 2.32 of its 4 units.
-const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
-const BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -8, maxZ: 9.3 };
+const { portals, layout } = (await plainsGround()).PLAINS.plains1;
+const GATES = portals.map(({ x, z }) => ({ x, z }));
 // The pad and a bump, with a little to spare.
 const GATE_CLEAR = 2.2;
 
@@ -52,13 +53,14 @@ const traceFrames = () => {
 const WAYS = { ArrowRight: { x: 1, z: 0 }, ArrowUp: { x: 0, z: -1 }, ArrowDown: { x: 0, z: 1 }, ArrowLeft: { x: -1, z: 0 } };
 const OPPOSITE = { ArrowRight: "ArrowLeft", ArrowLeft: "ArrowRight", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
 
-const clearWay = ({ keys, ways, reach, gates, bounds, clear }) => {
+const clearWay = ({ keys, ways, reach, gates, bounds, walls, clear }) => {
   const seen = window.pierceSeen;
   if (seen.last === null) return null;
   // The whole lunge fits in the map, and neither it nor a bump at its end reaches a gate.
   const fits = (way) => {
     const end = { x: seen.last.x + way.x * reach, z: seen.last.z + way.z * reach };
     if (end.x < bounds.minX || end.x > bounds.maxX || end.z < bounds.minZ || end.z > bounds.maxZ) return false;
+    for (let far = 0; far <= reach; far += 0.25) if (walls.some((wall) => window.curves.inside(wall, seen.last.x + way.x * far, seen.last.z + way.z * far, 0.2))) return false;
     return gates.every((gate) => {
       const along = Math.min(reach, Math.max(0, (gate.x - seen.last.x) * way.x + (gate.z - seen.last.z) * way.z));
       return Math.hypot(seen.last.x + way.x * along - gate.x, seen.last.z + way.z * along - gate.z) >= clear;
@@ -91,7 +93,7 @@ const stepOffGates = async (page) => {
 
 const faceThen = async (page, keys) => {
   await stepOffGates(page);
-  const key = await (await page.waitForFunction(clearWay, { keys, ways: WAYS, reach: FULL_REACH, gates: GATES, bounds: BOUNDS, clear: GATE_CLEAR })).jsonValue();
+  const key = await (await page.waitForFunction(clearWay, { keys, ways: WAYS, reach: FULL_REACH, gates: GATES, bounds: layout.edges, walls: layout.blocks, clear: GATE_CLEAR })).jsonValue();
   const way = WAYS[key];
   await page.keyboard.down(key);
   await page.waitForFunction((target) => {
@@ -177,6 +179,7 @@ const cleanPierce = async (page, holdMs, label, keys) => {
 
 try {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
+  await context.addInitScript(`window.curves = (${curveShape})()`);
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);

@@ -170,9 +170,9 @@ const NIGHT_MONSTERS: MapMood["monsters"] = {
 
 /** The maps that are lit. To light another: bake its pictures, and add it here. */
 export const MAP_MOODS: Partial<Record<PlainsMap, MapMood>> = {
-  plains1: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-1.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
-  plains2: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-2.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
-  plains3: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-3.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
+  plains1: { ...GOLDEN_AFTERNOON, ground: colours.plainsEdges.plains1, field: require("../../../assets/images/plains/mood/field-plains-1.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
+  plains2: { ...GOLDEN_AFTERNOON, ground: colours.plainsEdges.plains2, field: require("../../../assets/images/plains/mood/field-plains-2.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
+  plains3: { ...GOLDEN_AFTERNOON, ground: colours.plainsEdges.plains3, field: require("../../../assets/images/plains/mood/field-plains-3.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
   ...AREA_MOODS,
   mountains3: { ...SNOWY_DUSK, field: require("../../../assets/images/plains/mood/field-mountains-3.webp") as ImageSourcePropType, monsters: MOUNTAIN_MONSTERS },
   terraces1: { ...SPRING_MORNING, field: require("../../../assets/images/plains/mood/field-terraces-1.webp") as ImageSourcePropType, monsters: SPRING_MONSTERS },
