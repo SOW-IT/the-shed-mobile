@@ -363,7 +363,7 @@ const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spra
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 const SEA_UNITS = 1000;
-const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, ridge: 0.6 };
+const WALLS_KEPT = { water: 0.85, cliff: 0.72, palisade: 0.62, ridge: 0.6, mesa: 0.7 };
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
 const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] } = {}) => {
   const map = field.replace("field-", "").replaceAll("-", "");

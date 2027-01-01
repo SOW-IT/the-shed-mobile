@@ -195,11 +195,11 @@ describe("the sand worm burrows (\"burrow and burst up under a player after a wa
 
   test("it marks where its target stands, stays put while it sinks, runs under the sand and bursts up there, hurting whoever is in the ring and not someone just outside", () => {
     if (!burrow) throw new Error("expected a burrow");
-    const m = monster("sand-worm", { x: 5, z: 0 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
-    const field = fieldWith("desert1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 1 } }, { id: "far", at: { x: 0, z: -1.6 } }], m);
+    const m = monster("sand-worm", { x: 5, z: 3 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
+    const field = fieldWith("desert1", [{ id: "target", at: { x: 0, z: 3 } }, { id: "near", at: { x: 0, z: 4 } }, { id: "far", at: { x: 0, z: 1.4 } }], m);
     for (const f of Object.values(field.fighters)) f.hp = 10_000;
     stepTo(field, START + 100);
-    expect(m.move).toMatchObject({ kind: "burrow", at: START + 100, to: { x: 0, z: 0 } });
+    expect(m.move).toMatchObject({ kind: "burrow", at: START + 100, to: { x: 0, z: 3 } });
     const began = START + 100;
     const sank = { x: m.x, z: m.z };
     expect(sank.x).toBeGreaterThan(4);
@@ -210,8 +210,8 @@ describe("the sand worm burrows (\"burrow and burst up under a player after a wa
     expect(m.x).toBeGreaterThan(0);
     expect(m.x).toBeLessThan(sank.x);
     const events = stepTo(field, began + burrow.windupMs + burrow.flightMs);
-    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "burrow", x: 0, z: 0, radius: 1.3 }]);
-    expect({ x: m.x, z: m.z }).toEqual({ x: 0, z: 0 });
+    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "burrow", x: 0, z: 3, radius: 1.3 }]);
+    expect({ x: m.x, z: m.z }).toEqual({ x: 0, z: 3 });
     expect(field.fighters.near.hp).toBeLessThan(10_000);
     expect(field.fighters.far.hp).toBe(10_000);
     expect(field.fighters.target.hp).toBe(10_000);
@@ -220,9 +220,9 @@ describe("the sand worm burrows (\"burrow and burst up under a player after a wa
   });
 
   test("no burrow under a block: across The Desert 1's oasis it walks round instead (Fable on #958)", () => {
-    // The oasis spans x -7.8 to -2.2 on z 0: the worm and its target stand either side of it, 6.8 apart.
-    const m = monster("sand-worm", { x: -8.4, z: 0 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
-    const field = fieldWith("desert1", [{ id: "target", at: { x: -1.6, z: 0 } }], m);
+    // The oasis spans z -1.5 to 3.8 on x -9.5: the worm and its target stand either side of it, 6.7 apart.
+    const m = monster("sand-worm", { x: -9.5, z: -2.2 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
+    const field = fieldWith("desert1", [{ id: "target", at: { x: -9.5, z: 4.5 } }], m);
     field.fighters.target.hp = 10_000;
     const moves: string[] = [];
     for (let t = START + 100; t <= START + 2_000; t += STEP_MS) {

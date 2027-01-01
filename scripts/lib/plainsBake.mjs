@@ -17,7 +17,7 @@ const load = async (file) => (await runnerImport(fileURLToPath(new URL(file, roo
 const url = (name) => "data:image/" + (name.endsWith(".jpg") ? "jpeg" : "png") + ";base64," + readFileSync(asset(name)).toString("base64");
 const save = (name, data) => writeFileSync(asset(name), Buffer.from(data.split(",")[1], "base64"));
 
-const OWN_DETAILS = ["forest", "highlands", "outpost"];
+const OWN_DETAILS = ["forest", "highlands", "outpost", "desert"];
 
 // Light mask, shade, sunlight. Keep the midtones quiet for the actors.
 const grades = {
@@ -151,7 +151,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
   const painted = kinds && c.getImageData(0, 0, w, h).data;
   const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
   const sea = shadows.blocks.find((block, i) => block.shape === "outline" && kinds[i] === "water");
-  const crag = shadows.blocks.find((block, i) => block.shape === "outline" && ["cliff", "palisade", "ridge"].includes(kinds[i]));
+  const crag = shadows.blocks.find((block, i) => block.shape === "outline" && ["cliff", "palisade", "ridge", "mesa"].includes(kinds[i]));
   const x = (v) => (v - art.minX) * w / (art.maxX - art.minX);
   const y = (v) => (v - art.minZ) * h / (art.maxZ - art.minZ);
   const unit = w / (art.maxX - art.minX);
@@ -188,7 +188,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
       }
     }
     c.putImageData(pixels, 0, 0);
-    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: region === "mountains" ? 0.95 : sea || region === "ruins" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) && region !== "mountains", frosty: region === "mountains" });
+    if (painted) globalThis.keepPetals({ c, w, h, painted, horizon: y(horizonZ), x, y, landmarks: [...landmarks, ...[sea, crag].filter(Boolean)], least: region === "mountains" ? 0.95 : sea || region === "ruins" || region === "desert" ? 0.7 : crag ? 0.3 : 0, woods: region === "forest", heath: Boolean(crag) && region !== "mountains" && region !== "desert", frosty: region === "mountains" });
     const frost = region === "mountains" || region === "outpost";
     const petals = ["#fff7dd", "#ffc458", "#ff9686", "#dbc4ff"];
     for (const p of plants) {

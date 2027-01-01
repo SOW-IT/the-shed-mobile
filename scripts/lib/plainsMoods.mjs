@@ -148,8 +148,8 @@ export const LOOKS = {
   desertHeat: {
     prefix: "desert-",
     fields: {
-      "field-desert-1": {},
-      "field-desert-2": { grade: 0.24, haze: 0.5, ramp: ["#83402c", "#e0944a", "#ffeab4"] },
+      "field-desert-1": { own: true },
+      "field-desert-2": { own: true, grade: 0.24, haze: 0.5, ramp: ["#83402c", "#e0944a", "#ffeab4"] },
     },
     glowOwn: 0.55,
     ground: { grade: 0.16, dim: 1, quiet: 0.1, haze: 0.44, ramp: ["#8a4a2c", "#e4a850", "#fff2c4"], air: "#fff4d4", warm: "#ffd98a", keep: 0.05, warmFrom: 200, gateFrom: 256, ice: 0.7, from: 0.2, bend: 1.15, rich: 1.15, sunny: ["rgba(255,236,150,0.6)", "rgba(180,70,30,0.32)"] },
@@ -163,7 +163,7 @@ export const LOOKS = {
   },
   desertDusk: {
     prefix: "desert3-",
-    fields: { "field-desert-3": {} },
+    fields: { "field-desert-3": { own: true } },
     glowOwn: 0.35,
     ground: { grade: 0.62, dim: 0.84, quiet: 0.3, haze: 0.5, ramp: ["#241a52", "#8a5490", "#ffc9a0"], air: "#c98ab8", warm: "#ffb45c", keep: 0.06, warmFrom: 200, gateFrom: 215, ice: 0.5, from: 0.16, bend: 1.3, rich: 1.2, sunny: ["rgba(255,168,112,0.6)", "rgba(40,14,96,0.6)"] },
     pools: { gates: 0.35 },
