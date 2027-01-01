@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installTrailArt, trailSites } from "./trailArt.mjs";
-import { GROUNDS, installGroundArt, PONDS } from "./groundArt.mjs";
+import { GROUNDS, installGroundArt } from "./groundArt.mjs";
 import { installShadowArt, shadowsOn } from "./shadowArt.mjs";
 import { curveShape } from "./curveShape.mjs";
 import { kindsOf } from "./drawnMap.mjs";
@@ -17,7 +17,7 @@ const load = async (file) => (await runnerImport(fileURLToPath(new URL(file, roo
 const url = (name) => "data:image/" + (name.endsWith(".jpg") ? "jpeg" : "png") + ";base64," + readFileSync(asset(name)).toString("base64");
 const save = (name, data) => writeFileSync(asset(name), Buffer.from(data.split(",")[1], "base64"));
 
-const OWN_DETAILS = ["forest", "highlands", "outpost", "desert"];
+const OWN_DETAILS = ["forest", "highlands", "outpost"];
 
 // Light mask, shade, sunlight. Keep the midtones quiet for the actors.
 const grades = {
@@ -29,7 +29,7 @@ const grades = {
   mountains: [null, "#6860ae", "#fff3ea"],
   outpost: [null, "#477199", "#ffedbc"],
   terraces: ["meadow", "#4d7a86", "#fff0b4"],
-  desert: ["sand", "#994b54", "#ffc25c"],
+  desert: [null, "#994b54", "#ffc25c"],
 };
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
@@ -58,7 +58,7 @@ async function fieldHashes(page) {
     const kinds = drawing && kindsOf(drawing);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
-      trails: !(drawing && OWN_DETAILS.includes(region)) && ["forest", "beach", "highlands", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
+      trails: !(drawing && OWN_DETAILS.includes(region)) && ["forest", "beach", "highlands"].includes(region) ? trailSites(map, field, fire) : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
         ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
@@ -68,7 +68,7 @@ async function fieldHashes(page) {
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
-      ground: GROUNDS[region], kinds, horizonZ: field.layout.edges.minZ - 0.8, pond: PONDS.includes(map),
+      ground: GROUNDS[region], kinds, horizonZ: field.layout.edges.minZ - 0.8,
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
@@ -135,7 +135,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, pond, portals, trees, snow, fire }) {
+async function paint({ trails, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, ground: soil, kinds, horizonZ, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -350,7 +350,7 @@ async function paint({ trails, signals, rails, floor, cave, levers, drains, map,
   }
   if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
   if (sea) globalThis.paintGlints({ c, w, h, painted, sea, from: y(horizonZ - 1.2), x, y, unit, deep, seed: place });
-  const ponds = shadows.blocks.filter((block, i) => (block.shape === "oval" ? pond : block.shape === "curve" && kinds?.[i] === "water"));
+  const ponds = shadows.blocks.filter((block, i) => block.shape === "curve" && kinds?.[i] === "water");
   if (ponds.length > 0) globalThis.paintPonds({ c, ponds, x, y, unit, deep, seed: place });
   await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows, standing: kinds ? landmarks : shadows.blocks });
   for (const patch of snow) {

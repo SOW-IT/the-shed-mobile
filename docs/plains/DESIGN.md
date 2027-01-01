@@ -2746,7 +2746,7 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
   (`fieldPlan` in `plainsFieldGuide.mjs`), so every thicket, the Great Tree's roots, the rock pool and the inlet sit
   exactly on their blocks, in the banded style of the fields they replaced. The Beach 2's whole 5-unit gap between
   its inlet blocks is plank bridge, since all of it can be walked. A follow-up PR paints them with agy over their
-  guides (`docs/plains/art/guides/README.md`, "Stand-ins still to paint", has the prompts).
+  guides (`docs/plains/art/guides/README.md` has the prompts).
 
 ## The Highlands redrawn (14 Dec 2026, `feat/plains-map-highlands`)
 
@@ -5151,3 +5151,22 @@ The wall is snow-capped rock and glacier ice: one `outline` of kind `ridge` roun
 - The light draws no ice walls or peaks of its own over The Mountains any more (`areaArt.mjs` is gone) and keeps most of
   the painting's colours. The Mountains 3 keeps its dusk; the rock outside fades into it (`walls` in `plainsMoods.mjs`) and
   the den glows.
+
+## The Desert redrawn on curves (1 Jan 2027, `feat/plains-redraw-desert`)
+
+The wall is layered sandstone: one `outline` of kind `mesa` round each map.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Desert 1 | 38.5 by 20.5 | A valley bent round a mesa, the gates at its east end | The oasis: a green pool 7.7 by 5.4 with reeds and three palms on its island, open all the way round | 10.0, 11.1 |
+| The Desert 2 | 37 by 17.5 | Two basins and a pass 5.8 units wide between two mesas | A natural stone arch in the north mesa | West to east 30.7, 33.7; to The Caverns 2 from The Desert 1 26.8, 29.3, from The Desert 3 8.2, 9.7 |
+| The Desert 3 | 27.5 by 23.2 | A wide bowl with two coves in the east | The skull and ribs of a far older wyrm, in the rock between the coves | 11.8, 12.4 |
+
+- No map holds more monsters than before at any party size (`crowd` 1.02, 1.19 and 0.99).
+- The pool is a shape of its own, kind `oasis`: solid to walkers, like the old one, and it keeps its painted colours. Sand
+  worms, moles and the Sand Wyrm never burrow at someone across it or across rock (`clearWay` in `pickMove`).
+- The middle of The Desert 3 is open: 5.6 units or more from where the Sand Wyrm wakes to any rock. The swirl there is paint.
+- The ripples, salt pans, cracked clay and the ring of stones round the sinkhole are paint too. Nothing that looks like a
+  dune stands on open ground.
+- The light draws no mesas, dunes or oasis of its own any more, and keeps most of the painting's colours. The Desert 3
+  keeps its violet dusk.

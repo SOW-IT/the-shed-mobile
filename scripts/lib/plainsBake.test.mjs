@@ -35,7 +35,6 @@ test.each(mountainAndRuinsPoses)("%s keeps the original size and silhouette", (p
 
 test.each([
   "beach1", "beach2",
-  "desert1", "desert2", "desert3",
 ])("%s spreads ground details across clear, walkable sites", (map) => {
   const field = PLAINS[map];
   const fire = HEALING_SPOTS.find((spot) => spot.place === map);

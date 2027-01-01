@@ -184,74 +184,12 @@ export function installTrailArt() {
       line("#727547", 4, "M-58 5 q6 15 17 2 t22 11 M18 -4 q13 4 19 -13");
       place(43, 12, 0.1, 0.55, 0.56, shells);
     };
-    const dune = () => {
-      fill("#b4523891", "M-98 22 Q-45 -18 7 -14 Q66 -10 93 -31 Q71 -2 25 3 T-98 22");
-      line("#fff0b7ea", 8, "M-90 15 Q-41 -17 7 -14 T88 -30");
-      for (let i = 0; i < 4; i++) {
-        place(-21 + i * 7, 17 + 6 * i, -0.14, 1 - i * 0.15, 1, () => {
-          line("#a45a3d92", 4, "M-38 4 Q-13 -3 12 0 T60 -4");
-        });
-      }
-    };
-    const clay = () => {
-      // Branching fissures taper into the sand without enclosing a shape.
-      c.rotate(rand() * 2.5 - 1.25);
-      let a = -76;
-      let b = rand() * 20;
-      for (let i = 0; i < 7; i++) {
-        const u = a + 12 + rand() * 17;
-        const v = b * 0.6 + rand() * 39 - 20;
-        let path = `M${a} ${b} L${u} ${v}`;
-        if (rand() < 0.46) {
-          const d = (rand() > 0.5 ? 1 : -1) * (11 + rand() * 19);
-          path += ` l${rand() * 22 - 15} ${d} l${rand() * 22 - 11} ${d * 0.52}`;
-        }
-        place(-1, -2, 0, 1, 1, () => line("#ffe3a49c", 3, path));
-        line("#904630ba", 4 - Math.abs(i - 3) * 0.84, path);
-        a = u;
-        b = v;
-      }
-    };
-    const rubble = () => {
-      const count = 4 + rand() * 4;
-      for (let i = 0; i < count; i++) {
-        const size = i ? 0.22 + rand() * 0.6 : 1.3;
-        place(i ? rand() * 118 - 59 : -7, rand() * 41 - 22, rand() * 1.6 - 0.8, size, size, () => {
-          fill("#ae6445", "M-23 6 L-17 -10 13 -13 20 -6 14 8 -6 11Z");
-          fill("#efb979", "M-22 4 L-17 -10 13 -13 16 -6 4 -3 -5 4Z");
-          line("#ffdd98", 3, "M-18 -6 L-13 -10 8 -12");
-        });
-      }
-      fill("#ecc27edd", "M-79 9 Q-42 -8 0 4 T80 -3 L61 17 -57 14Z");
-    };
-    const mesa = (width, height) => {
-      c.fillStyle = wash(height, "#fcce82", "#ca7046", "#95454a");
-      c.fillRect(0, 0, width, height);
-      for (let a = -13; a < width + 20; a += 36 + rand() * 24) {
-        place(a, height, 0, 1, height / 180, () => {
-          fill("#7d354085", "M-34 -180 L13 -180 32 -66 13 -52 34 0 -21 0 -11 -47 -22 -53Z");
-          fill("#ed995a", "M-37 -157 L-20 -175 3 -128 -14 -70 -32 -63Z");
-          fill("#b44f36", "M-27 -61 L-7 -59 1 -14 -29 -9Z");
-        });
-      }
-      for (let j = 0; j < height; j += 39) {
-        for (let a = (j % 2 ? -30 : 0); a < width; a += 58) {
-          place(a, j, 0, 1, 1, () => {
-            if (j > 0 && rand() < 0.5) return;
-            fill("#9445318c", "M-3 1 H58 L53 22 49 31 6 34Z");
-            fill("#d98b4c", "M1 0 H54 L52 17 45 25 2 29Z");
-            fill("#ffda89", "M0 0 H56 L40 7 12 5 2 21Z");
-          });
-        }
-      }
-    };
     c.save();
     const motifs = {
       forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
-      desert: [dune, clay, dune, rubble, clay],
     }[region];
-    // Break the alignment between the terraces or dunes and the rows of clearings.
+    // Break the alignment between the terraces and the rows of clearings.
     const order = sites.map((_, i) => motifs[i % motifs.length]);
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -261,10 +199,6 @@ export function installTrailArt() {
       const scale = unit * site.size / 60;
       place(x(site.x), y(site.z), site.angle, scale, deep * site.size / 60, () => {
         c.globalAlpha = 0.76 + rand() * 0.14;
-        if (region === "desert") {
-          c.globalAlpha = 0.96;
-          c.scale(0.8 + 0.4 * rand(), 0.8 + 0.6 * rand());
-        }
         if (region === "forest") {
           c.rotate(rand() * 1.9 - 0.95);
           const size = 0.59 + rand() * 0.51;
@@ -289,19 +223,7 @@ export function installTrailArt() {
       if (round) c.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
       else c.rect(0, 0, width, height);
       c.clip();
-      if (region === "forest") forestWall(width, height, round);
-      else if (!round) mesa(width, height);
-      else {
-        // A shallow turquoise shelf and glints within the original oasis.
-        c.fillStyle = wash(height, "#3a7779", "#4eaba8", "#88cabe");
-        c.fillRect(0, 0, width, height);
-        for (let i = 0; i < 24; i++) oval(rand() * width, rand() * height, rand() * 28 + 4, 2, "#fffcc990");
-        c.lineWidth = 16;
-        c.strokeStyle = "#c89257";
-        c.beginPath();
-        c.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, 2 * Math.PI);
-        c.stroke();
-      }
+      forestWall(width, height, round);
       c.restore();
     }
     c.restore();

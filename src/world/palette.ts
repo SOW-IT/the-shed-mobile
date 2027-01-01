@@ -925,7 +925,7 @@ export const plains = {
   skySpot: "#8FB8F0",
   terracesSpot: "#E58BAE",
   cloudEdge: "#DFE7F9",
-  plainsEdges: { plains1: "#9BBA57", plains2: "#849F4D", plains3: "#827425", forest1: "#285835", forest2: "#407541", forest3: "#2A5E30", beach1: "#4EC4CA", beach2: "#3F8199", highlands1: "#798670", highlands2: "#737F71", highlands3: "#93896E", ruins1: "#604E35", ruins2: "#5C4738", ruins3: "#664736", outpost: "#25202D", mountains1: "#A3ACBD", mountains2: "#455682", mountains3: "#2B416A" },
+  plainsEdges: { plains1: "#9BBA57", plains2: "#849F4D", plains3: "#827425", forest1: "#285835", forest2: "#407541", forest3: "#2A5E30", beach1: "#4EC4CA", beach2: "#3F8199", highlands1: "#798670", highlands2: "#737F71", highlands3: "#93896E", ruins1: "#604E35", ruins2: "#5C4738", ruins3: "#664736", outpost: "#25202D", mountains1: "#A3ACBD", mountains2: "#455682", mountains3: "#2B416A", desert1: "#B15928", desert2: "#83381E", desert3: "#611E3F" },
   templeEdge: "#698E8E",
   cellarEdge: "#8A6A54",
   quarryEdge: "#3F4660",

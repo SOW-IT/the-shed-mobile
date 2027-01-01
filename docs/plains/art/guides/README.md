@@ -471,109 +471,64 @@ attempt whose walls were in the wrong place. Three things to know:
 > Edit the first picture and change only what is listed. Everything else, above all every line where cliff or snow lip meets the open ground, the landmark, the road, the colours and the framing, stays exactly as it is, in the same place to the pixel. Nothing new may stand on the open ground.
 > Change only the surfaces of the cliffs and mountains outside the open ground. They are still made of ruled upright rectangles and flat panels: repaint those surfaces, inside their own silhouettes, in the finish of the second picture. Dark slate becomes broken natural rock with slanting cracks, ledges and facets and soft light from the upper left; turquoise becomes flowing glacier ice with slanting flutes, deep blue clefts and pale highlights. Each cliff keeps its exact height, its foot line and its snow lip. The snow blankets on the mountains get soft blue shadows underneath. No parallel vertical lines left anywhere.
 
-## Stand-ins still to paint
+### The Desert, on curves (1 Jan 2027)
 
-The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So
-these fields are stand-ins drawn from their layouts by `node scripts/plains-field-standins.mjs <map>`
-(`scripts/lib/plainsFieldStandIn.mjs`), each where its blocks are, in the flat banded style of the fields they
-replaced. Paint each over its guide with the prompt below, cut it to the guide's size, and take it off this list.
-The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
+The canvas is a richer guide than `<map>.png`: layered sandstone cliffs drawn band by band along the outline, a crowd of
+flat-topped mesas outside it, soft drifts and grain in the sand, and the salt pans, cracked clay, ripples and landmark
+where they go. Each map is one picture with filler below (The Desert 3 has a strip of it on the right). Four things to
+know:
 
-- The Mountains 1 (`field-mountains-1.jpg`)
-- The Mountains 2 (`field-mountains-2.jpg`)
-- The Mountains 3 (`field-mountains-3.jpg`)
-- The Desert 1 (`field-desert-1.jpg`)
-- The Desert 2 (`field-desert-2.jpg`)
-- The Desert 3 (`field-desert-3.jpg`)
+- What the canvas draws is what comes back. Round flat tops came back as pancakes; uneven tops with cracks, pits and
+  chipped edges came back as mesas.
+- The palms on the oasis island and the arch came out best in early pictures. Each was cut out and put into the next
+  canvas.
+- Told that the land outside is "a maze of mesas and rock stacks", two pictures in four put rocks on the sand or turned
+  the mesas to sand. "Every one of them stays, and the open sand stays EMPTY" held.
+- The Desert 3's skull grew a horn and a sand heap past the line. That strip of ground was put back from the canvas by a
+  script, and the sunset was dimmed a little so the vulture's red ring still shows on it.
 
+#### Every map
 
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
+> Paint over this flat guide and turn it into a finished game field for a cute 2D hunting game, seen from above at a tilt. It is a tracing job: keep EXACTLY its composition. Every border between two things in the guide must be in the same place in the painting, to the pixel. Nothing may move, grow, shrink, straighten or be added to the silhouette.
+> Style: soft hand-painted storybook cartoon, clean shapes with thin dark outlines on the solid things, rich gentle shading, the same brush as the reference picture field-plains-2.jpg (copy its look, not its layout). The place is a sandstone desert, <hour>.
+> What each thing in the guide is:
+> <what>
+> - the curved banded cliffs all the way round the open ground, with the pale rim on top: sheer walls of layered sandstone, worn by wind, in uneven bands of rust red, burnt orange, ochre and a thin cream band here and there, with vertical cracks, shallow hollows, little ledges and crumbled bits at the foot inside the cliff's own shape. Above the open ground you see the cliff's tall face, sunlit folds and shaded hollows, with a narrow soft brown shade at its foot that melts into the sand, never a hard-edged band; below the open ground you look at the pale sunlit rim at the edge of the rock, and the face drops away out of sight. The line where rock meets sand is exactly where it is in the guide.
+> - everything OUTSIDE the cliffs, at the left, right, top and the whole bottom of the picture, the crowd of flat-topped layered stones over dark red gaps: a maze of sandstone mesas and buttes with flat weathered tops and steep layered sides, deep dark shaded clefts between them. Same places and sizes as in the guide: every one of them stays, none may turn into sand, and none is ever added on the sand inside the cliffs. Paint real rock: rough chipped edges, cracks, pits, wind-carved grooves, soft sunlight on the tops, cool violet shade in the clefts, now and then a tiny dry shrub. No smooth pancake look, no sand dunes and never a flat walkable floor there: nobody can walk on them. They reach right to the horizon line, the corners and the bottom edge.
+> - the plain sand inside the cliffs: soft wind-blown desert sand, the open ground people walk on, in gentle irregular patches of lighter and deeper sand that melt into each other, with a fine hand-painted grain and soft warm brushwork, never one flat colour and never a blurred box. No stripes across the whole ground.
+> - the short thin wavy lines in the sand: small low wind ripples, flat on the ground, only where the guide has them. Never a dune, never a heap with a bright crest or a dark side.
+> - wider darker band in the sand: a worn caravan track of trodden sand with soft edges and a few faint footprints.
+> <terrain>
+> Keep the open ground calm: details are small, flat and low, at the sides, since characters stand on it. The open sand in the middle stays EMPTY, exactly as in the guide. Inside the cliffs nothing stands up off the ground apart from what is named above: no cactus, tree, bush, rock, post, people, animals or signs on the sand or the track, because the game draws its own. No text, no writing, no border, no frame.
 
-### The Mountains 1, The Pass Road
+#### The Desert 1, The Oasis
 
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-mountains-1.jpg: cool grey-green grass in bands with a few small pale flowers and grey stones, a dusty pinkish-grey road with a darker edge, grey-green hills with snowy peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> blue sky meets the ground, the road exactly where the cream band zigzags from the left edge across each ledge to the bottom gate, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
-> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
-> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
-> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
-> deep snow.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
+> The place is a sandstone desert, on a bright hot clear morning, with warm light from the upper left.
+>
+> - the strip along the top: a clear blue morning sky, pale near the horizon, distant rose sandstone mesas and smooth far dunes, ending at the same straight horizon line.
+> - the pool in the left half with the palms: the OASIS, the landmark of the place, lush and inviting. Clear turquoise and green water, darker in the middle, pale and bright along its edge, with soft ripples, sun glints, a few lily pads with pink flowers and clumps of tall green reeds and bulrushes standing in the water by the shore. In it a small sandy green island with three leaning date palms with big feathery crowns. The pool, the island, the palms and the reeds keep exactly their place, size and outline: the crowns stay inside the pool.
+> - the green ring round the pool: fresh short grass and little water plants that thin out into the sand, flat and low: people walk on it.
+> - white shape with a net of thin lines: a dry salt pan, a thin flat crust of pale salt cracked into uneven plates, level with the sand, its edge crumbling softly into it.
+> - orange shape with a net of thin lines: a patch of sun-baked cracked clay, flat and level with the sand, edges crumbling softly into it.
 
-### The Mountains 2, The Horseshoe
+#### The Desert 2, The Canyon
 
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-mountains-2.jpg: pale grey-green grass in bands, thinly snowed, a few grey stones, a pale grey road with a darker edge, grey snowy peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> blue sky meets the ground, the road exactly where the cream band comes down from the top left gate, round under the block and back up to the top right gate, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
-> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
-> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
-> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
-> deep snow.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
+> The place is a sandstone desert, in the hot golden light of early afternoon, with warm light from the upper left.
+>
+> - the strip along the top: a pale turquoise afternoon sky turning cream near the horizon, distant rose sandstone mesas and smooth far dunes, ending at the same straight horizon line.
+> - the tall banded ring of rock in the middle at the top, with a hole in it: painted already, keep it as it is and only clean its edge against the sky: a giant natural sandstone ARCH, the landmark of the place, carved by the wind out of the mesa, taller than the horizon. Thick uneven layers of rust red, orange and cream stone, deep cracks, a worn rounded inner edge, sunlight on its left shoulder and cool violet shade inside its right leg. Through the hole you see pale sky and far dunes above, and below them a deep shaded rocky hollow full of fallen blocks, never sand: nobody can walk under it. Same place, same size, same outline as in the guide.
+> - the round dark patch at the bottom right, where the track ends, with a few stones about it: a shallow sunken hollow of darker sand that the sand trickles into from all sides, with fine rings and a few cracks. It is flat enough to stand on: no black hole.
+> - white shape with a net of thin lines: a dry salt pan, a thin flat crust of pale salt cracked into uneven plates, level with the sand, its edge crumbling softly into it.
+> - orange shape with a net of thin lines: a patch of sun-baked cracked clay, flat and level with the sand, edges crumbling softly into it.
 
-### The Mountains 3, The Summit Shelf
+#### The Desert 3, The Sink
 
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-mountains-3.jpg: snowy pale grey-white ground in bands, a few grey stones and frosted tufts, a packed white snow road with a blue-grey edge, tall snowy blue-grey peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> blue sky meets the ground, the roads exactly where the cream bands run up the left side from the bottom edge to the top edge and across from the left edge through the gap between the two blocks onto the open ground, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
-> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
-> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
-> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
-> deep snow.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
+> The place is a sandstone desert, at dusk just after sunset, in violet, plum and dusty rose, with a last warm peach glow from the upper left.
+>
+> - the strip along the top: a dusk sky from deep violet through rose to a warm orange glow at the horizon, a few faint stars, dark violet far mesas and dunes, ending at the same straight horizon line.
+> - the huge skull with the ribs and spine at the right, lying in the rock: the bones of an ancient giant desert WYRM, the landmark of the place, half buried in the mesa with its jaws open toward the sand. Old weathered ivory bone with cracks, chips and soft mauve shade, a deep dark eye socket, long curved fangs, two swept back horns, thick vertebrae with spikes, and curved ribs sinking into the rock. A little sand has gathered in its jaw. Same place, same size, same outline as in the guide.
+> - the faint swirl in the middle of the sand: the SINK, where the sand slowly turns and sinks. Broad soft spiral furrows, flat on the ground and low, the same dusk sand colour a little darker toward the middle. People walk over it: no hole, no pit, no dune and no dark rim.
+> - pale rose shape with a net of thin lines: a dry salt pan, a thin flat crust of pale salt cracked into uneven plates, level with the sand, its edge crumbling softly into it.
+> - dark red shape with a net of thin lines: a patch of sun-baked cracked clay in dusk light, flat and level with the sand, edges crumbling softly into it.
 
-### The Desert 1, The Oasis
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-desert-1.jpg: pale golden sand in broad wavy bands, a few small stones and dry tufts, a darker sandy road with a thin dark edge, soft golden dunes behind the horizon under a pale blue sky. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> sky meets the ground, the roads exactly where the cream bands run up from the bottom gate, on to the right edge, and across to the blue oval, and an oasis exactly filling the blue oval: clear
-> blue water with a rim of pale stones and a little green at its edge, nothing standing up out of it. Apart from the oasis, paint nothing that stands up off the ground (no trees, cacti, posts, big
-> boulders, people, animals): the game draws its own cacti and palms.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Desert 2, The Canyon
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-desert-2.jpg: warm golden sand in broad wavy bands, a few small stones and dry tufts, a darker sandy road with a thin dark edge, golden dunes behind the horizon under a hazy sky. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> sky meets the ground, the roads exactly where the cream bands run from the left edge between the two blocks to the right edge, with a fork down to the bottom gate, and a sandstone mesa exactly filling each brown block: banded red-orange
-> rock in flat ledges and cracks, seen from above at the game's tilt, with a lighter flat top along its upper edge and
-> rubble at its foot, filling the block to the picture's edges. Apart from the mesas, paint nothing that stands up off the ground (no trees, cacti, posts, big
-> boulders, people, animals): the game draws its own cacti and palms.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
-
-### The Desert 3, The Sink
-
-> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
-> of docs/plains/art/field-desert-3.jpg: deep orange sand in broad wavy bands, a few small stones and dry tufts, a darker orange road with a thin dark edge, orange dunes behind the horizon under a dusky sky. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
-> sky meets the ground, the roads exactly where the cream bands run in from the left edge and round the ring in the middle, and a sandstone mesa exactly filling each brown block: banded red-orange
-> rock in flat ledges and cracks, seen from above at the game's tilt, with a lighter flat top along its upper edge and
-> rubble at its foot, filling the block to the picture's edges. Apart from the mesas, paint nothing that stands up off the ground (no trees, cacti, posts, big
-> boulders, people, animals): the game draws its own cacti and palms.
-> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
-> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
-> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
-> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
-> the canvas and the two reference pictures first. Do not edit any other file.
+The Desert 3's cliffs are "plum, wine red, dusty rose and a thin peach band", its sand "dusty rose".
