@@ -4996,3 +4996,43 @@ The first area on curved ground. Each map is one `outline` of hedge bank and one
 - The guide paints the outline first, so a shape that leans on it shows whole. On a curved map the light keeps the
   colours of painted flowers, leaves, brooks and landmarks (`keepPetals` in `scripts/lib/groundArt.mjs`): under the
   meadow's light they turned grey. Painted hedges bring their own shade, so only landmarks can take the bake's.
+
+## The last six levels, and quests that climb every map (1 Jan 2027, `feat/plains-six-levels`)
+
+Daniel decided the six levels still without a monster get one we already have. With near-level spawning (the section
+before) a map no longer holds every kind at once, so a sixth kind needs no more places.
+
+| Map | Lv. | Gains | From |
+| --- | --- | --- | --- |
+| The Desert 1 | 47-52 | Glow-worm 49 | The Caverns 1 and 2 |
+| The Desert 2 | 52-57 | Glowcap 54 | The Caverns 2, up the sinkhole |
+| The Desert 3 | 57-62 | Cave wisp 61 | The Caverns 4 |
+| The Caverns 2 | 50-55 | Cave slug 55 | The Caverns 3 |
+| The Caverns 3 | 55-60 | Vulture 57 | The Desert 2 and 3 |
+| The Caverns 4 | 60-65 | Dust devil 62 | The Desert 3 |
+
+- **Every level from 9 to 75 now has an ordinary monster on every hunting map whose band holds it**
+  (`plainsNewMonsters.test.ts`).
+- **The glow-worm and older apps**: it got its move in 2.17.224, and The Desert 1's round is older, so an app from before
+  2.17.224 no longer sees glow-worms at all (`KNOWN_SINCE`), instead of raising the round and turning today's apps away.
+  Those apps can't reach The Caverns anyway. A map whose kinds an app can see none of still fills for it
+  (`foughtHere`).
+- **Shared moves**: the glowcap (barrage) now shares The Desert 2 with the vulture, and the dust devil (lunge) The Caverns
+  4 with the spiderling; `plainsNewMonsters.test.ts` lists both as moved in.
+- **Quests**: each of the six maps' chains is split again by what a lone player with that quest taken meets at its level
+  (its kinds keep their places), two or three kinds a quest, climbing. Totals, coins and EXP are unchanged. A save from
+  before #1294 converts through `QUEST_GOALS_BEFORE`, later ones through their saved goal. Solo, every quest on these
+  maps is now quicker than on `main`.
+- **Quests climb on every map**: the first quest asks for the map's lowest-level monster, the last ordinary one for its
+  highest, and none steps back down (`plainsMapRules.test.ts`). Every map on `main` already did; the six keep it.
+- **Eleven quests re-split** (same totals, same kinds, level order kept) where the spawn rule alone left them more than
+  15% slower solo on the pacing model, mostly small maps where each quest kind's two places take most of the room:
+  The dark woods 11 squirrels, 10 blue slimes, 27 ribboned pigs to 8, 16, 24; The hills are alive 11 deer, 10 bagpipes,
+  27 boars to 8, 16, 24; Fox trot 18 snow foxes, 6 snowmen, 6 yetis to 10, 10, 10; Stepping stones 9 stone golems,
+  3 blossom hares, 3 stray kites to 7, 4, 4; No strings attached 7, 17, 6 to 8, 13, 9; Hare today 11, 10, 27 to
+  13, 14, 21; Praying for rain 7 tile geckos, 17 dangos, 6 petal mantises to 5, 20, 5; Festival night 11, 10, 27 to
+  8, 16, 24; Counting sheep 9 cloud lambs, 4 sky snails, 3 sky rays to 4, 7, 5; Head in the clouds 7, 17, 6 to 7, 14,
+  9; Silver lining 9, 9, 22 to 10, 12, 18. Saves from before #1294 convert through `QUEST_GOALS_BEFORE`, where all
+  eleven already are, and later ones through their saved goal. Across every hunting map's 123 quests none is now more
+  than 15% slower solo than on `main`.
+- **Light**: lit bodies `desert-glow-worm`, `desert-glowcap` and `desert3-cave-wisp`. The Caverns aren't painted.

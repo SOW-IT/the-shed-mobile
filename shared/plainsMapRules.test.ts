@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questCount, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, HUNTING_MAPS, isBossKind, isMiniKind, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questCount, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap, type QuestId } from "./plains";
 
 const T0 = 50_000;
 
@@ -46,4 +46,22 @@ describe("every map", () => {
     const saved = { level: PLAINS[map].recommended[0], exp: 0, credit: 30, creditAt: T0, batch: 0 };
     expect(acceptClaim(map, saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * Math.max(MONSTERS[boss].exp, expBefore));
   });
+});
+
+test("on every map the quests start on its lowest-level monster and end on its highest, never stepping back down (Daniel, 1 Jan 2027: \"the quests should start from the lowest level of that map, and end on the highest level monsters\")", () => {
+  for (const map of HUNTING_MAPS) {
+    const levels = [...new Set(PLAINS[map].monsters)].map((kind) => MONSTERS[kind].level);
+    const [lowest, highest] = [Math.min(...levels), Math.max(...levels)];
+    const ordinary = questsOn(map).filter((id) => questTargets(id).every(([kind]) => !isBossKind(kind) && !isMiniKind(kind)));
+    const spans = ordinary.map((id) => questTargets(id).map(([kind]) => MONSTERS[kind].level)).map((quest) => [Math.min(...quest), Math.max(...quest)] as const);
+    expect(spans[0][0], `${map} first`).toBe(lowest);
+    expect(spans[spans.length - 1][1], `${map} last`).toBe(highest);
+    spans.forEach(([low, high], i) => {
+      if (i === 0) return;
+      expect(low, `${map} quest ${i + 1}`).toBeGreaterThanOrEqual(spans[i - 1][0]);
+      expect(high, `${map} quest ${i + 1}`).toBeGreaterThanOrEqual(spans[i - 1][1]);
+    });
+    expect(questsOn(map).slice(0, ordinary.length), map).toEqual(ordinary);
+    expect(levelToEnter(map), map).toBeLessThanOrEqual(PLAINS[map].recommended[0]);
+  }
 });

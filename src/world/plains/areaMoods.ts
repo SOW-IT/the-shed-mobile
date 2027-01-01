@@ -185,6 +185,8 @@ const DESERT_MONSTERS: MapMood["monsters"] = {
   antlion: { body: require("../../../assets/images/plains/mood/desert-antlion-body.webp") as ImageSourcePropType },
   "pale-newt": { body: require("../../../assets/images/plains/mood/desert-pale-newt-body.webp") as ImageSourcePropType },
   "crystal-crab": { body: require("../../../assets/images/plains/mood/desert-crystal-crab-body.webp") as ImageSourcePropType },
+  "glow-worm": { body: require("../../../assets/images/plains/mood/desert-glow-worm-body.webp") as ImageSourcePropType },
+  glowcap: { body: require("../../../assets/images/plains/mood/desert-glowcap-body.webp") as ImageSourcePropType },
 };
 
 const DESERT_DUSK: Look = {
@@ -210,6 +212,7 @@ const DESERT_DUSK_MONSTERS: MapMood["monsters"] = {
   "boulder-bug": { body: require("../../../assets/images/plains/mood/desert3-boulder-bug-body.webp") as ImageSourcePropType },
   "quartz-tortoise": { body: require("../../../assets/images/plains/mood/desert3-quartz-tortoise-body.webp") as ImageSourcePropType },
   pangolin: { body: require("../../../assets/images/plains/mood/desert3-pangolin-body.webp") as ImageSourcePropType },
+  "cave-wisp": { body: require("../../../assets/images/plains/mood/desert3-cave-wisp-body.webp") as ImageSourcePropType },
 };
 
 const OUTPOST: Look = {
