@@ -1,3 +1,4 @@
+import "../../../test/openMeadow";
 import { expect, test } from "vitest";
 import { STEP_MS } from "../../../shared/plains";
 import { PlainsRoom, type Profile, type ServerMessage } from "../../../shared/plainsRoom";

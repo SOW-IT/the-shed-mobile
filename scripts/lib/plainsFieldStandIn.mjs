@@ -3,6 +3,7 @@
 // room's block is, in the flat banded style of the fields it replaces. Repaint it over the guide with agy
 // (docs/plains/art/guides/README.md) and the stand-in goes.
 import { clippedTo } from "./curveShape.mjs";
+import { outlineFirst } from "./drawnMap.mjs";
 import { fieldPlan, PATH_WIDE, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
 
 const n = (value) => Math.round(value * 10) / 10;
@@ -280,7 +281,7 @@ export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
     if (kind === "mesa") return mesa(b, px, py, look, random);
     throw new Error(`${drawing.id}: no stand-in for a ${kind} block`);
   };
-  blocks.forEach((b, i) => parts.push(clippedTo(b, px, py, paintBlock(coverOf(b, kinds[i]), kinds[i]), `stroke="${look.ink}" stroke-width="3" stroke-linejoin="round"`)));
+  for (const { block, kind } of outlineFirst(blocks, kinds)) parts.push(clippedTo(block, px, py, paintBlock(coverOf(block, kind), kind), `stroke="${look.ink}" stroke-width="3" stroke-linejoin="round"`));
   // The Beach 2's plank bridge: the gap between its two inlet blocks, carrying the track across.
   if (kinds.filter((k) => k === "water").length === 2 && blocks.every((b) => b.shape === "box")) {
     const [top, bottom] = blocks;

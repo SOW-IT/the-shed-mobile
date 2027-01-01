@@ -2,6 +2,7 @@
 // upgrades"): Triple Stab and Backstab from Twin Stab, Shadow Step and Smoke
 // Bomb from Dodge, Blade Storm and Dagger Volley from Fan of Knives. The tree,
 // choosing and saving are in plainsUpgrades.test.ts.
+import "../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, isCrit, jobSkillRoll, newField, newFighter, setRewind, steer, STEP_MS, swordRoll, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {

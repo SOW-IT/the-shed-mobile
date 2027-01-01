@@ -1,3 +1,4 @@
+import "../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import { acceptClaim, addFighter, advance, expToNext, HIT_AT_MS, matesIn, MONSTERS, newField, newFighter, NOTHING_PENDING, pendingAfter, PLAINS, setParty, STEP_MS, type Claim, type Field, type FieldEvent, type Monster } from "./plains";
 import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "./plainsParty";

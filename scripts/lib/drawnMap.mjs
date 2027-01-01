@@ -1,5 +1,7 @@
 export const kindsOf = (drawing) => [...drawing.blocks, ...drawing.ovals.filter((o) => o.kind !== "snow"), ...(drawing.curves ?? []), ...(drawing.outline ? [drawing.outline] : [])].map((shape) => shape.kind);
 
+export const outlineFirst = (blocks, kinds) => blocks.map((block, i) => ({ block, kind: kinds[i] })).sort((a, b) => Number(b.block.shape === "outline") - Number(a.block.shape === "outline"));
+
 export const layoutOf = (drawing, drawnLayout) =>
   drawnLayout({
     round: 1,

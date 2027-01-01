@@ -1,3 +1,4 @@
+import "../../../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, arrivalSpot, blinkEnd, edgesOf, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, pushEnd, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap, streamStep } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
