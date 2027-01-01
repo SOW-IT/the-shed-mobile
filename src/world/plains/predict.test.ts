@@ -317,6 +317,14 @@ describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along ea
 });
 
 describe("a small correction melts away under your feet", () => {
+  test("a correction beside a trunk that isn't in its way goes straight to the room's spot, at the usual pace", () => {
+    const [tree] = PLAINS.plains1.trees;
+    const own: Own = { ...startOwn(fighter({ x: tree.x - 0.1, z: tree.z + 0.5 }), 0), fix: { x: 0.2, z: 0 } };
+    const next = moveOwn(own, { map: "plains1", stick: null, walkTo: null, swinging: false }, 16);
+    expect(next.z).toBe(own.z);
+    expect(next.x - own.x).toBeCloseTo(0.5 * 0.016, 9);
+  });
+
   test("standing still, 0.3 off is put right at a gentle pace, not in one tug", () => {
     let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 0.3, z: 0 } };
     const steps: number[] = [];
