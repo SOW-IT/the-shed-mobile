@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.441] - 2027-01-02
+
+### Fixed
+- **Your character no longer goes missing when you enter a map.** On iPhone, you could arrive in The Plains as only a shadow
+  on the ground, until you went through another gate. In The Caverns the circle of light you carry could vanish the same way.
+
 ## [2.17.440] - 2027-01-02
 
 ### Changed
