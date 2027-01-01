@@ -1088,7 +1088,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} map={map} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING ? mapMood : null} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} map={map} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onAccepted={relearn} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING ? mapMood : null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (
@@ -1124,7 +1124,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </ShopArea.Provider>
       ) : null}
       {leadsTo ? <TempleRun dungeon={leadsTo} entering={leaving} onEnter={() => through(leadsTo)} /> : null}
-      {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onAccepted={relearn} onClose={() => setQuestsOpen(null)} /> : null}
       {reactionsOpen && onReact ? (
         <ReactionsCard
           top={14 + insets.top + 44 + 8}
@@ -2282,6 +2282,7 @@ const PlainsQuestCard = ({
   maps,
   unsavedKills,
   onClaim,
+  onAccepted,
   onClose,
 }: {
   frames: Frames<FieldView>;
@@ -2289,15 +2290,16 @@ const PlainsQuestCard = ({
   maps: readonly PlainsMap[] | null;
   unsavedKills: KillCount["unsavedBy"];
   onClaim: (quest: QuestId) => Promise<boolean>;
+  onAccepted: () => void;
   onClose: () => void;
 }) => {
   const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
-  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
+  return <QuestCard intro={false} maps={maps} unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onAccepted={onAccepted} onClose={onClose} />;
 };
 
-const PlainsQuestsTab = ({ frames, map, unsavedKills, onClaim, onClose }: { frames: Frames<FieldView>; map: PlainsMap; unsavedKills: KillCount["unsavedBy"]; onClaim: (quest: QuestId) => Promise<boolean>; onClose: () => void }) => {
+const PlainsQuestsTab = ({ frames, map, unsavedKills, onClaim, onAccepted, onClose }: { frames: Frames<FieldView>; map: PlainsMap; unsavedKills: KillCount["unsavedBy"]; onClaim: (quest: QuestId) => Promise<boolean>; onAccepted: () => void; onClose: () => void }) => {
   const nearSign = useFrame(frames, (view) => view !== null && !view.me.dead && atSignpost(map, view.me));
-  return <QuestsTab unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onClose={onClose} />;
+  return <QuestsTab unsavedKills={unsavedKills} acceptIn={map} atSignpost={nearSign} onClaim={onClaim} onAccepted={onAccepted} onClose={onClose} />;
 };
 
 /** How far a snail fades while the room is quiet: still there, plainly not live. */

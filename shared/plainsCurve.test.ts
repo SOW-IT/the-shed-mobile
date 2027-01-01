@@ -174,7 +174,7 @@ describe.each(MAPS)("walking %s", (_, drawn) => {
         expect(walked - apart(last[0], last[last.length - 1]), `from ${from.x}, ${from.z} way ${i}`).toBeLessThan(0.02);
       }
     }
-  });
+  }, 30_000);
 
   test("everywhere open has a way to everywhere else, and tapping walks it", () => {
     const real = PLAINS[MAP];

@@ -1,25 +1,17 @@
 import { describe, expect, test } from "vitest";
 import {
-  addFighter,
   gaitLift,
   gaitPace,
   gaitTilt,
-  monstersFor,
   MONSTERS,
-  newField,
-  newFighter,
   PLAINS,
   questsOn,
   QUEST_GOALS_BEFORE,
   QUESTS,
-  sharesHere,
-  unseenBy,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 
-const T0 = 1_000_000;
-const OLD = "2.17.348";
 
 describe("a monster for Lv. 22, 25 and 27", () => {
   test("The Highlands 2 has a monster at 21, 22, 23 and 24, and The Highlands 3 at 24 to 27", () => {
@@ -73,39 +65,4 @@ describe("the quests of The Highlands 2 and 3", () => {
   });
 });
 
-describe("how many there are", () => {
-  const sharesFor = (map: PlainsMap, levels: readonly number[], older = 0) => {
-    const field = newField(map, T0, 7);
-    levels.forEach((level, i) => addFighter(field, Object.assign(newFighter(`p${i}`, { level, exp: 0 }, PLAINS[map].start, T0), i < older ? { unseen: unseenBy(OLD, true, true, 3) } : {})));
-    return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
-  };
-  const here = ["highlands2", "highlands3"] as const;
 
-  test.each([
-    ["highlands2", 11, { boar: 5, thistle: 2, hawk: 2, wildcat: 2 }, { boar: 2, thistle: 2, hawk: 2, wildcat: 5 }],
-    ["highlands3", 11, { wildcat: 5, haggis: 2, bull: 2, cairn: 2 }, { wildcat: 2, haggis: 2, bull: 2, cairn: 5 }],
-  ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
-    expect(monstersFor(map, 1)).toBe(count);
-    expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
-    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(high);
-  });
-
-  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
-    expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [11, 11, 14, 16, 19, 21, 21],
-      [11, 12, 15, 17, 19, 21, 21],
-    ]);
-    expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
-      { boar: 5, thistle: 2, hawk: 2, wildcat: 2 },
-      { boar: 8, thistle: 2, hawk: 2, wildcat: 2 },
-      { boar: 15, thistle: 2, hawk: 2, wildcat: 2 },
-    ]);
-  });
-
-  test("a phone from before alone gets the map's number of the kinds it knows", () => {
-    expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { boar: 9, hawk: 2 },
-      { bull: 11 },
-    ]);
-  });
-});

@@ -175,9 +175,9 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
 
 describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
   test.each([
-    ["desert1", [14, 14, 21, 24]],
-    ["desert2", [14, 14, 21, 24]],
-    ["desert3", [14, 14, 17, 24]],
+    ["desert1", [8, 12, 21, 24]],
+    ["desert2", [7, 12, 21, 24]],
+    ["desert3", [6, 10, 17, 24]],
   ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {
     expect([1, 2, 4, 7].map((people) => monstersFor(map, people))).toEqual(counts);
     for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.max(people === 1 ? (PLAINS[map].alone ?? 0) : 0, Math.ceil(monstersFor("plains1", people) * 1.55)));

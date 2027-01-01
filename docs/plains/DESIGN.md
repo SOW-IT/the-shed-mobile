@@ -4934,6 +4934,35 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Light**: lit bodies `forest-squirrel`, `ruins-ushabti`, `alpine-ptarmigan` and `snow-yak` (The Mountains 3's look
   has no prefix). Files: 8 (4 sheets, 4 lit bodies); the update estimate is 922 for iOS.
 
+## Near-level spawning (1 Jan 2027, `feat/plains-near-level-spawns`)
+
+Daniel: "Not every monster needs to be at the map at one time. It can just be the monsters that have the levels that are
+closest to, like within one level of the player that is currently in the map, and have most monsters spawn be of that
+level of the player. So it doesn't have to be that many monsters."
+
+- **What spawns** (`nearLevelShares`): each person there gets an equal part of the map's places. Of a part, 60% (rounded
+  up) is the kind at their level and the rest the kinds a level either side (`kindsNear`). With no kind at their level the
+  kinds a level either side share the part; with none within a level (below or above the map's band, or a gap) the
+  nearest kind or kinds take it all. A phone that can't see a kind is given the near kinds it can see.
+- **A quest's monsters stay in reach**: half of a person's part (rounded) goes to the kinds their unfinished quests on
+  the map still need, split by how many of each are left; the rest follows the rule above. Each such kind keeps at least 2
+  places, 1 each when there aren't twice as many places as such kinds. Without this, a quest kind a few levels off had
+  only its 2 places and solo quests ran up to 68% longer on the pacing model; with it, and 11 quests re-split in the
+  next PR, none is more than 15% slower than before. The room already holds each player's quests (from joining, saves
+  and claims) and works out what is left itself (`questWantsOn`, `Fighter.questWants`); nothing new is sent or saved.
+- **A quest taken at the signpost**: the app takes it straight from Convex, so the room would only hear of it with the
+  next save, which needs a kill at least a minute after the last one (`CHECKPOINT_MS`). Instead the room reads the
+  player's quests again when they step away from the signpost (`rereadQuests`), so its monsters start coming back at
+  once. Released apps need nothing new.
+- **How many** (`monstersFor`): by the map's ground and `crowd` and the people there, and never more than 14 alone. The
+  raise that fitted two of every kind and its spares is gone, so most maps hold fewer alone (The Plains 1 5, The Desert 1
+  8, The Cloudtop 1 8). No map holds more than before at any party size (`plainsSpawnKinds.test.ts` pins both). The Beach 1
+  and The Mountains 2 keep 5 and 6 alone (`alone`), so a monster is as near you there as on the first map.
+- **Nothing vanishes in front of anyone**: shares only decide what comes back after a kill, so the mix changes as monsters
+  are beaten. Someone joining is given their own places (`nearestFirst` puts the kinds near their level nearest them);
+  levelling up or leaving changes what comes back next. Only an empty map, when someone walks in, drops its unhurt
+  monsters that nobody is chasing and that aren't near the newcomer.
+- **Older apps** draw what the room sends; no app works out spawns. Bosses, minis, drain eels and dungeons are unchanged.
 ## Curved maps as built (1 Jan 2027, `feat/plains-map-shapes`)
 
 Daniel: "go through each map and update the map so it's not just rectangle walls but dynamic and make the maps not just
@@ -4978,7 +5007,8 @@ The sea is the wall: one `outline` of water round each map, and the white line o
 | The Beach 2 | 36 by 14 | A broad head, a sandbar that dips south, and an islet over a ford | An old ship aground in the cove | 27.5, 28.9 to the islet |
 
 - Both are deeper than before (10) with about the same ground to walk on, so the coves have room for a real bend.
-- No map holds more monsters than before at any party size, and a monster is as near you as the pace rule wants.
+- Neither holds more monsters than before with two people or more. Alone, The Beach 2 keeps 5 (`alone`) where its ground
+  gives 4, as The Beach 1 does, so a monster is as near you as the pace rule wants.
 - The ford is only painted: you walk over it at full speed. It has no foam line, because foam means the sea's edge.
 - Only the rock pool is a shape of its own. The arch and the wreck stand in the sea, a little in from its edge.
 - On a map whose outline is water the light keeps the sea's own colours, sand and all more than on grass, and puts

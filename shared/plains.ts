@@ -3842,6 +3842,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...LONG_SHORE.at(6.7, 4.4), quests: "beach1" },
     trees: fieldTrees("beach1", ["palm"], [[-13.35, 0.65], [-2.6, 1.95], [3.45, -4.5], [9.8, -4.3], [13.1, 0.35]]),
+    alone: 5,
     maxKillsPerMinute: 20,
   },
   beach2: {
@@ -3853,6 +3854,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "beach1", ...SANDBAR.at(0.8, 4.8), side: "W", title: "The Beach 1" }],
     signpost: { ...SANDBAR.at(4.2, 2.4), quests: "beach2" },
     trees: fieldTrees("beach2", ["palm"], [[-9.8, -4.4], [-3.1, 2.4], [7.6, -3.6], [12.2, -4.1], [11.4, 0.3]]),
+    alone: 5,
     maxKillsPerMinute: 20,
   },
   highlands1: {
@@ -3978,6 +3980,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     snowfall: 18,
     // Under the spur, where the road bends round: cutting the corner means wading.
     snow: snowPatches([[0, 6.2, 4, 1.4]]),
+    alone: 6,
     maxKillsPerMinute: 20,
   },
   mountains3: {
@@ -4494,6 +4497,7 @@ export type Fighter = {
   strideHeading?: number;
   /** (room only) Their phone is from before 19 Dec 2026 and draws only the fliers' old dives (`newFlierMove`). */
   flyersBefore?: true;
+  questWants?: Readonly<Partial<Record<MonsterKind, number>>>;
   level: number;
   exp: number;
   hp: number;
@@ -5383,47 +5387,91 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-const questKindsOn = new Map<PlainsMap, ReadonlySet<MonsterKind>>();
-const questKinds = (map: PlainsMap) => {
-  const known = questKindsOn.get(map);
-  if (known) return known;
-  const kinds = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
-  questKindsOn.set(map, kinds);
-  return kinds;
-};
-
-/** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
-const LEAST_OF_A_KIND = 2;
-/**
- * How many of a map's `want` monsters are each kind: split by how often the
- * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
- * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
- * places from the kind with the most.
- */
-export const monsterShares = (map: PlainsMap, want: number, listed: readonly MonsterKind[] = PLAINS[map].monsters): Map<MonsterKind, number> => {
-  const weights = new Map<MonsterKind, number>();
-  for (const kind of listed) weights.set(kind, (weights.get(kind) ?? 0) + 1);
-  const exact = [...weights].map(([kind, weight]) => ({ kind, exact: (want * weight) / listed.length }));
-  const shares = new Map(exact.map(({ kind, exact: e }) => [kind, Math.floor(e)]));
-  let left = want - [...shares.values()].reduce((sum, n) => sum + n, 0);
-  const byRemainder = exact.map((e, order) => ({ ...e, order })).sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order);
-  for (const { kind } of byRemainder) {
-    if (left <= 0) break;
-    shares.set(kind, (shares.get(kind) ?? 0) + 1);
-    left--;
-  }
-  const asked = questKinds(map);
-  const unasked = [...shares.keys()].filter((kind) => !asked.has(kind)).length;
-  const evenly = Math.floor(want / shares.size);
-  const askedLeast = Math.max(evenly, Math.min(LEAST_OF_A_KIND, Math.floor((want - unasked) / Math.max(1, shares.size - unasked))));
-  const leastOf = (kind: MonsterKind) => (asked.has(kind) ? Math.min(LEAST_OF_A_KIND, askedLeast) : Math.min(1, evenly));
-  for (const kind of shares.keys()) {
-    while ((shares.get(kind) ?? 0) < leastOf(kind)) {
-      const [most, count] = [...shares].reduce((a, b) => (b[1] > a[1] ? b : a));
-      shares.set(most, count - 1);
-      shares.set(kind, (shares.get(kind) ?? 0) + 1);
+export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined, unsaved: readonly KillTimes[] = []): Partial<Record<MonsterKind, number>> => {
+  const wanted: Partial<Record<MonsterKind, number>> = {};
+  for (const id of questsOn(map)) {
+    const saved = quests?.[id];
+    if (!saved || saved.doneAt !== undefined || questReady(id, saved)) continue;
+    const progress = questProgress(id, saved, {}) ?? {};
+    for (const [kind, count] of questTargetsOf(id, saved)) {
+      const since = unsaved.reduce((sum, times) => sum + (times[kind] ?? []).filter((at) => at >= saved.acceptedAt).length, 0);
+      const left = count - (progress[kind] ?? 0) - since;
+      if (left > 0) wanted[kind] = (wanted[kind] ?? 0) + left;
     }
   }
+  return wanted;
+};
+
+const MOST_ALONE = 14;
+export const monstersFor = (map: PlainsMap, people: number) => {
+  const byGround = Math.max(people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
+  return people <= 1 ? Math.min(MOST_ALONE, byGround) : byGround;
+};
+const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
+
+const levelsAway = (kind: MonsterKind, f: Pick<Fighter, "level">) => Math.abs(MONSTERS[kind].level - f.level);
+const OWN_LEVEL_SHARE = 0.6;
+const QUEST_SHARE = 0.5;
+const QUEST_PLACES = 2;
+
+const add = (shares: Map<MonsterKind, number>, kind: MonsterKind, places: number) => shares.set(kind, (shares.get(kind) ?? 0) + places);
+const spread = (shares: Map<MonsterKind, number>, kinds: readonly MonsterKind[], places: number) => {
+  for (let place = 0; place < places; place++) add(shares, kinds[place % kinds.length], 1);
+};
+const byWeight = (shares: Map<MonsterKind, number>, weights: readonly (readonly [MonsterKind, number])[], places: number) => {
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  const exact = weights.map(([kind, weight], order) => ({ kind, exact: (places * weight) / total, order }));
+  for (const { kind, exact: e } of exact) add(shares, kind, Math.floor(e));
+  let left = places - exact.reduce((sum, { exact: e }) => sum + Math.floor(e), 0);
+  for (const { kind } of [...exact].sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order)) {
+    if (left <= 0) break;
+    add(shares, kind, 1);
+    left--;
+  }
+};
+
+export const kindsNear = (kinds: readonly MonsterKind[], f: Pick<Fighter, "level">) => {
+  const own = kinds.filter((kind) => levelsAway(kind, f) === 0);
+  const beside = kinds.filter((kind) => levelsAway(kind, f) === 1);
+  if (own.length > 0) return { own, beside };
+  if (beside.length > 0) return { own: beside, beside: [] };
+  const least = Math.min(...kinds.map((kind) => levelsAway(kind, f)));
+  return { own: kinds.filter((kind) => levelsAway(kind, f) === least), beside: [] };
+};
+
+export const nearLevelShares = (kinds: readonly MonsterKind[], want: number, people: readonly Pick<Fighter, "id" | "level" | "unseen" | "questWants">[]): Map<MonsterKind, number> => {
+  const shares = new Map<MonsterKind, number>();
+  if (kinds.length === 0 || want <= 0) return shares;
+  const order = [...people].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (order.length === 0) {
+    spread(shares, kinds, want);
+    return shares;
+  }
+  order.forEach((f, i) => {
+    const part = Math.floor(want / order.length) + (i < want % order.length ? 1 : 0);
+    const seen = kinds.filter((kind) => fightsWith(f, { kind }));
+    const choice = seen.length > 0 ? seen : kinds;
+    const wants = (Object.entries(f.questWants ?? {}) as [MonsterKind, number][]).filter(([kind, left]) => left > 0 && choice.includes(kind));
+    const questPlaces = wants.length > 0 ? Math.round(part * QUEST_SHARE) : 0;
+    byWeight(shares, wants, questPlaces);
+    const { own, beside } = kindsNear(choice, f);
+    const nearPlaces = part - questPlaces;
+    const ownPlaces = beside.length > 0 ? Math.ceil(nearPlaces * OWN_LEVEL_SHARE) : nearPlaces;
+    spread(shares, own, ownPlaces);
+    spread(shares, beside, nearPlaces - ownPlaces);
+  });
+  const needed = [...new Set(order.flatMap((f) => Object.keys(f.questWants ?? {}) as MonsterKind[]))].filter((kind) => kinds.includes(kind));
+  const least = needed.length * QUEST_PLACES <= want ? QUEST_PLACES : 1;
+  const floorOf = (kind: MonsterKind) => (needed.includes(kind) ? least : 0);
+  for (const kind of needed) {
+    while ((shares.get(kind) ?? 0) < least) {
+      const [most, count] = [...shares].filter(([other, n]) => n > floorOf(other)).reduce<[MonsterKind | null, number]>((a, b) => (b[1] > a[1] ? b : a), [null, 0]);
+      if (most === null) break;
+      shares.set(most, count - 1);
+      add(shares, kind, 1);
+    }
+  }
+  for (const [kind, n] of [...shares]) if (n <= 0) shares.delete(kind);
   return shares;
 };
 
@@ -5436,52 +5484,18 @@ const kindsHeld = (field: Field) => {
   return held;
 };
 
+export const sharesHere = (field: Field): Map<MonsterKind, number> => {
+  const fought = foughtHere(field);
+  const listed = [...new Set(PLAINS[field.map].monsters)];
+  const kinds = listed.filter(fought);
+  return nearLevelShares(kinds.length > 0 ? kinds : listed, monstersWanted(field), Object.values(field.fighters));
+};
+
 /**
  * The kind to spawn next: `owed` (the kind a kill took) while it is under its
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
-const SPARE_PLACES = 3;
-const leastOn = (map: PlainsMap) => {
-  const asked = questKinds(map);
-  return [...new Set(PLAINS[map].monsters)].reduce((sum, kind) => sum + (asked.has(kind) ? LEAST_OF_A_KIND : 1), 0);
-};
-export const monstersFor = (map: PlainsMap, people: number) => Math.max(leastOn(map) + Math.max(SPARE_PLACES, new Set(PLAINS[map].monsters).size - 1), people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
-const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
-
-const nearestKinds = (shares: Map<MonsterKind, number>, f: Fighter) => {
-  const seen = [...shares.keys()].filter((kind) => fightsWith(f, { kind }));
-  const kinds = seen.length > 0 ? seen : [...shares.keys()];
-  const least = Math.min(...kinds.map((kind) => levelsAway(kind, f)));
-  return kinds.filter((kind) => levelsAway(kind, f) === least);
-};
-const levelsAway = (kind: MonsterKind, f: Fighter) => Math.abs(MONSTERS[kind].level - f.level);
-
-const KEPT_OF_A_SHARE = 0.5;
-
-const levelledFor = (map: PlainsMap, shares: Map<MonsterKind, number>, people: readonly Fighter[]) => {
-  if (people.length === 0) return shares;
-  const asked = questKinds(map);
-  const kept = (kind: MonsterKind, places: number) => Math.max(Math.floor(places * KEPT_OF_A_SHARE), Math.min(places, asked.has(kind) ? LEAST_OF_A_KIND : 1));
-  const levelled = new Map([...shares].map(([kind, places]) => [kind, kept(kind, places)]));
-  const spare = [...shares.values()].reduce((sum, places) => sum + places, 0) - [...levelled.values()].reduce((sum, places) => sum + places, 0);
-  const wanted = people.map((f) => nearestKinds(shares, f));
-  for (let place = 0; place < spare; place++) {
-    const kinds = wanted[place % people.length];
-    const kind = kinds[Math.floor(place / people.length) % kinds.length];
-    levelled.set(kind, (levelled.get(kind) ?? 0) + 1);
-  }
-  return levelled;
-};
-
-export const sharesHere = (field: Field): Map<MonsterKind, number> => {
-  const listed = PLAINS[field.map].monsters;
-  const foughtListed = listed.filter(foughtHere(field));
-  const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
-  return levelledFor(field.map, shares, Object.values(field.fighters));
-};
-
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
   const listed = PLAINS[field.map].monsters;
   const shares = sharesHere(field);
@@ -5824,7 +5838,7 @@ const regularMonsterCount = (field: Field) => {
 
 const dealFor = (field: Field) => {
   const shares = sharesHere(field);
-  const hurt = (m: Monster) => m.hp < MONSTERS[m.kind].hp;
+  const hurt = (m: Monster) => m.hp < MONSTERS[m.kind].hp || m.chasing !== null;
   const kept = new Map<MonsterKind, number>();
   for (const m of field.monsters) if (listedKind(m.kind) && hurt(m)) kept.set(m.kind, (kept.get(m.kind) ?? 0) + 1);
   field.monsters = field.monsters.filter((m) => {

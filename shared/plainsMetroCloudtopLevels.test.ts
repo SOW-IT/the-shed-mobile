@@ -1,26 +1,17 @@
 import { describe, expect, test } from "vitest";
 import {
-  addFighter,
   gaitLift,
   gaitPace,
   gaitTilt,
-  monstersFor,
   MONSTERS,
   pulseRise,
-  newField,
-  newFighter,
-  PLAINS,
   questsOn,
   QUEST_GOALS_BEFORE,
   QUESTS,
-  sharesHere,
-  unseenBy,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 
-const T0 = 1_000_000;
-const OLD = "2.17.350";
 const NEW: readonly { kind: MonsterKind; map: PlainsMap; below: MonsterKind; above: MonsterKind }[] = [
   { kind: "pigeon", map: "metro1", below: "tunnel-rat", above: "lamp-moth" },
   { kind: "mop-bucket", map: "metro2", below: "lamp-moth", above: "track-cricket" },
@@ -108,42 +99,4 @@ describe("the quests of The Metro 1 and 2", () => {
   });
 });
 
-describe("how many there are", () => {
-  const sharesFor = (map: PlainsMap, levels: readonly number[], older = 0) => {
-    const field = newField(map, T0, 7);
-    levels.forEach((level, i) => addFighter(field, Object.assign(newFighter(`p${i}`, { level, exp: 0 }, PLAINS[map].start, T0), i < older ? { unseen: unseenBy(OLD, true, true, 5) } : {})));
-    return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
-  };
-  const here = ["metro1", "metro2", "cloudtop"] as const;
 
-  test.each([
-    ["metro1", 9, { stalagmite: 5, "tunnel-rat": 2, pigeon: 2 }, { stalagmite: 2, "tunnel-rat": 2, pigeon: 5 }],
-    ["metro2", 11, { pigeon: 5, "lamp-moth": 2, "mop-bucket": 2, raccoon: 2 }, { pigeon: 2, "lamp-moth": 2, "mop-bucket": 2, raccoon: 5 }],
-    ["cloudtop", 9, { "sky-jelly": 5, "cloud-lamb": 2, "sky-snail": 2 }, { "sky-jelly": 2, "cloud-lamb": 2, "sky-snail": 5 }],
-  ] as const)("alone, %s holds %i, the most of the kind nearest your level at each end of its band", (map, count, low, high) => {
-    expect(monstersFor(map, 1)).toBe(count);
-    expect(sharesFor(map, [PLAINS[map].recommended[0]])).toEqual(low);
-    expect(sharesFor(map, [PLAINS[map].recommended[1] ?? 0])).toEqual(high);
-  });
-
-  test("two people or more get as many as before, each kind keeping half its share and the rest going to the kind nearest their level", () => {
-    expect(here.map((map) => [2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor(map, people)))).toEqual([
-      [9, 12, 15, 18, 20, 22, 22],
-      [12, 17, 21, 24, 24, 24, 24],
-      [13, 18, 22, 24, 24, 24, 24],
-    ]);
-    expect([2, 4, 8].map((people) => sharesFor(here[0], Array.from({ length: people }, () => PLAINS[here[0]].recommended[0])))).toEqual([
-      { stalagmite: 5, "tunnel-rat": 2, pigeon: 2 },
-      { stalagmite: 10, "tunnel-rat": 3, pigeon: 2 },
-      { stalagmite: 15, "tunnel-rat": 5, pigeon: 2 },
-    ]);
-  });
-
-  test("a phone from before alone gets the map's number of the kinds it knows", () => {
-    expect(here.map((map) => sharesFor(map, [PLAINS[map].recommended[0]], 1))).toEqual([
-      { stalagmite: 6, "tunnel-rat": 3 },
-      { "lamp-moth": 11 },
-      { "cloud-lamb": 9 },
-    ]);
-  });
-});

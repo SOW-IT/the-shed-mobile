@@ -9,6 +9,7 @@ import {
   HUNTING_MAPS,
   isBossKind,
   isMiniKind,
+  kindsNear,
   levelToEnter,
   MAX_LEVEL,
   MINI_BOSSES,
@@ -238,11 +239,12 @@ describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
     }
   });
 
-  test.each(LINE)("%s: a room of its own fills up with its kinds and keeps them there", (map) => {
+  test.each(LINE)("%s: a room of its own fills up with its kinds near a Lv. 75's level and keeps them there", (map) => {
     const field = newField(map, T0, 7);
     addFighter(field, newFighter("a", { level: 75, exp: 0 }, PLAINS[map].start, T0));
     while (field.now < T0 + 30_000) advance(field, field.now + STEP_MS);
-    expect(new Set(field.monsters.map((m) => m.kind).filter((kind) => !isMiniKind(kind)))).toEqual(new Set(OWN[map]));
+    const { own, beside } = kindsNear(OWN[map], { level: 75 });
+    expect(new Set(field.monsters.map((m) => m.kind).filter((kind) => !isMiniKind(kind)))).toEqual(new Set([...own, ...beside]));
     expect(field.monsters.length).toBeGreaterThanOrEqual(monstersFor(map, 1));
   });
 });
