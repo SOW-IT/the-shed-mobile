@@ -3797,17 +3797,22 @@ const LANTERN_WALK = drawnLayout({
   w: 24,
   d: 28,
   crowd: 1.4,
-  outline: [[0.8, 2.4], [2.2, 0], [6.6, 0], [8, 1], [10, 1.5], [13, 1.6], [15.8, 1], [18, 1.6], [19.7, 3.2], [20.3, 5.2], [19.6, 7.2], [17.8, 8.2], [15.2, 8.1], [12.4, 8], [10, 8.8], [9.3, 10.3], [10.2, 11.9], [12.6, 12.7], [15.6, 12.4], [18.6, 12], [21.4, 12.8], [23.2, 15], [23.2, 18], [22.5, 20.6], [23.3, 23], [22.8, 26], [21.4, 28], [16.4, 28], [14, 27.2], [11, 27.2], [7.4, 28], [3.8, 27.6], [1.1, 25.4], [1.2, 22.8], [3.6, 21.2], [6.6, 20.8], [8.4, 19.9], [8.8, 18.4], [7.5, 16.9], [5, 16.3], [2.2, 15.6], [0.8, 13], [1.4, 9.6], [0.7, 6]],
+  outline: [[0.8, 2.4], [2.2, 0], [6.6, 0], [8, 1], [10, 1.5], [13, 1.6], [15.8, 1], [18, 1.6], [19.7, 3.2], [20.3, 5.2], [19.6, 7.2], [17.8, 8.2], [15.2, 8.1], [12.4, 8], [10, 8.8], [9.3, 10.3], [10.2, 11.9], [12.6, 12.7], [15.6, 12.4], [18.6, 12], [21.4, 12.8], [23.2, 15], [23.2, 18], [22.5, 20.6], [23.3, 23], [22.8, 26], [21.4, 28], [16.4, 28], [14, 27.2], [11, 27.2], [7.4, 27.9], [3.8, 27.4], [1.1, 25.4], [1.2, 22.8], [3.6, 21.2], [6.6, 20.8], [8.4, 19.9], [8.8, 18.4], [7.5, 16.9], [5, 16.3], [2.2, 15.6], [0.8, 13], [1.4, 9.6], [0.7, 6]],
 });
 const streamDown = ({ at }: ReturnType<typeof drawnLayout>, ...bends: [number, number][]): Stream => bends.map(([x, z]) => at(x, z));
-/** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
-const FESTIVAL_GROUND = drawnLayout({ round: 4, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const FESTIVAL_GROUND = drawnLayout({
+  round: 5,
+  w: 29,
+  d: 20.5,
+  crowd: 1.1,
+  outline: [[0.9, 3.4], [3, 1], [6, 0], [8.8, 0.6], [10.4, 2.4], [12.3, 3.8], [14.5, 4.2], [16.7, 3.8], [18.6, 2.4], [20.2, 0.6], [23, 0], [26.2, 1], [28.2, 3.4], [28.2, 6], [27.5, 7.4], [29, 8.6], [29, 12.2], [27.6, 13.2], [28, 15.4], [26.8, 18], [24, 19.4], [21.8, 18.6], [20.4, 17.5], [18.6, 17.4], [17.4, 18.6], [17, 20.5], [12, 20.5], [11.6, 18.6], [10.4, 17.4], [8.6, 17.5], [7.2, 18.6], [5, 19.4], [2.2, 18], [1, 15.4], [1.6, 13], [3.3, 11.4], [3.6, 9.8], [2.6, 8], [1, 6]],
+});
 const TREES_TERRACES1 = [[-10.1, -4], [-10.5, 5.6], [7.4, -3], [-3.1, 7]] as const;
 const TREES_TERRACES2 = [[11.5, -2.6], [-12.2, -0.6], [11.1, 7.1], [-11.3, 6.2]] as const;
 const TREES_TERRACES3 = [[3.9, -3.4], [-7.1, 3.6], [5.9, 8.4]] as const;
-const TREES_TERRACES4 = [[-10.5, 1.6], [10.5, -2.8], [-10, -4.4]] as const;
-const LANTERNS_TERRACES3 = [[4.4, 14.6], [-4.2, -3.2], [-5.6, 16.4]] as const;
-const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
+const TREES_TERRACES4 = [[-9.1, -3.1], [9.1, -3.1], [-9.2, 7.2]] as const;
+const LANTERNS_TERRACES3 = [[4.4, 14.6], [-4.2, -3.2], [-5.6, 16.35]] as const;
+const LANTERNS_TERRACES4 = [[-6.3, -0.4], [6.3, -0.4], [-6.3, 5.6], [6.3, 5.6]] as const;
 
 const CELLAR = drawnLayout({ round: 1, w: 28, d: 24, boxes: [[13, 0, 2, 9], [0, 9, 28, 2], [0, 10, 4, 14], [24, 10, 4, 14]] });
 const CELLAR_GROUND: DungeonGround = {
@@ -4463,13 +4468,13 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FESTIVAL_GROUND.layout,
     recommended: [40, 42],
     monsters: ["petal-mantis", "petal-mantis", "petal-mantis", "petal-mantis", "tile-gecko", "tile-gecko", "dango"],
-    start: FESTIVAL_GROUND.at(14, 16.8),
+    start: FESTIVAL_GROUND.at(14.5, 17.2),
     portals: [
-      { to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" },
-      { to: "mountains2", ...FESTIVAL_GROUND.at(27.2, 10), side: "E", title: "The Mountains 2" },
+      { to: "terraces3", ...FESTIVAL_GROUND.at(14.5, 19.7), side: "S", title: "The Terraces 3" },
+      { to: "mountains2", ...FESTIVAL_GROUND.at(28.2, 10.3), side: "E", title: "The Mountains 2" },
     ],
-    boss: { kind: PAPER_DRAGON_KIND, banner: PAPER_DRAGON_BANNER, drops: PAPER_DRAGON_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: FESTIVAL_GROUND.at(14, 9.2) },
-    signpost: { ...FESTIVAL_GROUND.at(16.6, 15.6), quests: "terraces4" },
+    boss: { kind: PAPER_DRAGON_KIND, banner: PAPER_DRAGON_BANNER, drops: PAPER_DRAGON_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: FESTIVAL_GROUND.at(14.5, 10.2) },
+    signpost: { ...FESTIVAL_GROUND.at(17, 16.2), quests: "terraces4" },
     trees: [...fieldTrees("terraces4", ["blossom"], TREES_TERRACES4), ...fieldLanterns("terraces4", LANTERNS_TERRACES4)],
     maxKillsPerMinute: 20,
   },
