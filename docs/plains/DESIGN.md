@@ -5193,3 +5193,33 @@ The wall is layered sandstone: one `outline` of kind `mesa` round each map.
   dune stands on open ground.
 - The light draws no mesas, dunes or oasis of its own any more, and keeps most of the painting's colours. The Desert 3
   keeps its violet dusk.
+
+## The Metro redrawn on curves (2 Jan 2027, `feat/plains-redraw-metro`)
+
+The walls are glazed station tiles and, where the roof has come down, heaps of masonry: one `outline` of kind `fall` round
+each map. Each map has its own tiles: green, blue, striped brick, and burgundy with gold.
+
+| Map | Size | Shape | Landmark | Walk between its gates, before and after |
+| --- | --- | --- | --- | --- |
+| The Metro 1 | 31 by 17 | An S between two cave-ins, one north of the line and one south of it | Sand from The Desert falling through a hole in the roof, half burying a ticket booth | 22.8, 23.4 |
+| The Metro 2 | 35 by 20.5 | Four bays round the crossing | The old station clock | 30.7, 31.7 |
+| The Metro 3 | 35 by 20.5 | Two bays behind the north siding, a small bay and a wide platform behind the south one | A crane with a carriage still hanging from it | W to E 35.6, 36.0; W to S 23.6, 22.5; E to S 15.1, 15.7 |
+| The Metro 4 | 36 by 20.4 | The loop, and a chequered concourse through a gap in the fallen roof | The booking hall, with its glass dome | 16.8 to where the engine starts, 17.9 |
+
+- **The rails** are as they were: straight, 2.5 wide and open from edge to edge. Each end fades into the dark of its tunnel,
+  and The Metro 2's north line comes out of a black tunnel mouth that runs up to the top of the picture, so a train never
+  crosses a wall. `plainsMapShapes.test.ts` holds a track clear to 0.6 past the map's edge.
+- **The Runaway Engine's loop** is the same size (18 by 13) and a lap takes as long. The west spur runs into a tunnel between
+  two tongues of rubble. Both levers have 2.1 units of open floor round them, and a steel plate painted under each. The
+  concourse, where no coal lands, starts at the gap (x 29.2 on the drawing).
+- **The Metro 3's carriages:** three stick out of the cave-ins and one lies across the south siding on its own, a shape of
+  kind `carriage`. Crickets go round them as before.
+- **Lamps:** The Metro 2's eight lamps each stand over a mosaic in the floor. `plains-light.mjs` takes its pools from
+  `lamps`, so the moths' loops and the light can't disagree, and the other three maps' from one list of spots in the drawing's units.
+- **Light:** still cool over the north platforms and amber over the south ones. The bake tints a curved Metro map less
+  (`OWN_LIGHT` in `plainsBake.mjs`), as the painting has its own shade.
+- **No fence** is drawn over The Metro any more (`hasFence`), and below each map the strip is the colour of its own rubble.
+- No map holds more monsters than before at any party size (`crowd` 1.05, 1.01, 1.18 and 1.1).
+- Puddles, moss, mosaics, arrows, floor plates, the chequered tiles and the sand below the heap are paint. The archways are
+  all bricked up or shuttered, so none looks like a way out.
+- **Older apps** hold the old walls. They are asked to update before they go in (`round` 3, 3, 2 and 4).

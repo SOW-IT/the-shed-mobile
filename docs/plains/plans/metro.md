@@ -4,6 +4,9 @@ A plan for a new area, worked out with Daniel in rounds, in the style of `docs/p
 built yet. The drawings are `metro/metro-maps.png` and `metro/metro-train-mock.png`
 (`node docs/plains/plans/metro/draw.mjs`, from `metro/layouts.mjs`).
 
+**Redrawn on curves, 2 Jan 2027** (`feat/plains-redraw-metro`): the shapes and numbers below are the first ones. Today's are in
+`map-layouts/layouts.mjs` and DESIGN.md, "The Metro redrawn on curves".
+
 Status, 15 Dec 2026: **round 1 answered, "go for it" (1:02pm): every recommendation stands.** The build follows
 "Build plan", in its own PRs.
 

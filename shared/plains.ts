@@ -3524,10 +3524,6 @@ const spurRails = (drawn: { at: (x: number, z: number) => Spot }, spur: { dir: "
   return { junction: drawn.at(middle, spur.junction), buffer: drawn.at(middle, spur.from + 0.4), track: { along: "z", minX: a.x, maxX: b.x, minZ: a.z, maxZ: b.z } };
 };
 
-/**
- * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
- * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
- */
 const METRO_1 = drawnLayout({
   round: 3,
   w: 31,
@@ -3535,10 +3531,6 @@ const METRO_1 = drawnLayout({
   crowd: 1.05,
   outline: [[0, 6.4], [0.7, 5.2], [0.8, 3.4], [1.9, 1.6], [3.8, 0.4], [6, 0.3], [8, 1.1], [9.1, 2.6], [10.2, 4.3], [11.9, 5.4], [14.2, 5.9], [16.4, 5.4], [17.8, 4], [18.6, 2.2], [20, 0.7], [22, 0], [26.4, 0], [28.6, 0.5], [30.2, 1.2], [31, 1.8], [31, 10.6], [30.2, 11.6], [30.4, 13.4], [29.4, 15.4], [27.6, 16.3], [25.8, 15.6], [24.9, 13.9], [23.9, 12.2], [22, 11.5], [20, 11.9], [18.8, 13.3], [18, 15.2], [16.4, 16.5], [13.6, 17], [7, 17], [4.4, 16.5], [2.4, 15.2], [1.5, 13.4], [0.9, 12], [0, 10.9]],
 });
-/**
- * The Metro 2, "The Junction": two lines crossing in the middle, so four platforms, a wall in each corner, and three
- * drain grates (docs/plains/plans/metro/layouts.mjs).
- */
 const METRO_2 = drawnLayout({
   round: 3,
   w: 35,
@@ -3546,13 +3538,6 @@ const METRO_2 = drawnLayout({
   crowd: 1.01,
   outline: [[0, 4.4], [1.2, 3.4], [1.7, 1.8], [3.4, 0.5], [6, 0.2], [8, 1], [8.9, 2.8], [10, 3.9], [11.5, 3.7], [12.6, 2.2], [13.4, 0.8], [14.6, 0], [20.2, 0], [21.4, 0.9], [22.2, 2.2], [23.8, 3], [25.3, 2.4], [26.4, 0.9], [28.2, 0.2], [31, 0.4], [33, 1.6], [33.9, 3.4], [35, 4.4], [35, 12.4], [33.9, 13.6], [33.2, 15.4], [31.6, 17], [29.6, 18.4], [27, 19.4], [25.2, 18.6], [24.2, 17.2], [22.8, 17.1], [21.8, 18.4], [20.8, 20.5], [14.4, 20.5], [13.3, 19], [12, 17.4], [10.2, 17], [8.8, 18], [7.6, 19.6], [5.2, 20.2], [2.8, 19.3], [1.3, 17.2], [1.5, 14.8], [0.8, 13.2], [0, 12.4]],
 });
-/**
- * The Metro 3, "The Depot": one live line across the middle and a siding either side of it, two parked carriages on each
- * (solid, cover from a leap or a lunge), and four drain grates (docs/plains/plans/metro.md, "The maps").
- */
-// The carriages where docs/plains/plans/metro/layouts.mjs puts them, so every way round them is 5 units or more (#927;
-// Fable on #976): 5 behind the north pair, 5 behind the south, 5 between each pair and 5 or 6 to the side walls. The
-// carriages break the ground up, so it holds a few more monsters than its area gives (`crowd`), as the plan's spacing rule wants.
 const METRO_3 = drawnLayout({
   round: 2,
   w: 35,
@@ -3562,11 +3547,6 @@ const METRO_3 = drawnLayout({
   curves: [[[20.4, 13], [24, 12.9], [27.8, 13], [28.15, 14.2], [27.8, 15.3], [24, 15.35], [20.4, 15.3], [20.05, 14.2]]],
 });
 
-/**
- * The Metro 4, "The Terminus", as docs/plains/plans/metro/layouts.mjs draws it: the concourse in the east, through the
- * barrier (two blocks with a 6-unit way between), a strip of platform 2.5 wide, then a loop of track round the old
- * booking hall (solid), with a spur west and a spur north to buffer stops and a lever by each.
- */
 const METRO_4 = drawnLayout({
   round: 4,
   w: 36,
@@ -3580,7 +3560,6 @@ const METRO_4_RAILS: EngineRails = {
   ...METRO_4_LOOP,
   spurs: [spurRails(METRO_4, { dir: "x", at: 9.25, from: 0.6, to: 7.5, junction: 8.75 }), spurRails(METRO_4, { dir: "z", at: 15.75, from: 0.6, to: 4, junction: 5.25 })],
   levers: [{ ...METRO_4.at(3.6, 4.6), spur: 0 }, { ...METRO_4.at(21.5, 2), spur: 1 }],
-  // From the barrier (x 27) to the east wall.
   concourse: { minX: METRO_4.at(29.2, 0).x, maxX: METRO_4.at(36, 20.4).x, minZ: METRO_4.at(29.2, 0).z, maxZ: METRO_4.at(36, 20.4).z },
 };
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
@@ -4372,8 +4351,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     // Two lines crossing in the middle; their trains take turns (`runTrains`).
     tracks: [trackAcross(METRO_2, 9), trackDown(METRO_2, 16.25)],
     drains: [METRO_2.at(9.4, 14.4), METRO_2.at(25.2, 6.6), METRO_2.at(25.4, 14.6)],
-    // junction-light's pools (x 182 to 586, y 100 and 352 of 768 by 452, 22.6 px a unit), clear of both lines. Not the
-    // four corner pools: a loop round one runs into the corner blocks and over where you arrive (Fable on #989).
     lamps: [METRO_2.at(6.4, 3.2), METRO_2.at(13.6, 6.3), METRO_2.at(21.4, 5.9), METRO_2.at(28.9, 3.4), METRO_2.at(5, 15.6), METRO_2.at(13.6, 14.4), METRO_2.at(21.4, 14.3), METRO_2.at(28.6, 15)],
   },
   metro3: {
@@ -4393,7 +4370,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 20,
     tracks: [trackAcross(METRO_3, 9)],
     sidings: [trackAcross(METRO_3, 5), trackAcross(METRO_3, 13)],
-    // Two on each wide platform, none on the rails (the plan's (31, 6.5) is on the north siding as built).
     drains: [METRO_3.at(8.4, 2.6), METRO_3.at(27, 3), METRO_3.at(3.6, 17.2), METRO_3.at(25, 18)],
   },
   metro4: {

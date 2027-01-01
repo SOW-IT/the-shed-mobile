@@ -109,6 +109,7 @@ const mapSvg = (map, s, { detail, ghost }) => {
   parts.push(`<rect x="0" y="0" width="${W}" height="${D}" fill="${area.ground}"/>`);
   for (const path of map.paths) parts.push(`<path d="${curve(path, s)}" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="${1.75 * s}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const path of map.paths) parts.push(`<path d="${curve(path, s)}" fill="none" stroke="${area.path}" stroke-width="${1.5 * s}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  for (const [x, z, w, d] of map.rails ?? []) parts.push(`<rect x="${n(x * s)}" y="${n(z * s)}" width="${n(w * s)}" height="${n(d * s)}" fill="#6f6558"/>`);
   for (const o of map.ovals.filter((oval) => oval.kind === "snow")) parts.push(`<ellipse cx="${o.x * s}" cy="${o.z * s}" rx="${o.rx * s}" ry="${o.rz * s}" fill="#fff" stroke="#9fb4c2" stroke-width="2" stroke-dasharray="6 5"/>`);
   for (const b of map.blocks) parts.push(`<rect x="${b.x * s}" y="${b.z * s}" width="${b.w * s}" height="${b.d * s}" fill="${BLOCK_KINDS[b.kind].fill}" stroke="${INK}" stroke-width="2"/>`);
   for (const o of map.ovals.filter((oval) => oval.kind !== "snow")) parts.push(`<ellipse cx="${o.x * s}" cy="${o.z * s}" rx="${o.rx * s}" ry="${o.rz * s}" fill="${BLOCK_KINDS[o.kind].fill}" stroke="${INK}" stroke-width="2"/>`);

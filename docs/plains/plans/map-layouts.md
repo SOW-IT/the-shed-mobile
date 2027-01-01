@@ -23,6 +23,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [mountains.png](map-layouts/mountains.png) | The Mountains 1 to 3 |
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
 | [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
+| [metro.png](map-layouts/metro.png) | The Metro 1 to 4, added when they were redrawn |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
@@ -160,6 +161,16 @@ The Blossom Terraces came later (26 Dec 2026) and were redrawn on curves with th
 | The Terraces 2 | The Twin Falls | 33 × 19 | 119% | E The Terraces 1, N The Terraces 3 | An hourglass: two gardens and a neck under a pagoda, a fall and a brook on each side of it | |
 | The Terraces 3 | The Lantern Walk | 24 × 28 | 118% | S The Terraces 2, N The Terraces 4 | An S between two long planted walls of lanterns, under a bell tower; the brook goes through one of them | |
 | The Terraces 4 | The Festival Ground | 29 × 20.5 | 115% | S The Terraces 3, E The Mountains 2 | Four leaves about a round stone floor, the oldest tree at the back, stalls on the banks | Paper Dragon, in the middle |
+
+The Metro (15 Dec 2026) began in a plan of its own (`metro/layouts.mjs`) and joined these drawings when it was redrawn on
+curves:
+
+| Map | Name | Size | Ground | Gates | What shapes it | Boss |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Metro 1 | The Sunken Platform | 31 × 17 | 103% | S The Desert 3, E The Metro 2 | An S between two cave-ins, one line across it, sand falling through the roof | |
+| The Metro 2 | The Junction | 35 × 20.5 | 152% | W The Metro 1, E The Metro 3 | Four bays round two lines that cross, under the station clock | |
+| The Metro 3 | The Depot | 35 × 20.5 | 140% | W The Metro 2, E The Metro 4, S The Cloudtop 1 | Cave-ins with carriages sticking out of them on both sidings, a crane over the north one | |
+| The Metro 4 | The Terminus | 36 × 20.4 | 140% | E The Metro 3 | The engine's loop round the booking hall, then a gap in the fallen roof and a round concourse | Runaway Engine, on the loop |
 
 Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 
