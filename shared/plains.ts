@@ -5380,12 +5380,12 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined): Partial<Record<MonsterKind, number>> => {
+export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined, unsaved: Kills = {}): Partial<Record<MonsterKind, number>> => {
   const wanted: Partial<Record<MonsterKind, number>> = {};
   for (const id of questsOn(map)) {
     const saved = quests?.[id];
     if (!saved || saved.doneAt !== undefined || questReady(id, saved)) continue;
-    const progress = questProgress(id, saved, {}) ?? {};
+    const progress = questProgress(id, saved, unsaved) ?? {};
     for (const [kind, count] of questTargetsOf(id, saved)) {
       const left = count - (progress[kind] ?? 0);
       if (left > 0) wanted[kind] = (wanted[kind] ?? 0) + left;
@@ -5453,7 +5453,7 @@ export const nearLevelShares = (kinds: readonly MonsterKind[], want: number, peo
     spread(shares, beside, nearPlaces - ownPlaces);
   });
   const needed = [...new Set(order.flatMap((f) => Object.keys(f.questWants ?? {}) as MonsterKind[]))].filter((kind) => kinds.includes(kind));
-  const least = needed.length * QUEST_PLACES < want ? QUEST_PLACES : 1;
+  const least = needed.length * QUEST_PLACES <= want ? QUEST_PLACES : 1;
   const floorOf = (kind: MonsterKind) => (needed.includes(kind) ? least : 0);
   for (const kind of needed) {
     while ((shares.get(kind) ?? 0) < least) {

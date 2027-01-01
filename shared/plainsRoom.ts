@@ -155,7 +155,6 @@ const RESEND_MS = 10_000;
 const KEEP_DEPARTED_MS = 30 * 60_000;
 const SAVE_RETRY_MS = 1000;
 export const SKILLS_GAP_MS = 2000;
-export const QUESTS_GAP_MS = 5000;
 const PARTY_GAP_MS = 1000;
 
 export type Stick = { x: number; z: number };
@@ -285,8 +284,6 @@ type Player = {
   skillsDue?: boolean;
   quests?: Record<string, QuestState>;
   atSignpost?: boolean;
-  questsAt?: number;
-  questsDue?: boolean;
   /** When each kill in the batch being built happened, by kind: a quest counts only kills after it was accepted. */
   killedAt: Partial<Record<MonsterKind, number[]>>;
   visit?: number;
@@ -809,25 +806,12 @@ export class PlainsRoom<Conn> {
     return visit !== undefined && [...this.players.values()].some((p) => p.id === userId && p.visit !== undefined && p.visit > visit);
   }
 
-  private async rereadQuests(player: Player) {
-    player.questsDue = false;
-    player.questsAt = this.deps.now();
-    const before = { ...this.saveCount(player.id) };
-    let joined: Joined | null;
-    try {
-      joined = await this.deps.join(player.id);
-    } catch {
-      return;
+  private questWantsOf(player: Player) {
+    const unsaved: Partial<Record<MonsterKind, number>> = {};
+    for (const { killsBy = {} } of [...player.unsent, player.pending]) {
+      for (const [kind, n] of Object.entries(killsBy) as [MonsterKind, number][]) unsaved[kind] = (unsaved[kind] ?? 0) + n;
     }
-    const f = this.field?.fighters[player.id];
-    if (!joined?.quests || !f) return;
-    const after = this.saveCount(player.id);
-    if (before.flying > 0 || after.flying > 0 || after.landed !== before.landed) {
-      player.questsDue = true;
-      return;
-    }
-    player.quests = joined.quests;
-    f.questWants = questWantsOn(this.map, joined.quests);
+    return questWantsOn(this.map, player.quests, unsaved);
   }
 
   private async relearn(conn: Conn, player: Player) {
@@ -854,6 +838,10 @@ export class PlainsRoom<Conn> {
     const potions = settled ? this.heldPotions(player, joined) : undefined;
     const fighter = this.field.fighters[player.id];
     if (fighter && potions) fighter.potions = potions;
+    if (fighter && settled && joined.quests) {
+      player.quests = joined.quests;
+      fighter.questWants = this.questWantsOf(player);
+    }
     if (!settled) player.skillsDue = true;
     this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(potions ? { potions } : {}), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
   }
@@ -915,7 +903,7 @@ export class PlainsRoom<Conn> {
     if (claimed.quests) player.quests = claimed.quests;
     else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
     const f = this.field.fighters[player.id];
-    if (f) f.questWants = questWantsOn(this.map, player.quests);
+    if (f) f.questWants = this.questWantsOf(player);
     if (f && !f.dead) {
       const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
       if (expected.level > f.level) {
@@ -1019,15 +1007,16 @@ export class PlainsRoom<Conn> {
       if (player.skillsDue && now - player.skillsAt >= SKILLS_GAP_MS) void this.relearn(conn, player);
       const f = field.fighters[player.id];
       const atSign = f !== undefined && atSignpost(this.map, f);
-      if (player.atSignpost && !atSign) player.questsDue = true;
+      if (player.atSignpost && !atSign) player.skillsDue = true;
       player.atSignpost = atSign;
-      if (player.questsDue && now - (player.questsAt ?? -Infinity) >= QUESTS_GAP_MS) void this.rereadQuests(player);
       if (player.partyDue && now - player.partyAt >= PARTY_GAP_MS) void this.refreshParty(conn, player);
       player.partyPeak = Math.max(player.partyPeak, 1 + matesIn(field, player.id).length);
       for (const [n, part] of splitAfterDeath(events, player.id).entries()) {
         if (n > 0) this.flush(player);
         player.pending = pendingAfter(player.pending, part, player.id);
-        player.killedAt = killTimesAfter(player.killedAt, part, player.id, now);
+        const killed = player.killedAt;
+        player.killedAt = killTimesAfter(killed, part, player.id, now);
+        if (f && player.killedAt !== killed) f.questWants = this.questWantsOf(player);
       }
       if (saveDue(player.pending, player.lastSaveAt, now) || (player.unsent.length > 0 && now - player.lastSaveAt >= RESEND_MS)) this.flush(player);
     }
@@ -1223,7 +1212,7 @@ export class PlainsRoom<Conn> {
         if (this.field?.dungeon) wonLater(this.field.dungeon, player.id, saved.wonOn);
         if (saved.quests) player.quests = saved.quests;
         const f = this.field?.fighters[player.id];
-        if (f && saved.quests) f.questWants = questWantsOn(this.map, saved.quests);
+        if (f && saved.quests) f.questWants = this.questWantsOf(player);
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           if (expected.level > f.level) {
