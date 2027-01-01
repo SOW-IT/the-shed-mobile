@@ -46,7 +46,7 @@ import {
   spot2,
   steer,
   questsOn,
-  questKindsWanted,
+  questWantsOn,
   supports,
   tooLowFor,
   unseenBy,
@@ -606,7 +606,7 @@ export class PlainsRoom<Conn> {
     fighter.party = partyable ? (joined.party ?? null) : null;
     const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
     if (hp !== undefined) fighter.hp = Math.max(1, Math.min(fighter.hp, Math.floor(hp)));
-    fighter.questKinds = questKindsWanted(this.map, joined.quests);
+    fighter.questWants = questWantsOn(this.map, joined.quests);
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
@@ -890,7 +890,7 @@ export class PlainsRoom<Conn> {
     if (claimed.quests) player.quests = claimed.quests;
     else if (player.quests?.[quest]) player.quests = { ...player.quests, [quest]: { ...player.quests[quest], doneAt: this.deps.now() } };
     const f = this.field.fighters[player.id];
-    if (f) f.questKinds = questKindsWanted(this.map, player.quests);
+    if (f) f.questWants = questWantsOn(this.map, player.quests);
     if (f && !f.dead) {
       const expected = gainExp({ level: claimed.level, exp: claimed.exp }, player.unsavedExp + player.pending.exp);
       if (expected.level > f.level) {
@@ -1193,7 +1193,7 @@ export class PlainsRoom<Conn> {
         if (this.field?.dungeon) wonLater(this.field.dungeon, player.id, saved.wonOn);
         if (saved.quests) player.quests = saved.quests;
         const f = this.field?.fighters[player.id];
-        if (f && saved.quests) f.questKinds = questKindsWanted(this.map, saved.quests);
+        if (f && saved.quests) f.questWants = questWantsOn(this.map, saved.quests);
         if (f && !f.dead) {
           const expected = gainExp(saved, player.unsavedExp + player.pending.exp);
           if (expected.level > f.level) {

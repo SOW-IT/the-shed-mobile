@@ -4470,7 +4470,7 @@ export type Fighter = {
   strideHeading?: number;
   /** (room only) Their phone is from before 19 Dec 2026 and draws only the fliers' old dives (`newFlierMove`). */
   flyersBefore?: true;
-  questKinds?: readonly MonsterKind[];
+  questWants?: Readonly<Partial<Record<MonsterKind, number>>>;
   level: number;
   exp: number;
   hp: number;
@@ -5360,15 +5360,18 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-export const questKindsWanted = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined): MonsterKind[] => {
-  const wanted = new Set<MonsterKind>();
+export const questWantsOn = (map: PlainsMap, quests: Readonly<Record<string, QuestState | undefined>> | undefined): Partial<Record<MonsterKind, number>> => {
+  const wanted: Partial<Record<MonsterKind, number>> = {};
   for (const id of questsOn(map)) {
     const saved = quests?.[id];
     if (!saved || saved.doneAt !== undefined || questReady(id, saved)) continue;
     const progress = questProgress(id, saved, {}) ?? {};
-    for (const [kind, count] of questTargetsOf(id, saved)) if ((progress[kind] ?? 0) < count) wanted.add(kind);
+    for (const [kind, count] of questTargetsOf(id, saved)) {
+      const left = count - (progress[kind] ?? 0);
+      if (left > 0) wanted[kind] = (wanted[kind] ?? 0) + left;
+    }
   }
-  return [...wanted];
+  return wanted;
 };
 
 const MOST_ALONE = 14;
@@ -5380,11 +5383,23 @@ const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(f
 
 const levelsAway = (kind: MonsterKind, f: Pick<Fighter, "level">) => Math.abs(MONSTERS[kind].level - f.level);
 const OWN_LEVEL_SHARE = 0.6;
+const QUEST_SHARE = 0.5;
 const QUEST_PLACES = 2;
 
 const add = (shares: Map<MonsterKind, number>, kind: MonsterKind, places: number) => shares.set(kind, (shares.get(kind) ?? 0) + places);
 const spread = (shares: Map<MonsterKind, number>, kinds: readonly MonsterKind[], places: number) => {
   for (let place = 0; place < places; place++) add(shares, kinds[place % kinds.length], 1);
+};
+const byWeight = (shares: Map<MonsterKind, number>, weights: readonly (readonly [MonsterKind, number])[], places: number) => {
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  const exact = weights.map(([kind, weight], order) => ({ kind, exact: (places * weight) / total, order }));
+  for (const { kind, exact: e } of exact) add(shares, kind, Math.floor(e));
+  let left = places - exact.reduce((sum, { exact: e }) => sum + Math.floor(e), 0);
+  for (const { kind } of [...exact].sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order)) {
+    if (left <= 0) break;
+    add(shares, kind, 1);
+    left--;
+  }
 };
 
 export const kindsNear = (kinds: readonly MonsterKind[], f: Pick<Fighter, "level">) => {
@@ -5396,7 +5411,7 @@ export const kindsNear = (kinds: readonly MonsterKind[], f: Pick<Fighter, "level
   return { own: kinds.filter((kind) => levelsAway(kind, f) === least), beside: [] };
 };
 
-export const nearLevelShares = (kinds: readonly MonsterKind[], want: number, people: readonly Pick<Fighter, "id" | "level" | "unseen" | "questKinds">[]): Map<MonsterKind, number> => {
+export const nearLevelShares = (kinds: readonly MonsterKind[], want: number, people: readonly Pick<Fighter, "id" | "level" | "unseen" | "questWants">[]): Map<MonsterKind, number> => {
   const shares = new Map<MonsterKind, number>();
   if (kinds.length === 0 || want <= 0) return shares;
   const order = [...people].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -5407,12 +5422,17 @@ export const nearLevelShares = (kinds: readonly MonsterKind[], want: number, peo
   order.forEach((f, i) => {
     const part = Math.floor(want / order.length) + (i < want % order.length ? 1 : 0);
     const seen = kinds.filter((kind) => fightsWith(f, { kind }));
-    const { own, beside } = kindsNear(seen.length > 0 ? seen : kinds, f);
-    const ownPlaces = beside.length > 0 ? Math.ceil(part * OWN_LEVEL_SHARE) : part;
+    const choice = seen.length > 0 ? seen : kinds;
+    const wants = (Object.entries(f.questWants ?? {}) as [MonsterKind, number][]).filter(([kind, left]) => left > 0 && choice.includes(kind));
+    const questPlaces = wants.length > 0 ? Math.round(part * QUEST_SHARE) : 0;
+    byWeight(shares, wants, questPlaces);
+    const { own, beside } = kindsNear(choice, f);
+    const nearPlaces = part - questPlaces;
+    const ownPlaces = beside.length > 0 ? Math.ceil(nearPlaces * OWN_LEVEL_SHARE) : nearPlaces;
     spread(shares, own, ownPlaces);
-    spread(shares, beside, part - ownPlaces);
+    spread(shares, beside, nearPlaces - ownPlaces);
   });
-  const needed = [...new Set(order.flatMap((f) => f.questKinds ?? []))].filter((kind) => kinds.includes(kind));
+  const needed = [...new Set(order.flatMap((f) => Object.keys(f.questWants ?? {}) as MonsterKind[]))].filter((kind) => kinds.includes(kind));
   const least = needed.length * QUEST_PLACES < want ? QUEST_PLACES : 1;
   const floorOf = (kind: MonsterKind) => (needed.includes(kind) ? least : 0);
   for (const kind of needed) {
