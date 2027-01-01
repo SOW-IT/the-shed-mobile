@@ -49,7 +49,7 @@ describe("the gates between Metro maps are a train's doors (docs/plains/plans/me
     // Staying on: the room starts the wait again; that one doesn't close them.
     expect(doorsShut("metro2", door, [waiting(door, start + PORTAL_STAND_MS + 50)], start + PORTAL_STAND_MS + 1000, waits)).toBe(0);
     // Off the gate and back on: a first wait again.
-    expect(doorsShut("metro2", door, [waiting({ x: door.x + 3, z: door.z }, null)], start + 5000, waits)).toBe(0);
+    expect(doorsShut("metro2", door, [waiting({ x: door.x - 3, z: door.z }, null)], start + 5000, waits)).toBe(0);
     expect(waits.size).toBe(0);
     expect(doorsShut("metro2", door, [waiting(door, start + 6000)], start + 6000 + PORTAL_STAND_MS, waits)).toBe(1);
   });

@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.436] - 2027-01-01
+
+### Changed
+- **The Plains: walking straight into a gate always takes you through.** At most gates, if you kept walking until the edge of the map stopped you, you ended up a hair past the gate and stayed there.
+
 ## [2.17.435] - 2027-01-01
 
 ### Changed

@@ -10348,11 +10348,17 @@ export const advance = (field: Field, until: number): FieldEvent[] => {
   return events;
 };
 
-export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((p) => Math.hypot(p.x - at.x, p.z - at.z) < PORTAL_REACH) ?? null;
+const onGate = (gate: Spot & { side?: GateSide }, at: Spot) => {
+  const inward = gate.side ? INWARD[gate.side] : { x: 0, z: 0 };
+  const off = { x: at.x - gate.x, z: at.z - gate.z };
+  const past = Math.min(0, off.x * inward.x + off.z * inward.z);
+  return Math.hypot(off.x - inward.x * past, off.z - inward.z * past) < PORTAL_REACH;
+};
+export const portalAt = (map: PlainsMap, at: Spot) => PLAINS[map].portals.find((gate) => onGate(gate, at)) ?? null;
 
 export const shutGateAt = (map: PlainsMap, at: Spot) => {
   const gate = PLAINS[map].shut;
-  return gate && Math.hypot(gate.x - at.x, gate.z - at.z) < PORTAL_REACH ? gate : null;
+  return gate && onGate(gate, at) ? gate : null;
 };
 
 export const atSignpost = (map: PlainsMap, at: Spot) => {
