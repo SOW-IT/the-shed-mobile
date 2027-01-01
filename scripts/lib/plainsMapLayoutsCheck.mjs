@@ -45,7 +45,7 @@ export const FAR_MAPS = [
   { map: "ruins1", title: "The Ruins 1", blocks: 1 },
   { map: "ruins2", title: "The Ruins 2", blocks: 2 },
   { map: "ruins3", title: "The Ruins 3", blocks: 1 },
-  { map: "outpost", title: "The Outpost", blocks: 0 },
+  { map: "outpost", title: "The Outpost", blocks: 1 },
   { map: "mountains1", title: "The Mountains 1", blocks: 1 },
   { map: "mountains2", title: "The Mountains 2", blocks: 1 },
   { map: "mountains3", title: "The Mountains 3", blocks: 1 },

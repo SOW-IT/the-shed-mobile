@@ -20,7 +20,7 @@ const TIMEOUT_MS = 60_000;
 const PHONE = { width: 390, height: 844 };
 // BONFIRE in shared/plainsFountain.ts, and how near its middle to stop: well inside its 1.6 reach. It moved with The
 // Outpost's own shape (docs/plains/plans/map-layouts.md); a stale spot here heals nobody, so the check fails.
-const BONFIRE = { x: 3, z: 1.6 };
+const BONFIRE = { x: 3.4, z: 1.1 };
 const NEAR = 0.6;
 // A tick is FOUNTAIN_EVERY_MS (10 s) from arriving: two ticks, and room for a slow runner.
 const TWO_TICKS_MS = 35_000;

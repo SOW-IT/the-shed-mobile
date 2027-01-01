@@ -219,9 +219,7 @@ const OUTPOST: Look = {
   ...colours.moods.lanternEvening,
   dusk: true,
   glows: require("../../../assets/images/plains/mood/outpost-glows.webp") as ImageSourcePropType,
-  trees: {
-    pine: require("../../../assets/images/plains/mood/outpost-tree-pine.webp") as ImageSourcePropType,
-  },
+  trees: {},
   air: {
     name: "embers",
     near: { picture: require("../../../assets/images/plains/mood/outpost-embers-near.webp") as ImageSourcePropType, wind: { x: 12, y: 10, sway: 22 } },
@@ -277,7 +275,7 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   desert1: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-1.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert2: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-2.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert3: { ...DESERT_DUSK, field: require("../../../assets/images/plains/mood/field-desert-3.webp") as ImageSourcePropType, monsters: DESERT_DUSK_MONSTERS },
-  outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
+  outpost: { ...OUTPOST, ground: colours.plainsEdges.outpost, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
   caverns1: { ...CAVERNS, monsters: {} },
   caverns2: { ...CAVERNS, monsters: {} },
   caverns3: { ...CAVERNS, monsters: {} },

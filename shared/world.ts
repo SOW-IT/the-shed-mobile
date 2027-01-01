@@ -1525,9 +1525,9 @@ export const DANIEL_KIM = {
   id: "npc:danielkim",
   name: "Daniel Kim",
   place: "outpost",
-  // In front of his shop, at (5.6, 5.2) of The Outpost's 18 by 13 drawing (docs/plains/plans/map-layouts/layouts.mjs).
-  x: -3.4,
-  z: -2.8,
+  // In front of his shop, at (6.2, 4.7) of The Outpost's 19.8 by 14.6 drawing (docs/plains/plans/map-layouts/layouts.mjs).
+  x: -3.7,
+  z: -3.3,
   heading: -0.9,
   // Daniel's own saved look in production (read once, read-only, Daniel 10 Dec 3:57pm).
   look: {

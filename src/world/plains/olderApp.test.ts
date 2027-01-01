@@ -20,7 +20,7 @@ vi.mock("../effects", () => ({ playEffect: () => undefined, preloadEffects: () =
 const LOOK = randomLook(() => 0.5);
 const NEW_MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"] as const;
 const NEW_GATES = [["outpost", "terraces1"], ["mountains2", "terraces4"]] as const;
-const ROUNDS_OUT: Partial<Record<PlainsMap, number>> = { outpost: 1, mountains2: 3 };
+const ROUNDS_OUT: Partial<Record<PlainsMap, number>> = { outpost: 2, mountains2: 3 };
 
 let leave: (() => void)[] = [];
 let room: PlainsRoom<string>;
