@@ -3,8 +3,6 @@
 // the older map"). The page's hello is rewritten on its way to the real room, so the room answers as it would an app
 // with an older drawing of The Plains 1:
 //  - one that says its layout hears the map has changed, with an Update button and a way back to the Garden;
-//  - one from before layouts (which says nothing) plays The Plains 1 as ever, since its shape hasn't changed
-//    (plainsRoom.test.ts has what it hears in a map that has);
 //  - once it has updated (here, the page loads again and says the layout it really has) it walks in and plays.
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -77,9 +75,10 @@ try {
 
   app = "silent";
   await enterPlains(page);
-  await plays(page);
+  await page.getByText("The Plains 1 isn't open to you right now.").waitFor();
+  await expect(page, "an app from before layouts isn't drawn on the field either", (await page.getByTestId("plains-me").count()) === 0);
   await page.screenshot({ path: `${OUT}/plains-map-changed-2-before-layouts.png` });
-  await leavePlains(page);
+  await gardenFromCard(page);
 
   app = "older";
   await enterPlains(page);

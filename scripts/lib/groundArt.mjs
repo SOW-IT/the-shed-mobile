@@ -4,7 +4,7 @@ const SNOW = { grain: "drifts", patch: 7, warm: "#fff6e8", cool: "#7f9ad8" };
 const DRY = { grain: "blades", patch: 9, warm: "#ffdf96", cool: "#6a5a6e" };
 
 export const GROUNDS = { plains: MEADOW, forest: MEADOW, highlands: MEADOW, terraces: MEADOW, outpost: MEADOW, ruins: DRY, beach: SAND, desert: SAND, mountains: SNOW };
-export const PONDS = ["plains2", "beach1", "desert1"];
+export const PONDS = ["beach1", "desert1"];
 
 export function installGroundArt() {
   const hold = (v) => Math.min(1, Math.max(0, v));
@@ -139,6 +139,23 @@ export function installGroundArt() {
         }
       }
     c.restore();
+  };
+
+  globalThis.keepPetals = ({ c, w, h, painted, horizon, landmarks, x, y }) => {
+    const KEPT = 0.78;
+    const inLandmark = curveMask(w, h, landmarks, x, y);
+    const lit = c.getImageData(0, 0, w, h);
+    for (let i = Math.ceil(horizon) * w * 4; i < lit.data.length; i += 4) {
+      const [r, g, b] = [painted[i], painted[i + 1], painted[i + 2]];
+      const red = smooth(26, 62, r - g) * smooth(120, 170, r);
+      const yellow = smooth(70, 130, r - b) * smooth(-6, 14, r - g) * smooth(190, 225, r);
+      const blue = smooth(4, 30, b - g) * smooth(150, 200, b);
+      const brook = smooth(18, 46, b - r) * smooth(190, 215, g);
+      const white = smooth(228, 244, Math.min(r, g, b));
+      const keep = KEPT * Math.max(red, yellow, blue, brook, white, inLandmark?.[i + 3] ? 0.8 : 0);
+      for (let k = 0; k < 3; k++) lit.data[i + k] += (painted[i + k] - lit.data[i + k]) * keep;
+    }
+    c.putImageData(lit, 0, 0);
   };
 
   globalThis.paintPonds = ({ c, ponds, x, y, unit, deep, seed }) => {

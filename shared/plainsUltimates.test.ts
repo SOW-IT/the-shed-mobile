@@ -1,3 +1,4 @@
+import "../test/openMeadow";
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, matesIn, setParty, askCast, basicDps, castKnockback, knockFor, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
 import { castLevelOf, castName, isCastSkill, isChargeSkill, JOB_BASICS, type Job } from "./plainsJobs";

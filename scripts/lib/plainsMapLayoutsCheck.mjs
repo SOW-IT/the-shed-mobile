@@ -26,7 +26,8 @@ const WHOLE_MAP = { width: 3200, height: 1300 };
 const TILT = 768 / 21.6 / (1376 / 24);
 /** The maps redrawn so far, with how many blocks each was drawn with. */
 export const NEAR_MAPS = [
-  { map: "plains2", title: "The Plains 2", blocks: 1 },
+  { map: "plains1", title: "The Plains 1", blocks: 2 },
+  { map: "plains2", title: "The Plains 2", blocks: 2 },
   { map: "plains3", title: "The Plains 3", blocks: 2 },
   { map: "forest1", title: "The Forest 1", blocks: 3 },
   { map: "forest2", title: "The Forest 2", blocks: 2 },

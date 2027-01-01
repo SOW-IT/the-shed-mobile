@@ -61,7 +61,7 @@ describe("the guides the painted fields are made over", () => {
   test("a guide changes when the layout does", () => {
     const spec = PLAINS.plains2;
     const drawing = LAYOUTS.find((layout) => layout.id === "plains2");
-    const moved = { ...spec, layout: { ...spec.layout, blocks: spec.layout.blocks.map((b) => ({ ...b, x: b.x + 0.5 })) } };
+    const moved = { ...spec, layout: { ...spec.layout, blocks: spec.layout.blocks.map((b) => ({ ...b, points: b.points.map(({ x, z }) => ({ x: x + 0.5, z })) })) } };
     expect(guidePrint(guideSvg(moved, drawing).svg)).not.toBe(guidePrint(guideSvg(spec, drawing).svg));
   });
 });

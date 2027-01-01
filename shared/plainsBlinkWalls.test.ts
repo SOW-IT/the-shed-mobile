@@ -121,10 +121,11 @@ describe("where a blink lands", () => {
     expect(gap(pushEnd(from, push, "ruins1"), straight)).toBeGreaterThan(0.1);
   });
 
-  test("over water: The Plains 2's pond", () => {
-    // 6 by 3 round (0, -1.5).
-    const landed = blinkEnd({ x: 0, z: -3.2 }, going(0, 3.4), "plains2");
-    expect(landed.z).toBeCloseTo(0.2, 9);
+  test("over water: the end of The Plains 2's pond", () => {
+    const from = { x: -1.8, z: 0.2 };
+    const landed = blinkEnd(from, going(Math.PI / 4, 3.4), "plains2");
+    expect(isBlocked(PLAINS.plains2.layout, { x: 0, z: 2 })).toBe(true);
+    expect(gap(landed, from)).toBeGreaterThan(2.5);
   });
 
   test("with nothing between, exactly as before, trees and all", () => {
@@ -141,8 +142,9 @@ describe("where a blink lands", () => {
     expect(blinkEnd({ x: minX + 1, z: 5 }, going(-EAST, FURTHEST), "ruins1").x).toBe(minX);
     expect(blinkEnd({ x: -6, z: minZ + 1 }, going(Math.PI, FURTHEST), "ruins1").z).toBe(minZ);
     expect(blinkEnd({ x: -6, z: maxZ - 1 }, going(0, FURTHEST), "ruins1").z).toBe(maxZ);
-    // The Plains 3's hollow: rock from its side to the map's edge.
-    expect(blinkEnd({ x: -5, z: 8 }, going(-EAST, FURTHEST), "plains3").x).toBeCloseTo(-6, 9);
+    const hollow = { x: -6.5, z: 9 };
+    expect(blinkEnd(hollow, going(-EAST, FURTHEST), "plains3")).toEqual(pushEnd(hollow, going(-EAST, FURTHEST), "plains3"));
+    expect(gap(blinkEnd(hollow, going(-EAST, FURTHEST), "plains3"), hollow)).toBeLessThan(1.5);
   });
 
   test("a pocket sealed off by its walls is never landed in", () => {

@@ -1,3 +1,5 @@
+import "../test/openMeadow";
+import { REAL_MEADOW } from "../test/plainsFirstMeadow";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, type JobSkillId } from "./plainsJobs";
@@ -161,7 +163,7 @@ describe("the map room", () => {
       expect(made.room.current).toBeNull();
     });
 
-    test.each(["plains2", "plains3"] as const)("%s, redrawn, turns away every app with the old drawing, while The Plains 1 still takes them", async (map) => {
+    test.each(["plains2", "plains3"] as const)("%s, redrawn, turns away every app with the old drawing, while a map on its first drawing still takes them", async (map) => {
       PLAINS.plains1.layout = layout;
       for (const [said, answer] of [[{}, "denied"], [{ layout: 0 }, "outdated"]] as const) {
         const changed = setup({ map });
@@ -3690,8 +3692,8 @@ describe("the new monsters of The Plains 1 to 3 and a phone from before them", (
     expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), () => true, undefined, "old").events).toEqual([...spoils, shell]);
   });
 
-  test("The Plains 1 to 3 keep their drawings, so no phone is asked to update to go in", () => {
-    expect((["plains1", "plains2", "plains3"] as const).map(layoutRound)).toEqual([0, 1, 2]);
+  test("The Plains 1 to 3 are on their curved drawings", () => {
+    expect([REAL_MEADOW.layout.round, layoutRound("plains2"), layoutRound("plains3")]).toEqual([1, 2, 3]);
   });
 });
 
