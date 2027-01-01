@@ -3792,16 +3792,21 @@ const TWIN_FALLS = drawnLayout({
   crowd: 1.42,
   outline: [[0.6, 3], [2.2, 0.9], [4.2, 0], [9, 0], [10.2, 1.2], [10.8, 2.5], [12.4, 2.7], [14, 3], [14.6, 4.8], [15.6, 6.6], [17.4, 7.4], [19.2, 6.9], [20.4, 5.2], [21, 3.1], [22.6, 2.7], [24.2, 2.5], [25, 1.2], [27, 0.3], [29.6, 0.5], [31.8, 2.2], [32.3, 5], [31.5, 7.8], [31.6, 10], [33, 11.4], [33, 16], [32.2, 17.6], [30, 18.6], [26.6, 18.5], [23.6, 17.6], [21.2, 15.6], [18.8, 14.1], [16.2, 14], [14, 15.4], [12.2, 17.5], [9.4, 18.7], [5.6, 18.8], [2.4, 17.5], [0.8, 14.8], [1.4, 12], [1, 9], [0.4, 6]],
 });
-/** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 4, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+const LANTERN_WALK = drawnLayout({
+  round: 5,
+  w: 24,
+  d: 28,
+  crowd: 1.4,
+  outline: [[0.8, 2.4], [2.2, 0], [6.6, 0], [8, 1], [10, 1.5], [13, 1.6], [15.8, 1], [18, 1.6], [19.7, 3.2], [20.3, 5.2], [19.6, 7.2], [17.8, 8.2], [15.2, 8.1], [12.4, 8], [10, 8.8], [9.3, 10.3], [10.2, 11.9], [12.6, 12.7], [15.6, 12.4], [18.6, 12], [21.4, 12.8], [23.2, 15], [23.2, 18], [22.5, 20.6], [23.3, 23], [22.8, 26], [21.4, 28], [16.4, 28], [14, 27.2], [11, 27.2], [7.4, 28], [3.8, 27.6], [1.1, 25.4], [1.2, 22.8], [3.6, 21.2], [6.6, 20.8], [8.4, 19.9], [8.8, 18.4], [7.5, 16.9], [5, 16.3], [2.2, 15.6], [0.8, 13], [1.4, 9.6], [0.7, 6]],
+});
 const streamDown = ({ at }: ReturnType<typeof drawnLayout>, ...bends: [number, number][]): Stream => bends.map(([x, z]) => at(x, z));
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
 const FESTIVAL_GROUND = drawnLayout({ round: 4, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
 const TREES_TERRACES1 = [[-10.1, -4], [-10.5, 5.6], [7.4, -3], [-3.1, 7]] as const;
 const TREES_TERRACES2 = [[11.5, -2.6], [-12.2, -0.6], [11.1, 7.1], [-11.3, 6.2]] as const;
-const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
+const TREES_TERRACES3 = [[3.9, -3.4], [-7.1, 3.6], [5.9, 8.4]] as const;
 const TREES_TERRACES4 = [[-10.5, 1.6], [10.5, -2.8], [-10, -4.4]] as const;
-const LANTERNS_TERRACES3 = [[7.5, 5.1], [3.8, 14.4], [-3.6, -3.6]] as const;
+const LANTERNS_TERRACES3 = [[4.4, 14.6], [-4.2, -3.2], [-5.6, 16.4]] as const;
 const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
 
 const CELLAR = drawnLayout({ round: 1, w: 28, d: 24, boxes: [[13, 0, 2, 9], [0, 9, 28, 2], [0, 10, 4, 14], [24, 10, 4, 14]] });
@@ -4443,14 +4448,14 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LANTERN_WALK.layout,
     recommended: [38, 40],
     monsters: ["drum-panda", "drum-panda", "drum-panda", "drum-panda", "tile-gecko", "tile-gecko", "paper-parasol"],
-    start: LANTERN_WALK.at(18, 23.6),
+    start: LANTERN_WALK.at(18.9, 24.4),
     portals: [
-      { to: "terraces2", ...LANTERN_WALK.at(18, 26.2), side: "S", title: "The Terraces 2" },
-      { to: "terraces4", ...LANTERN_WALK.at(4, 0.6), side: "N", title: "The Terraces 4" },
+      { to: "terraces2", ...LANTERN_WALK.at(18.9, 27.2), side: "S", title: "The Terraces 2" },
+      { to: "terraces4", ...LANTERN_WALK.at(4.4, 0.6), side: "N", title: "The Terraces 4" },
     ],
-    signpost: { ...LANTERN_WALK.at(20.2, 22.4), quests: "terraces3" },
+    signpost: { ...LANTERN_WALK.at(20.8, 23.2), quests: "terraces3" },
     trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
-    streams: [streamDown(LANTERN_WALK, [11.1, 0], [11.1, 27])],
+    streams: [streamDown(LANTERN_WALK, [12, 1.8], [11.4, 4.6], [12.3, 7.7]), streamDown(LANTERN_WALK, [12.6, 13], [13.2, 17], [11.9, 21.6], [12.7, 26.9])],
     maxKillsPerMinute: 20,
   },
   terraces4: {
