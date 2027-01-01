@@ -9,6 +9,8 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { runnerImport } from "vite";
+import { LAYOUTS } from "../docs/plains/plans/map-layouts/layouts.mjs";
+import { curveShape } from "./lib/curveShape.mjs";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { LOOKS } from "./lib/plainsMoods.mjs";
 
@@ -63,7 +65,7 @@ const readTones = async (src) => {
   return Array.from({ length: 21 }, (_, n) => seen[Math.round((n / 20) * (seen.length - 1))].slice(1));
 };
 
-const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, veil = 0.26, rich = 1, pools = [] }) => {
+const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, veil = 0.26, rich = 1, pools = [], sea = null }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
   const art = await load(src);
   const { width: w, height: h } = art;
@@ -76,6 +78,12 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
   c.globalAlpha = 1;
   const pixels = c.getImageData(0, 0, w, h);
   const { data } = pixels;
+  const [, water] = sheet(w, h);
+  if (sea) {
+    water.scale(w / sea.units, h / sea.units);
+    water.fill(new Path2D(sea.path));
+  }
+  const inSea = sea ? water.getImageData(0, 0, w, h).data : null;
   const [dark, middle, bright, far, fire] = [...ramp, air, ember].map(rgb);
   for (let i = 0; i < data.length; i += 4) {
     const y = Math.floor(i / 4 / w) / h;
@@ -86,7 +94,7 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
     const pool = Math.min(data[i], data[i + 1]) > gateFrom;
     // Ice is far bluer than snow, and keeps its shine.
     // Its own colours kept: the sky, and what is pinker than grass or stone.
-    const kept = !own ? 0 : y < horizon ? 0.9 : 0.75 * Math.min(1, Math.max(0, (data[i] - data[i + 1] - 14) / 34)) * Math.min(1, Math.max(0, (data[i + 2] - data[i + 1] + 12) / 16));
+    const kept = !own ? 0 : y < horizon ? 0.9 : inSea && inSea[i + 3] > 0 ? 0.85 : 0.75 * Math.min(1, Math.max(0, (data[i] - data[i + 1] - 14) / 34)) * Math.min(1, Math.max(0, (data[i + 2] - data[i + 1] + 12) / 16));
     const ice = shine * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
     const t = Math.min(1, Math.max(0, (tone - from) / (1 - from))) ** bend;
     const back = horizon <= 0 ? 0 : y < horizon ? Math.exp(-(horizon - y) / 0.05) : Math.exp(-(y - horizon) / 0.085);
@@ -353,10 +361,11 @@ const TREE_SHADE = 0.75;
 const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, stardust: paintPollen, mist: paintMist, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
+const SEA_UNITS = 1000;
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
 const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] } = {}) => {
   const map = field.replace("field-", "").replaceAll("-", "");
-  const { portals, trees, layout: { art } } = PLAINS[map];
+  const { portals, trees, layout: { art, blocks } } = PLAINS[map];
   const [wide, deep] = [art.maxX - art.minX, art.maxZ - art.minZ];
   const pool = ({ x, z }, { reach, colour, share, unlit = 0 }) => ({ x: (x - art.minX) / wide, y: (z - art.minZ) / deep, rx: reach / wide, ry: reach / deep, colour, share, unlit });
   const pools = [
@@ -364,7 +373,9 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
     ...(gates > 0 ? portals.map((gate) => pool(gate, { reach: 2.6, colour: "#ffb347", share: gates })) : []),
     ...spots.map((spot) => pool(spot, spot)),
   ];
-  return { pools, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
+  const shore = LAYOUTS.find(({ id }) => id === map)?.outline?.kind === "water" ? blocks.find(({ shape }) => shape === "outline") : undefined;
+  const sea = shore ? { units: SEA_UNITS, path: curveShape().path(shore, (x) => ((x - art.minX) / wide) * SEA_UNITS, (z) => ((z - art.minZ) / deep) * SEA_UNITS) } : null;
+  return { pools, sea, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
 for (const [name, { ground = {}, fields }] of looks)

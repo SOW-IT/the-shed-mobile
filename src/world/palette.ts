@@ -926,6 +926,7 @@ export const plains = {
   terracesSpot: "#E58BAE",
   cloudEdge: "#DFE7F9",
   plainsEdges: { plains1: "#9BBA57", plains2: "#849F4D", plains3: "#827425" },
+  beachEdges: { beach1: "#4EC4CA", beach2: "#3F8199" },
   templeEdge: "#698E8E",
   cellarEdge: "#8A6A54",
   quarryEdge: "#3F4660",

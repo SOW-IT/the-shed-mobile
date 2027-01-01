@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type MonsterKind, type PlainsMap } from "./plains";
 import { openMeadow } from "../test/plainsFirstMeadow";
+import { drawnLayout } from "./plainsLayout";
 import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
@@ -67,7 +68,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
   // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
   // rock, and mesas cut off The Desert 3's: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2", "plains1", "plains2", "plains3", "cloudtop", "cloudtop2", "cloudtop3"];
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2", "plains1", "plains2", "plains3", "beach1", "beach2", "cloudtop", "cloudtop2", "cloudtop3"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
@@ -84,22 +85,28 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // the edge behind it; and the way out of an oval was away from its middle, past the edge for a pool running over
   // it. The edge under the pool is water, and a walk east along the edge, or pressing into it, stops at the pool or
   // goes round its top: it never passes below the pool's middle.
-  test.each([{ x: 1, z: 0 }, { x: 1, z: 0.3 }])("The Beach 1's rock pool closes the bottom edge: walking %o along it never passes behind the pool", (dir) => {
-    const { layout } = PLAINS.beach1;
-    const [pool] = layout.blocks;
-    if (pool.shape !== "oval") throw new Error("The Beach 1's first block is its rock pool");
-    expect(isBlocked(layout, { x: pool.x, z: layout.edges.maxZ })).toBe(true);
-    let at = { x: pool.x - 6, z: layout.edges.maxZ };
-    const behind: { x: number; z: number }[] = [];
-    for (let i = 0; i < 80; i++) {
-      const next = walkStep(at, dir, 0.25, "beach1");
-      if (!next) throw new Error(`no step from ${JSON.stringify(at)}`);
-      at = next;
-      if (Math.abs(at.x - pool.x) < pool.rx / 2 && at.z > pool.z) behind.push(at);
-      expect(isBlocked(layout, at)).toBe(false);
-      expect(at.z).toBeLessThanOrEqual(layout.edges.maxZ);
+  test.each([{ x: 1, z: 0 }, { x: 1, z: 0.3 }])("a rock pool over the bottom edge closes it: walking %o along it never passes behind the pool", (dir) => {
+    const { layout } = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
+    const today = PLAINS.beach1;
+    PLAINS.beach1 = { ...today, layout, trees: [] };
+    try {
+      const [pool] = layout.blocks;
+      if (pool.shape !== "oval") throw new Error("the first block is the rock pool");
+      expect(isBlocked(layout, { x: pool.x, z: layout.edges.maxZ })).toBe(true);
+      let at = { x: pool.x - 6, z: layout.edges.maxZ };
+      const behind: { x: number; z: number }[] = [];
+      for (let i = 0; i < 80; i++) {
+        const next = walkStep(at, dir, 0.25, "beach1");
+        if (!next) throw new Error(`no step from ${JSON.stringify(at)}`);
+        at = next;
+        if (Math.abs(at.x - pool.x) < pool.rx / 2 && at.z > pool.z) behind.push(at);
+        expect(isBlocked(layout, at)).toBe(false);
+        expect(at.z).toBeLessThanOrEqual(layout.edges.maxZ);
+      }
+      expect(behind).toEqual([]);
+    } finally {
+      PLAINS.beach1 = today;
     }
-    expect(behind).toEqual([]);
   });
 
   test.each(ROCK_CORNERED)("%s: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", (map) => {
