@@ -210,7 +210,7 @@ describe("an app from before The Cloudtop 2 and 3, with The Cloudtop up from The
     expect(field.fighters.a).toBeDefined();
   });
 
-  test("isn't turned away from The Cloudtop 1, The Metro 3 or The Mountains 1: their rounds are the ones it draws", () => {
+  test("The Cloudtop 1, The Metro 3 and The Mountains 1 are on these drawings: an app that draws an older one is asked to update", () => {
     expect((["cloudtop", "metro3", "mountains1"] as const).map(layoutRound)).toEqual([2, 1, 3]);
   });
 
