@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, HUNTING_MAPS, isBossKind, isMiniKind, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questCount, questExp, questsAfterKills, questsOn, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, HUNTING_MAPS, inBounds, isBossKind, isMiniKind, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, questBefore, questCount, questExp, questsAfterKills, questsOn, portalAt, questTargets, saveDue, SIGNPOST_REACH, type MonsterKind, type PlainsMap, type QuestId } from "./plains";
+import { INWARD } from "./plainsLayout";
 
 const T0 = 50_000;
 
@@ -64,4 +65,22 @@ test("on every map the quests start on its lowest-level monster and end on its h
     expect(questsOn(map).slice(0, ordinary.length), map).toEqual(ordinary);
     expect(levelToEnter(map), map).toBeLessThanOrEqual(PLAINS[map].recommended[0]);
   }
+});
+
+test("walking out through a gate and pressing on against the map's edge keeps you on it, and the ground beside it stays off", () => {
+  let gates = 0;
+  for (const map of PLAINS_MAPS) {
+    for (const gate of PLAINS[map].portals) {
+      if (!gate.side) continue;
+      gates++;
+      const inward = INWARD[gate.side];
+      const pressed = (aside: number) => inBounds({ x: gate.x - inward.x * 9 + inward.z * aside, z: gate.z - inward.z * 9 + inward.x * aside }, map);
+      for (const aside of [-0.5, 0, 0.5]) expect(portalAt(map, pressed(aside))?.to, `${map} to ${gate.to}, ${aside} aside`).toBe(gate.to);
+      const inside = { x: gate.x + inward.x * 0.9, z: gate.z + inward.z * 0.9 };
+      expect(portalAt(map, inside), `${map} to ${gate.to}, a step inside`).toBeNull();
+      const beside = { x: gate.x - inward.x * 0.5 + inward.z * 0.9, z: gate.z - inward.z * 0.5 + inward.x * 0.9 };
+      expect(portalAt(map, beside), `${map} to ${gate.to}, beside`).toBeNull();
+    }
+  }
+  expect(gates).toBeGreaterThan(70);
 });
