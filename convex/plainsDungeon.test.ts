@@ -322,7 +322,7 @@ const winNow = (field: Field, run: DungeonRun) => {
   const unused = () => {
     throw new Error("a win spawns nothing");
   };
-  const kit: DungeonKit = { ground, random: () => 0.99, topHp: () => 100, topOf: () => 1, hpOf: () => 1, bar: 1000, spawn: unused, carry: unused, safe: unused, gearFor: unused };
+  const kit: DungeonKit = { ground, random: () => 0.99, isOpen: () => true, topHp: () => 100, topOf: () => 1, hpOf: () => 1, bar: 1000, spawn: unused, carry: unused, safe: unused, gearFor: unused };
   return winDungeon(field, run, kit, []);
 };
 

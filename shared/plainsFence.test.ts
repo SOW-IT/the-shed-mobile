@@ -51,6 +51,8 @@ const underSky = (map: PlainsMap) => {
   throw new Error(`${map} has no open column to the fence`);
 };
 
+const OPEN_TO_THE_FENCE = PLAINS_MAPS.filter((map) => !isDungeonPlace(map));
+
 const quiet = (map: PlainsMap, at = { x: 0, z: 0 }) => {
   const field = newField(map, T0, 5);
   field.monsters = [];
@@ -95,7 +97,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     }
   });
 
-  test.each(PLAINS_MAPS)("%s: walking straight up stops at the fence, in the room and step by step on the phone alike", (map) => {
+  test.each(OPEN_TO_THE_FENCE)("%s: walking straight up stops at the fence, in the room and step by step on the phone alike", (map) => {
     const from = underSky(map);
     const field = quiet(map, from);
     steer(field, "me", { stick: UP, walkTo: null, attack: false });
@@ -106,7 +108,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     expect(phone.z).toBeCloseTo(FIELD_TOP, 9);
   });
 
-  test.each(PLAINS_MAPS)("%s: a tap on the sky walks you to the fence and no further", (map) => {
+  test.each(OPEN_TO_THE_FENCE)("%s: a tap on the sky walks you to the fence and no further", (map) => {
     const from = underSky(map);
     const field = quiet(map, from);
     steer(field, "me", { stick: null, walkTo: { x: from.x, z: -11 }, attack: false });
@@ -115,7 +117,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
   });
 
   test("a knockback toward the sky slides you to the fence and stops there", () => {
-    for (const map of PLAINS_MAPS) {
+    for (const map of OPEN_TO_THE_FENCE) {
       const { x } = underSky(map);
       const from = { x, z: FIELD_TOP + 0.3 };
       const push = knockFor({ x, z: FIELD_TOP + 2 }, from, 0, 5);

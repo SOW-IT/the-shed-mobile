@@ -6,7 +6,8 @@ import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { api } from "../../../convex/_generated/api";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { sydneyDayKey } from "@shared/calendar";
-import { dungeonRefusal, DUNGEON_SPECS, REVIVE_REACH, type DungeonReward } from "@shared/plainsDungeon";
+import { PLAINS } from "@shared/plains";
+import { dungeonRefusal, DUNGEON_SPECS, otherRooms, REVIVE_REACH, type DungeonReward } from "@shared/plainsDungeon";
 import { DUNGEON_COPY, offCopy, readyTitle, refusalCopy, wonCopy, type DungeonCopy } from "@shared/plainsDungeonCopy";
 import { GEAR } from "@shared/plainsGear";
 import type { DungeonPlace } from "@shared/world";
@@ -163,6 +164,21 @@ export const TempleRun = ({ dungeon, entering, onEnter }: { dungeon: DungeonPlac
 };
 
 const REVIVE_STEPS = 24;
+
+export const OtherRooms = memo(function OtherRooms({ frames, cam, dungeon, colour }: { frames: Frames<FieldView>; cam: PlainsCamera; dungeon: DungeonPlace; colour: string }) {
+  const chamber = useFrame(frames, (view) => view?.dungeon?.chamber ?? null);
+  const ground = PLAINS[dungeon].dungeon;
+  if (chamber === null || !ground) return null;
+  return (
+    <>
+      {otherRooms({ chamber }, ground).map((room) => {
+        const from = cam.project([room.minX, 0, room.minZ]);
+        const to = cam.project([room.maxX, 0, room.maxZ]);
+        return <View key={`${room.minX},${room.minZ}`} pointerEvents="none" style={{ position: "absolute", zIndex: GROUND_DEPTH + 1, left: from.x, top: from.y, width: to.x - from.x, height: to.y - from.y, backgroundColor: colour }} testID="temple-other-room" />;
+      })}
+    </>
+  );
+});
 
 export const DownRings = memo(function DownRings({ frames, cam }: { frames: Frames<FieldView>; cam: PlainsCamera }) {
   const down = useFrame(frames, (view) => downIn(view, REVIVE_STEPS), sameDown);
