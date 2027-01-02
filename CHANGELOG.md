@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.444] - 2027-01-02
+
+### Fixed
+- **The twice-daily check of every screen no longer cries wolf in the team's chat.** It failed about one run in three with nothing broken. A failed screen or check now gets one more try, and when it fails again the message names it and says why.
+
 ## [2.17.443] - 2027-01-02
 
 ### Changed
