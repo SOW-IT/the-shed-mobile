@@ -5302,6 +5302,7 @@ Three maps, each a sheet of separate rooms. Monsters, waves, health, rewards and
 - **Spawns.** A wave's spots are picked in the room's `box` and kept only if they are 0.6 or more from a wall (`isOpen`), so nothing
   comes out of a rounded corner or bunches along it.
 - **The boss, its arms and where you arrive** keep the places they had to each other. The Lamplighter and the kettle too.
-- **The ground** is drawn and then given a painted finish by script, not by Gemini, which was signed out. The bake leaves it alone: it has its own light
-  (`dungeon` in `plainsBake.mjs`), and ships as WebP, 189 to 257 KB where the JPEGs were 223 to 274.
+- **The ground** is painted by Gemini Neon, a room at a time over a drawing of its shape, and put back on the sheet at its place. Where paint
+  ran over a wall's foot it was pulled back, so the painted line is the one you walk along. The bake leaves it alone: it has its own light
+  (`DUNGEON_QUALITY` in `plainsBake.mjs`), and ships as WebP, lighter than the JPEGs were.
 - **Older apps** are asked to update before they go in, as on every map that changed shape.

@@ -32,8 +32,8 @@ const grades = {
   desert: [null, "#994b54", "#ffc25c"],
 };
 
-const DUNGEONS = ["temple", "cellar", "quarry"];
-const litField = (map, name) => (DUNGEONS.includes(map) ? name.replace(".jpg", ".webp") : name);
+const DUNGEON_QUALITY = { temple: 0.62, cellar: 0.52, quarry: 0.66 };
+const litField = (map, name) => (DUNGEON_QUALITY[map] ? name.replace(".jpg", ".webp") : name);
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 
@@ -69,7 +69,7 @@ async function fieldHashes(page) {
       ] : undefined,
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
-      ...(DUNGEONS.includes(map) ? { dungeon: true } : {}), map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
+      ...(DUNGEON_QUALITY[map] ? { dungeon: DUNGEON_QUALITY[map] } : {}), map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
       ground: GROUNDS[region], kinds, horizonZ: field.layout.edges.minZ - 0.8,
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
@@ -151,7 +151,7 @@ async function paint({ dungeon, trails, signals, rails, floor, cave, levers, dra
   const h = canvas.height = ground.height;
   const c = canvas.getContext("2d");
   c.drawImage(ground, 0, 0);
-  if (dungeon) return canvas.toDataURL("image/webp", 0.72);
+  if (dungeon) return canvas.toDataURL("image/webp", dungeon);
   const painted = kinds && c.getImageData(0, 0, w, h).data;
   const landmarks = shadows.blocks.filter((block, i) => block.shape === "curve" && !["water", "hedge", "thicket"].includes(kinds[i]));
   const sea = shadows.blocks.find((block, i) => block.shape === "outline" && kinds[i] === "water");
