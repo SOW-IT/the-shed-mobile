@@ -49,7 +49,7 @@ describe.each(DUNGEON_PLACES)("the rooms of %s", (dungeon) => {
     }
   });
 
-  test("no push, charge, leap or blink gets out of a room, from anywhere in it", () => {
+  test("no push, charge, leap or blink gets out of a room, from anywhere in it", { tags: ["simulation"] }, () => {
     for (const { box } of rooms)
       for (const from of openIn(dungeon, box, 0.9))
         for (const way of WAYS) {
