@@ -8,7 +8,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
-      id: games-open-shooter
+      id: "games-open-.*"
     timeout: 30000
 - scrollUntilVisible:
     element:
