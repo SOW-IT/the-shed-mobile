@@ -37,8 +37,20 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
 
   const read = (name: string): UnsentNote | null => {
     const text = shelf.read(name);
-    return text === null ? null : { ...(JSON.parse(text) as UnsentNote), kept: true };
+    const note = text === null ? null : (JSON.parse(text) as UnsentNote | null);
+    return note && { ...note, kept: true };
   };
+
+  const clear = (name: string): boolean =>
+    attempt(() => {
+      shelf.remove(name);
+      return true;
+    }) ??
+    attempt(() => {
+      shelf.write(name, "null");
+      return true;
+    }) ??
+    false;
 
   const readAll = (owner: string) => {
     const mine = attempt(() => shelf.names().filter((name) => name.startsWith(`${owner}.`))) ?? [];
@@ -74,7 +86,7 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
   const drop = (place: NotePlace) => {
     const name = noteName(place);
     notesOf(place.owner).delete(name);
-    attempt(() => shelf.remove(name));
+    clear(name);
     changed(place.owner);
   };
 
@@ -89,6 +101,11 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
   };
 
   const find = (place: NotePlace) => notesOf(place.owner).get(noteName(place));
+
+  const latest = (place: NotePlace) => {
+    if (find(place)?.kept) reread(noteName(place));
+    return find(place);
+  };
 
   const all = (owner: string): readonly UnsentNote[] => {
     const list = lists.get(owner) ?? [...notesOf(owner).values()];
@@ -110,8 +127,7 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
   };
 
   const begin = (place: NotePlace, now: boolean) => {
-    if (find(place)?.kept) reread(noteName(place));
-    const note = find(place);
+    const note = latest(place);
     if (!note || note.refused !== undefined || (!now && waitFor(note, Date.now()) > 0)) return null;
     const sent = wordsOf(note);
     const over = note.sending ? [...note.over, note.sending] : note.over;
@@ -120,14 +136,14 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
   };
 
   const finish = (place: NotePlace, sent: Words) => {
-    const note = find(place);
+    const note = latest(place);
     if (!note) return;
     if (sameWords(note, sent)) drop(place);
     else put({ ...note, over: [sent], sending: undefined, failing: undefined });
   };
 
   const fail = (place: NotePlace, sent: Words, refused?: string) => {
-    const note = find(place);
+    const note = latest(place);
     if (!note) return;
     const settled = { ...note, sending: undefined, failing: undefined };
     if (refused === undefined) put({ ...settled, failing: true, due: Date.now() + RETRY_MS });
@@ -139,12 +155,8 @@ export const createUnsentNotes = (shelf: NoteShelf) => {
   const forget = (owner: string): boolean => {
     notesOf(owner).clear();
     changed(owner);
-    return (
-      attempt(() => {
-        for (const name of shelf.names()) if (name.startsWith(`${owner}.`)) shelf.remove(name);
-        return true;
-      }) ?? false
-    );
+    const names = attempt(() => shelf.names().filter((name) => name.startsWith(`${owner}.`)));
+    return names?.map(clear).every(Boolean) ?? false;
   };
 
   const subscribe = (listener: () => void) => {

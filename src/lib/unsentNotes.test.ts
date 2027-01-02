@@ -20,7 +20,7 @@ const BO = placeOf("bo");
 
 const phone = () => {
   const files = new Map<string, string>();
-  const disk = { full: false };
+  const disk = { full: false, stuck: false };
   const shelf: NoteShelf = {
     names: () => [...files.keys()],
     read: (name) => files.get(name) ?? null,
@@ -28,7 +28,10 @@ const phone = () => {
       if (disk.full) throw new Error("No space left");
       files.set(name, text);
     },
-    remove: (name) => void files.delete(name),
+    remove: (name) => {
+      if (disk.stuck) throw new Error("Can't delete");
+      files.delete(name);
+    },
   };
   return { files, disk, shelf, open: () => createUnsentNotes(shelf) };
 };
@@ -202,6 +205,41 @@ test("another tab's words show here, and one it has sent isn't sent twice", asyn
   files.set(noteName(ANN), "{ broken");
   files.set(noteName(placeOf("ann", "q2")), JSON.stringify({ ...placeOf("ann", "q2"), text: "Whole", shared: false, over: [], due: 0 }));
   expect(open().all("ann").map(({ text }) => text)).toEqual(["Whole"]);
+});
+
+test.each([
+  ["saved", () => Promise.resolve(null), { over: [words("Here")] }],
+  ["not sent", () => Promise.reject(new Error("Server Error")), { failing: true }],
+  ["refused", () => Promise.reject(new ConvexError("No")), { over: [words("")] }],
+] as const)("words another tab typed while this one was sending are kept when it's %s", async (_, answer, left) => {
+  const { answers, save } = server();
+  const { open } = phone();
+  const [here, there] = [open(), open()];
+  here.keep(ANN, "Abide", words("Here"), words(""), true);
+  answers.push(() => {
+    there.keep(ANN, "Abide", words("Here and there"), words(""), true);
+    return answer();
+  });
+  await sendNote(ANN, save, { notes: here });
+  expect(open().find(ANN)).toMatchObject({ text: "Here and there", ...left });
+  expect(here.find(ANN)?.refused).toBeUndefined();
+});
+
+test("a note whose file can't be deleted doesn't come back", async () => {
+  const { disk, files, open } = phone();
+  const { save } = server();
+  const notes = open();
+  disk.stuck = true;
+  notes.keep(ANN, "Abide", words("Sent"), words(""), true);
+  await sendNote(ANN, save, { notes });
+  expect(files.size).toBe(1);
+  expect(open().all("ann")).toEqual([]);
+  notes.keep(ANN, "Abide", words("Mine"), words(""));
+  expect(notes.forget("ann")).toBe(true);
+  expect(open().all("ann")).toEqual([]);
+  notes.keep(ANN, "Abide", words("Mine"), words(""));
+  disk.full = true;
+  expect(notes.forget("ann")).toBe(false);
 });
 
 test("the note due first goes first", () => {
