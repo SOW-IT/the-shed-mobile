@@ -130,7 +130,7 @@ export const DevotionalGroupScreen = ({
   }, [isAuthenticated, groupKind, groupId, markRead]);
 
   const isMember = group?.kind === "member";
-  const openedId = isMember && groupPhase(group, today) !== "ended" ? group.id : null;
+  const openedId = isMember && groupPhase(group, today) === "active" ? group.id : null;
   useEffect(() => {
     if (openedId) lastOpenedGroup.set(openedId);
   }, [openedId]);
