@@ -20,7 +20,7 @@ const TRAIL_LONGEST: Partial<Record<MovingTrail, number>> = { pierce: 1.4 };
 const TRAIL_FADE_MS = 240;
 const TRAIL_GAP = 0.22;
 
-type Wake = { head: number; tail: number; ghosts: { share: number; fade: number }[] };
+type Wake = { head: number; tail: number; ghosts: { nth: number; share: number; fade: number }[] };
 
 const BLINK_MS = 380;
 
@@ -36,10 +36,10 @@ export const wakeOf = (skill: MovingTrail, length: number, age: number, ghosts: 
   const longest = TRAIL_LONGEST[skill];
   const shortest = longest === undefined ? 0 : head - longest / length;
   const tail = Math.min(head, Math.max(0, (age - TRAIL_FADE_MS) / moveMs, shortest));
-  const shown = Array.from({ length: ghosts }, (_, n) => (n / Math.max(1, ghosts - 1)) * (1 - gap)).flatMap((share) => {
+  const shown = Array.from({ length: ghosts }, (_, n) => (n / Math.max(1, ghosts - 1)) * (1 - gap)).flatMap((share, nth) => {
     const bornAt = (share + gap) * moveMs;
     if (age < bornAt || share < shortest) return [];
-    return [{ share, fade: Math.max(0, 1 - (age - bornAt) / TRAIL_FADE_MS) }];
+    return [{ nth, share, fade: Math.max(0, 1 - (age - bornAt) / TRAIL_FADE_MS) }];
   });
   return { head, tail, ghosts: shown };
 };

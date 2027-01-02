@@ -365,6 +365,7 @@
         "src/app/games/**",
         "src/components/games/**",
         "src/hooks/{useOffline,useNoSwipeBack,useSignedOut}.ts",
+        "src/lib/anchor.ts",
         "src/lib/games/**"
       ],
       "routes": [
@@ -878,6 +879,7 @@
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/hooks/useNoSwipeBack.ts",
         "src/hooks/useWorldOnline.ts",
+        "src/lib/anchor.ts",
         "src/lib/{framePacer,frameRate,nextFrame,nextFrame.ios,shareFrameRates}.ts",
         "src/world/**",
         "src/worldColours.ts"

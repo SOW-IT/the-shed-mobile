@@ -39,6 +39,7 @@ import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
 import type { Look } from "@shared/world";
+import { ANCHOR } from "../../lib/anchor";
 
 const c = fixedColours.games.hop;
 /** The night page's chalk: the light half of a track's dashes. */
@@ -576,7 +577,7 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
     <View
       pointerEvents="none"
       testID={`hop-effect-drop-${effect.boost}`}
-      style={[styles.effect, { opacity: 1 - share * share, transform: [{ translateX: x - 14 + effect.vx * age }, { translateY: y - 40 + drop }, { rotate: `${spin}deg` }] }]}
+      style={[styles.dropped, { opacity: 1 - share * share, transform: [{ translateX: x - 14 + effect.vx * age }, { translateY: y - 40 + drop }, { rotate: `${spin}deg` }] }]}
     >
       {effect.boost === "propeller" ? <PropellerHat spin={age * 30} /> : <Jetpack flame={null} />}
     </View>
@@ -911,7 +912,8 @@ const styles = StyleSheet.create({
   flame: { width: 9, borderBottomLeftRadius: 5, borderBottomRightRadius: 5, alignItems: "center" },
   flameCore: { width: 4, height: 9, borderRadius: 2 },
   strap: { position: "absolute", left: 4, right: 4, top: 9, height: 3 },
-  effect: { position: "absolute", left: 0, top: 0 },
+  effect: ANCHOR,
+  dropped: { position: "absolute", left: 0, top: 0 },
   half: { position: "absolute", left: 0, top: 0, width: PW / 2, height: PH, borderRadius: 5, borderWidth: 2 },
   bit: { position: "absolute", left: 0, top: 0, width: 4, height: 4, borderRadius: 1 },
   chalkBit: { position: "absolute", left: 0, top: 0, width: 10, height: 6, borderRadius: 2, borderWidth: 1 },

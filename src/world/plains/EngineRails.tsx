@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { alongOf, cornerAlongs, ENGINE_SPEED, loopLength, onLoop, PLAINS, RUNAWAY_ENGINE_KIND, TRACK_WIDTH, type EngineLever, type EngineRails as Rails, type PlainsMap } from "@shared/plains";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { plains as colours } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { Lane } from "./MoveFx";

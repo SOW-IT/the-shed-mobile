@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Image, type ImageSourcePropType, StyleSheet, View } from "react-native";
 import { PLAINS, TRACK_WIDTH, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap, type Track } from "@shared/plains";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { plains as colours } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { Lane } from "./MoveFx";

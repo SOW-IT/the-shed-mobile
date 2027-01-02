@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { FENCE_Z, type GateSide, type MapBox } from "@shared/plainsLayout";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { garden } from "../palette";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 import { fenceLayout, fenceSections } from "./fenceLayout";

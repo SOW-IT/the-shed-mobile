@@ -18,6 +18,7 @@ import { GAME_VIEWS } from "@/lib/games/playArea";
 import { useBoardReach } from "./boardReach";
 import { Preload, Sprite } from "./Sprite";
 import { useReducedMotion } from "react-native-reanimated";
+import { ANCHOR } from "../../lib/anchor";
 
 const c = fixedColours.games.shooter;
 const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
@@ -233,7 +234,7 @@ const Passing = memo(function Passing({ source, width, height, shift, testID }: 
       )),
     [source, width, height]
   );
-  return <View testID={testID} style={[styles.passing, { transform: [{ translateY: shift - height }] }]}>{pair}</View>;
+  return <View testID={testID} style={[ANCHOR, { transform: [{ translateY: shift - height }] }]}>{pair}</View>;
 });
 
 const Sky = ({ width, height, time }: Size & { time: number }) => {

@@ -40,6 +40,7 @@ import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./Ga
 import { GameFrame, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
 import { Sideways, useSideways } from "./Sideways";
+import { ANCHOR } from "../../lib/anchor";
 
 const c = fixedColours.games.glider;
 const BOARD_WIDTH = GAME_VIEWS.glider.size;
@@ -696,10 +697,10 @@ export const GliderGame = ({
 };
 
 const styles = StyleSheet.create({
-  world: { position: "absolute", left: 0, top: 0, width: 0, height: 0, transformOrigin: "top left" },
+  world: ANCHOR,
   column: { position: "absolute", backgroundColor: c.ground, transformOrigin: "top left" },
   clip: { position: "absolute", overflow: "hidden" },
-  clipInner: { position: "absolute", width: 0, height: 0 },
+  clipInner: ANCHOR,
   flag: { position: "absolute", width: 60, height: 96 },
   pole: { position: "absolute", left: 0, top: 0, width: 6, height: 96, borderRadius: 3 },
   pennant: {

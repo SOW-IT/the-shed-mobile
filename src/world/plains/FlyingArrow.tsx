@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import type { Look } from "@shared/world";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { bodyPoint, figureFor } from "../Person";
 import { ArrowShot, bowTipReach } from "./ClassFx";
 import { bowPose } from "./classPoses";

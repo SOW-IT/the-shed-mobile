@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { garden, hud, plains as colours } from "../palette";
 import { HurtFlush, LitBody, moodArtOf, useDusk, useMood } from "./Mood";
 import { showsPain } from "./hurtLook";

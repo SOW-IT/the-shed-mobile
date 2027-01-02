@@ -2,7 +2,7 @@ import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
 import { dungeonFrom, type Look } from "@shared/world";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { Avatar, figureFor } from "../Person";
 import { garden, plains as colours } from "../palette";
 import { PersonShade } from "./FootShade";

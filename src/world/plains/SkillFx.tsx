@@ -105,10 +105,10 @@ export const SkillTrail = ({ cam, from, to, age, skill }: { cam: PlainsCamera; f
           }}
         />
       ) : null}
-      {wake.ghosts.map(({ share, fade }, n) => {
+      {wake.ghosts.map(({ nth, share, fade }, n) => {
         const at = point(share);
         const ghost = size * (0.7 + 0.3 * fade);
-        return <View key={share} style={[styles.ghost, { left: at.x - ghost / 2, top: at.y - ghost / 2, width: ghost, height: ghost, borderRadius: ghost / 2, backgroundColor: n === wake.ghosts.length - 1 ? core : glow, opacity: fade * 0.7 }]} />;
+        return <View key={nth} style={[styles.ghost, { left: at.x - ghost / 2, top: at.y - ghost / 2, width: ghost, height: ghost, borderRadius: ghost / 2, backgroundColor: n === wake.ghosts.length - 1 ? core : glow, opacity: fade * 0.7 }]} />;
       })}
     </View>
   );

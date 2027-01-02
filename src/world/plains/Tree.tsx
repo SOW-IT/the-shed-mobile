@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { TreeKind } from "@shared/plains";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { fadeFor } from "./fade";
 import { useMood } from "./Mood";
 import { TREE_ART } from "./plainsArt";

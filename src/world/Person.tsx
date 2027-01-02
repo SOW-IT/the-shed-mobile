@@ -1,7 +1,7 @@
 import { bodyScale, FULL_OUTFITS, lookPart, nudge, OUTFIT, sleevesOf, type EmoteId, type Look, type MutualKind, type Pose } from "@shared/world";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
-import { ANCHOR } from "./anchor";
+import { ANCHOR } from "../lib/anchor";
 import { BareView as View } from "./BareView";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";

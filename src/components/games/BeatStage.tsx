@@ -11,6 +11,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import { runOnJS, useAnimatedReaction, useReducedMotion } from "react-native-reanimated";
 import { BeatRoad, isLanded, TIER_COLOURS } from "./BeatRoad";
 import { clearLanes, COUNTS_LIGHTS, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
+import { ANCHOR } from "../../lib/anchor";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
   star: { position: "absolute", left: 0, top: 0, width: STAR, height: STAR, borderRadius: STAR, backgroundColor: c.text },
   touch: { position: "absolute", left: 0, top: 0 },
   key: { position: "absolute", fontFamily: fonts.display, fontSize: 18, textAlign: "center", pointerEvents: "none" },
-  burst: { position: "absolute", width: 0, height: 0 },
+  burst: ANCHOR,
   glow: { position: "absolute", left: -GLOW / 2, top: -GLOW / 2, width: GLOW, height: GLOW },
   core: { position: "absolute", left: -CORE, top: -CORE / 2, width: CORE * 2, height: CORE, ...gradientStyle(`radial-gradient(ellipse at center, ${c.line} 0%, ${c.line}99 25%, ${c.line}00 70%)`) },
   ring: { position: "absolute", left: -RING / 2, top: -RING / 2, width: RING, height: RING, borderRadius: RING / 2, borderWidth: 5 },

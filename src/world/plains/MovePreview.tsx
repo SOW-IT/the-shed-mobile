@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { gearSeen } from "@shared/plainsGear";
 import { chargeGrowth, isHavenSkill, isLeapSkill, jobRadius, type Job } from "@shared/plainsJobs";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { useBatterySaver } from "../settings";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";

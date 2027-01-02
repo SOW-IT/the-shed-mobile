@@ -8,8 +8,14 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
-      id: games-open-cafe
+      id: "games-open-.*"
     timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: games-open-cafe
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 # Let the list settle first: a tap straight after it appears was lost (as in hop).
 - waitForAnimationToEnd:
     timeout: 5000

@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CafePiece } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D } from "./Solid3D";
+import { ANCHOR } from "../../../lib/anchor";
 
 const Dot = ({ colour, size }: { colour: string; size: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colour }} />;
 
@@ -200,6 +201,6 @@ const styles = StyleSheet.create({
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },
   glyphBox: { borderWidth: 2, borderRadius: 3 },
   glyphFill: { flex: 1, margin: 2, borderRadius: 2 },
-  glyphSolid: { position: "absolute", width: 0, height: 0 },
+  glyphSolid: ANCHOR,
   glyphPeg: { position: "absolute", width: 6, height: 6, borderRadius: 3 },
 });
