@@ -14,6 +14,10 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/reap-groups-reading"
 - tapOn:
     id: note-b4
+- eraseText: 80
+- extendedWaitUntil:
+    visible: "Only you can see this.( Saved)?"
+    timeout: 15000
 - inputText: "Stay close to him."
 - extendedWaitUntil:
     visible: "Only you can see this. Saved"
