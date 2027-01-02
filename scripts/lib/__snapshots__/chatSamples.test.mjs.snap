@@ -847,7 +847,7 @@ exports[`main-checks failed > matches its snapshot 1`] = `
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Web checks failed</b></font> · a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+                    "text": "<font color="#d93025"><b>Web checks failed</b></font> · plains-metro-2: ✘ the train's doors took the Warrior to The Metro 1, and 1 more",
                     "wrapText": true,
                   },
                 },
@@ -855,6 +855,23 @@ exports[`main-checks failed > matches its snapshot 1`] = `
                   "decoratedText": {
                     "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
                     "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "header": "All of them",
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "plains-metro-2: ✘ the train's doors took the Warrior to The Metro 1",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "beat: ✘ notes tapped on the line count at 0.5x",
                     "wrapText": true,
                   },
                 },
@@ -883,7 +900,7 @@ exports[`main-checks failed > matches its snapshot 1`] = `
         "cardId": "main-checks",
       },
     ],
-    "fallbackText": "❌ The SHED Web checks failed: a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+    "fallbackText": "❌ The SHED Web checks failed: plains-metro-2: ✘ the train's doors took the Warrior to The Metro 1, and 1 more",
   },
   "threadKey": undefined,
 }
@@ -907,7 +924,7 @@ exports[`main-sweep failed > matches its snapshot 1`] = `
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Screen check failed</b></font> · a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+                    "text": "<font color="#d93025"><b>Screen check failed</b></font> · staff /world?sheet=character: not ready after 15s, opened twice: the World says &quot;Opening the Garden…&quot;",
                     "wrapText": true,
                   },
                 },
@@ -943,7 +960,7 @@ exports[`main-sweep failed > matches its snapshot 1`] = `
         "cardId": "main-sweep",
       },
     ],
-    "fallbackText": "❌ The SHED Screen check failed: a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+    "fallbackText": "❌ The SHED Screen check failed: staff /world?sheet=character: not ready after 15s, opened twice: the World says "Opening the Garden…"",
   },
   "threadKey": undefined,
 }

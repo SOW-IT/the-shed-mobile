@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { blocking, describeChecks, parseQuarantine, runChecks, verdictOf, warmUpFor } from "./verifyChecks.mjs";
+import { blocking, describeChecks, parseQuarantine, passedOnSecondTry, runChecks, verdictOf, warmUpFor } from "./verifyChecks.mjs";
 import { readFeatureMap } from "./verifyPlan.mjs";
 
 const checks = ["a", "b", "c"].map((name) => ({ name, file: `${name}.yaml` }));
@@ -31,6 +31,27 @@ describe("runChecks", () => {
     expect(order).toEqual(["a1", "a2", "a3", "b1", "b2", "b3"]);
     expect(results.map((r) => r.verdict)).toEqual(["flaky", "pass"]);
     expect(blocking(results).map((r) => r.name)).toEqual(["a"]);
+  });
+
+  test("with a second try, a check that failed runs once more after the others, and is listed as flaky when it passes then", async () => {
+    const order = [];
+    const broken = { a: ["lost a step", null], b: ["broke", "broke again"] };
+    const results = await runChecks(checks, async ({ name }, attempt) => {
+      order.push(`${name}${attempt}`);
+      return broken[name]?.[attempt - 1] ?? null;
+    }, { platform: "web", secondTry: true, now: clock() });
+    expect(order).toEqual(["a1", "b1", "c1", "a2", "b2"]);
+    expect(results.map((r) => r.verdict)).toEqual(["flaky", "fail", "pass"]);
+    expect(results.filter(passedOnSecondTry).map((r) => r.name)).toEqual(["a"]);
+    expect(blocking(results).map((r) => r.name)).toEqual(["b"]);
+    expect(describeChecks(results)).toBe(["checks passed: c; 1 of 3 checks failed: b (0 of 2 runs passed); flaky, failed and then passed on a second try: a", "b #1: broke", "b #2: broke again", "a: lost a step"].join("\n"));
+  });
+
+  test("more failures than chance makes get no second try", async () => {
+    let runs = 0;
+    const results = await runChecks(["a", "b", "c", "d"].map((name) => ({ name })), async () => (runs++ < 4 ? "broke" : null), { platform: "web", secondTry: true, now: clock() });
+    expect(runs).toBe(4);
+    expect(blocking(results)).toHaveLength(4);
   });
 
   test("a quarantined check still runs, and doesn't block", async () => {

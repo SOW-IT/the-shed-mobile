@@ -216,14 +216,26 @@ export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [],
   });
 };
 
-export const mainSweepMessage = ({ sha, commitUrl, runUrl }) =>
+const FIRST_CHARS = 150;
+const LISTED_CHARS = 300;
+
+const failureDetail = (failures) => {
+  if (failures.length === 0) return "the run's log says why. Releases aren't held back";
+  const first = failures[0].length > FIRST_CHARS ? `${failures[0].slice(0, FIRST_CHARS)}…` : failures[0];
+  return failures.length > 1 ? `${first}, and ${failures.length - 1} more` : first;
+};
+
+const failureList = (failures) => ({ label: "All of them", items: failures.length > 1 ? failures.map((line) => text(line, LISTED_CHARS)) : [] });
+
+export const mainSweepMessage = ({ sha, commitUrl, runUrl, failures = [] }) =>
   chatCard({
     id: "main-sweep",
     subtitle: "Twice-daily screen check of main",
     status: "failure",
     label: "Screen check failed",
-    detail: "a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+    detail: failureDetail(failures),
     facts: [commitFact(sha, commitUrl)],
+    list: failureList(failures),
     buttons: [{ text: "Open run", url: runUrl }],
   });
 
@@ -238,14 +250,15 @@ export const webReleaseMessage = ({ sha, commitUrl, runUrl }) =>
     buttons: [{ text: "Open run", url: runUrl }],
   });
 
-export const mainChecksMessage = ({ sha, commitUrl, runUrl }) =>
+export const mainChecksMessage = ({ sha, commitUrl, runUrl, failures = [] }) =>
   chatCard({
     id: "main-checks",
     subtitle: "Twice-daily run of every web check on main",
     status: "failure",
     label: "Web checks failed",
-    detail: "a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+    detail: failureDetail(failures),
     facts: [commitFact(sha, commitUrl)],
+    list: failureList(failures),
     buttons: [{ text: "Open run", url: runUrl }],
   });
 

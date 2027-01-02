@@ -75,6 +75,8 @@ any run on main.
   --only <area|/route> one area of scripts/verify/feature-map.json, or one route
   --before             also take before screenshots from the base
   --repeat <n>         run each check n times in a row; one that passes only some of them fails the run (flaky)
+  --second-try         run a check that failed once more at the end; one that then passes is listed as flaky and
+                       doesn't fail the run. Main's twice-daily run uses it, a PR never does
   --check <a,b>        run only these checks of the planned areas (with --repeat, to measure one check's flake rate)
   --base <ref>         compare against this ref (default origin/main)
   --unattended         unmapped files run everything instead of stopping (default when CI is set)
@@ -166,6 +168,7 @@ const parseArgs = (argv) => {
     publishOnly: flags.has("publish-only"),
     history: flags.has("history"),
     repeat: repeatCount(values.repeat),
+    secondTry: flags.has("second-try"),
     checks: values.check?.split(",").filter(Boolean) ?? null,
     skip: skipSet(values.skip),
     // Checked here, passed to scripts/sweep.mjs as it came.
@@ -525,8 +528,8 @@ const runCheck = (args, options) =>
 // or throws naming every check that fell short, after all of them have run.
 // `screens` is what the route pass said, and whether it failed: the checks
 // run either way.
-const recordChecks = async ({ label, platform, checks, repeat, runOne, screens, lanes = [checks] }) => {
-  const options = { platform, repeat: label === "after" ? repeat : 1, quarantine: loadQuarantine() };
+const recordChecks = async ({ label, platform, checks, repeat, runOne, screens, lanes = [checks], secondTry = false }) => {
+  const options = { platform, repeat: label === "after" ? repeat : 1, secondTry, quarantine: loadQuarantine() };
   const results = (await Promise.all(lanes.map((set, i) => runChecks(set, (check, attempt) => runOne(check, attempt, i + 1), options)))).flat();
   checkResults.push(...results.map((result) => ({ ...result, phase: label })));
   const [first, ...why] = describeChecks(results).split("\n");
@@ -740,7 +743,7 @@ const serveBuild = async (app, work, lane) => {
   await waitFor("web server", () => httpOk(`http://localhost:${web}/`), 180_000);
 };
 
-const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null, app = null, together = false, lanes = 1 } = {}) => {
+const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null, app = null, together = false, lanes = 1, secondTry = false } = {}) => {
   if (!app) {
     requireFreePort(PORTS.web);
     start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), ...CLEAR_METRO], {
@@ -774,7 +777,7 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat
       screens = { failed: result.status !== 0, text: result.status === 0 ? summary : `${summary} ${broken}`.trim() };
     }
     return await recordChecks({
-      label, platform: "web", checks, repeat, screens, lanes: splitLanes(checks, lanes),
+      label, platform: "web", checks, repeat, screens, secondTry, lanes: splitLanes(checks, lanes),
       runOne: async ({ name, file }, attempt, lane) => {
         const check = await runCheck([
           file, "--base", `http://localhost:${lanePorts(lane).web}`, "--out", join(out, "checks"),
@@ -1391,7 +1394,7 @@ const main = async () => {
           const routes = resolveRoutes(plan.routes, seed);
           await runScreens({
             web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, rolesFor(label), join(artifacts, label, "web"), checksOf("web.mjs"), args.repeat, {
-              skipRoutes: args.skip.has("routes"), shard: args.routeShard, app, together: args.built && !args.before, lanes: args.lanes,
+              skipRoutes: args.skip.has("routes"), shard: args.routeShard, app, together: args.built && !args.before, lanes: args.lanes, secondTry: args.secondTry,
             }), { soft })),
             ios: args.ios && (async () => {
               await step(`${label}: iOS reset`, () => resetApp(udid, args.app), { soft });

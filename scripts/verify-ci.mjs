@@ -16,6 +16,7 @@ import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedAgainst, planFiles, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
 import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, planEveryCheck, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
+import { passedOnSecondTry } from "./lib/verifyChecks.mjs";
 import { planSweep, readFeatureMap } from "./lib/verifyPlan.mjs";
 
 const [command, ...rest] = process.argv.slice(2);
@@ -23,6 +24,7 @@ const arg = (name, fallback) => {
   const index = rest.indexOf(`--${name}`);
   return index === -1 ? fallback : rest[index + 1];
 };
+const oneLine = (text) => String(text).replace(/\s+/g, " ").slice(0, 300);
 const stepSummary = process.env.GITHUB_STEP_SUMMARY || null;
 const say = (markdown) => {
   console.log(markdown);
@@ -96,6 +98,7 @@ const summary = () => {
   const markdown = ciSummaryMarkdown(report);
   writeFileSync(join(out, "summary.md"), markdown);
   say(markdown);
+  for (const check of report.checks.filter(passedOnSecondTry)) console.log(`::warning title=Flaky check::${check.name} failed and then passed on a second try: ${oneLine(check.runs.find((run) => !run.ok).why)}`);
   return report.verdict === "pass" ? 0 : 1;
 };
 

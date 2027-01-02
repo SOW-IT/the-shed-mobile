@@ -6,7 +6,7 @@
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
-import { blocking, describeChecks } from "./verifyChecks.mjs";
+import { blocking, describeChecks, passedOnSecondTry } from "./verifyChecks.mjs";
 import { SCHEMA_FILE } from "./schemaDiff.mjs";
 import { SEED_FILE } from "./seedDiff.mjs";
 import { classify, planVerification, SWEEP_TOOLING } from "./verifyPlan.mjs";
@@ -32,6 +32,9 @@ export const VERIFY_TOOLING = [
   "scripts/lib/stableFrames.mjs",
   "scripts/lib/sweepSeedData.mjs",
   "scripts/lib/sweepShards.mjs",
+  "scripts/lib/sweepScreen.mjs",
+  "scripts/lib/sweepSettle.mjs",
+  "scripts/lib/sweepVerdict.mjs",
   "scripts/lib/verifyChecks.mjs",
   "scripts/lib/verifyCi.mjs",
   "scripts/lib/verifyPhase.mjs",
@@ -209,8 +212,8 @@ const shardOf = (id, name, args) => ({ id, name, args: ["--no-ios", "--built", .
 
 const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
 
-const checkShards = (names) =>
-  packChecks(names).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
+const checkShards = (names, extra = []) =>
+  packChecks(names).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard, extra)));
 
 /** Whether a diff changes the sweep's own scripts or jobs: then those jobs run, whatever else opens the screens. The seed is data. */
 const changesSweep = (changed) => changed.some((file) => file !== SEED_FILE && SWEEP_TOOLING.some((glob) => matchesGlob(file, glob)));
@@ -348,7 +351,7 @@ export const planEveryCheck = ({ map, webChecks }) => {
     areas: Object.keys(map.areas),
     routes: [],
     checks: names.map((name) => ({ name, repeat: 1 })),
-    shards: checkShards(names),
+    shards: checkShards(names, ["--second-try"]),
     coversSweep: false,
   };
 };
@@ -508,10 +511,10 @@ export const ciSummaryMarkdown = (report) => {
       "",
       "| Check | Verdict | Runs | Slowest |",
       "| --- | --- | --- | --- |",
-      ...report.checks.map((check) => `| ${check.name} | ${check.quarantine ? `${check.verdict}, quarantined (${cell(check.quarantine.owner)})` : (MARK[check.verdict] ?? check.verdict)} | ${check.runs.map((run) => (run.ok ? "✔" : "✘")).join("")} | ${check.slowestSeconds}s${check.nearLimit ? " ⚠ near limit" : ""} |`),
+      ...report.checks.map((check) => `| ${check.name} | ${check.quarantine ? `${check.verdict}, quarantined (${cell(check.quarantine.owner)})` : (passedOnSecondTry(check) ? "⚠ flaky, passed on a second try" : (MARK[check.verdict] ?? check.verdict))} | ${check.runs.map((run) => (run.ok ? "✔" : "✘")).join("")} | ${check.slowestSeconds}s${check.nearLimit ? " ⚠ near limit" : ""} |`),
     );
     const why = describeChecks(report.checks).split("\n").slice(1);
-    if (blocking(report.checks).length > 0 || why.length > 0) lines.push("", "Why checks failed:", "", ...why.map((line) => `- ${line}`));
+    if (blocking(report.checks).length > 0 || why.length > 0) lines.push("", blocking(report.checks).length > 0 ? "Why checks failed:" : "Failures that weren't counted:", "", ...why.map((line) => `- ${line}`));
   }
   if (report.screens.length > 0) {
     const notSame = report.screens.filter((screen) => screen.verdict !== "same");

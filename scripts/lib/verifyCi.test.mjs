@@ -189,7 +189,8 @@ describe("planCiVerify", () => {
   test("main's twice-daily run: every check once and no screens, each time the schedule runs", () => {
     const result = planEveryCheck({ map: realMap, webChecks: realChecks });
     expect(result.checks.map((check) => check.name).sort()).toEqual([...realChecks].sort());
-    expect(result.shards.every((shard) => shard.id.startsWith("checks-"))).toBe(true);
+    expect(result.shards.every((shard) => shard.id.startsWith("checks-") && shard.args.endsWith(" --second-try"))).toBe(true);
+    expect(plan(["src/theme.ts", "scripts/verify/checks/pews.web.mjs"]).shards.some((shard) => shard.args.includes("--second-try"))).toBe(false);
     const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
     expect([...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron)).toEqual(["23 5,17 * * *"]);
     expect(ci).toContain("        id: verify\n        if: github.event_name == 'pull_request' || github.event_name == 'schedule'\n");
