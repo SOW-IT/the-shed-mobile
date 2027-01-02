@@ -340,6 +340,7 @@ describe("email changes: the person stays the same", () => {
         year: YEAR,
         submittedAt: 0,
         accountEmail: OLD,
+        raisedBy: userId,
         name: "Lee",
         email: OLD,
         category: "Other",
