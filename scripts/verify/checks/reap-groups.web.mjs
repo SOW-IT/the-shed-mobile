@@ -18,8 +18,38 @@ const expect = (what, ok) => {
 };
 const browser = await chromium.launch();
 
+const withCuttableLine = async (context) => {
+  const line = { down: false, holdingNotes: false, sockets: new Set() };
+  await context.routeWebSocket(/\/api\/.*\/sync/, (socket) => {
+    if (line.down) return void socket.close({ code: 4000 });
+    const server = socket.connectToServer();
+    line.sockets.add(socket);
+    socket.onMessage((message) => {
+      if (!(line.holdingNotes && String(message).includes("studyNotes:save"))) server.send(message);
+    });
+    server.onMessage((message) => socket.send(message));
+  });
+  const closeAll = async () => {
+    for (const socket of line.sockets) await socket.close({ code: 4000 });
+    line.sockets.clear();
+  };
+  return {
+    cut: async () => {
+      line.down = true;
+      await context.setOffline(true);
+      await closeAll();
+    },
+    mend: async ({ holdingNotes = false } = {}) => {
+      line.down = false;
+      line.holdingNotes = holdingNotes;
+      await context.setOffline(false);
+      await closeAll();
+    },
+  };
+};
 const opened = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, permissions: ["clipboard-read", "clipboard-write"] });
+  context.line = await withCuttableLine(context);
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (error) => failures.push(`page error: ${failureLine(error)}`));
@@ -60,7 +90,7 @@ try {
   await words(signedOut, "Sign in to see this group").waitFor();
   expect("signed out, the link doesn't name the group", (await signedOut.getByText(NAME).count()) === 0);
 
-  const newcomer = await opened(NEWCOMER);
+  let newcomer = await opened(NEWCOMER);
   await newcomer.goto(groupUrl);
   await words(newcomer, "You're not in this group").waitFor();
   await newcomer.goto(joinUrl);
@@ -83,6 +113,71 @@ try {
   await words(leader, QUESTION).waitFor();
   await shown(leader.getByTestId("note-b4")).waitFor();
   expect("the group's leader can't see a private note", (await leader.getByText("Stay close to him.").count()) === 0);
+
+  const phone = newcomer.context();
+  const noteOf = (page) => shown(page.getByTestId("note-b4"));
+  const noteIs = (page, text) => page.waitForFunction((wanted) => [...document.querySelectorAll('[data-testid="note-b4"]')].some((field) => field.value === wanted), text);
+  const keptNotes = (page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("reap.note.")).length);
+  const KEPT = "Only you can see this. Kept in this browser. It'll send when you're back online.";
+  const reading = newcomer.url();
+  const reopen = async () => {
+    const page = await phone.newPage();
+    page.setDefaultTimeout(30_000);
+    page.on("pageerror", (error) => failures.push(`page error: ${failureLine(error)}`));
+    await page.goto(reading);
+    return page;
+  };
+  await phone.line.cut();
+  await noteOf(newcomer).fill("Typed with no signal.");
+  await words(newcomer, KEPT).waitFor();
+  await shot(newcomer, "kept-offline");
+  await newcomer.close();
+  await phone.line.mend({ holdingNotes: true });
+  newcomer = await reopen();
+  await noteIs(newcomer, "Typed with no signal.");
+  await words(newcomer, "Only you can see this. Saving…").waitFor();
+  await shot(newcomer, "kept-reopened");
+  await phone.line.mend();
+  await words(newcomer, "Only you can see this. Saved").waitFor();
+  expect("a note that has been sent is off the device", (await keptNotes(newcomer)) === 0);
+  await shot(newcomer, "kept-sent");
+
+  const laptop = await opened(NEWCOMER);
+  await laptop.goto(reading);
+  await noteIs(laptop, "Typed with no signal.");
+  await phone.line.cut();
+  await noteOf(newcomer).fill("Older, from the phone.");
+  await words(newcomer, KEPT).waitFor();
+  await noteOf(laptop).fill("Newer, from the laptop.");
+  await words(laptop, "Only you can see this. Saved").waitFor();
+  await phone.line.mend();
+  await words(newcomer, "Another note of yours").waitFor();
+  await words(newcomer, "Newer, from the laptop.").waitFor();
+  await noteIs(newcomer, "Older, from the phone.");
+  await shot(newcomer, "kept-both");
+  await button(newcomer, "Delete note").click();
+  await words(newcomer, "Delete this note?").waitFor();
+  await confirm(newcomer, "Delete");
+  await words(newcomer, "Another note of yours").waitFor({ state: "hidden" });
+  await laptop.context().close();
+
+  await phone.line.mend({ holdingNotes: true });
+  await noteOf(newcomer).fill("Never sent from here.");
+  await words(newcomer, "Only you can see this. Saving…").waitFor();
+  await newcomer.setViewportSize({ width: 1280, height: 844 });
+  await button(newcomer, "Sign out").click();
+  await shown(newcomer.getByText(/signing out deletes it from this browser/)).waitFor();
+  await shot(newcomer, "kept-sign-out");
+  await confirm(newcomer, "Sign out");
+  await button(newcomer, "Sign out").waitFor({ state: "hidden" });
+  await newcomer.waitForFunction(() => !Object.keys(localStorage).some((key) => key.startsWith("reap.note.")));
+  await newcomer.setViewportSize({ width: 390, height: 844 });
+  await phone.line.mend();
+  await signInAs(newcomer, NEWCOMER);
+  await newcomer.goto(reading);
+  await noteIs(newcomer, "Older, from the phone.");
+  await noteOf(newcomer).fill("Stay close to him.");
+  await words(newcomer, "Only you can see this. Saved").waitFor();
   await shown(newcomer.getByRole("checkbox", { name: "Share with the group" })).click();
   await words(leader, "Stay close to him.").waitFor();
   await words(leader, "Newcomer Nia").waitFor();
@@ -109,10 +204,27 @@ try {
 
   await button(leader, "Change Newcomer Nia").click();
   expect("someone who isn't a leader in SOW can't be made a group leader", (await leader.getByRole("button", { name: "Make a group leader" }).count()) === 0);
+  await newcomer.goto(reading);
+  await noteIs(newcomer, "Stay close to him, and pray.");
+  await phone.line.cut();
+  await noteOf(newcomer).fill("Written just before being removed.");
+  await shown(newcomer.getByText(/Kept in this browser/)).waitFor();
   await button(leader, "Remove from the group").click();
   await words(leader, "Remove Newcomer Nia?").waitFor();
   await confirm(leader, "Remove");
   await words(leader, "1 person").waitFor();
+  await phone.line.mend();
+  await words(newcomer, "Your note couldn't be sent").waitFor();
+  await words(newcomer, "Written just before being removed.").waitFor();
+  await shot(newcomer, "refused");
+  await button(newcomer, "Copy").click();
+  await button(newcomer, "Copied").waitFor();
+  expect("the words that couldn't be sent can be copied", (await newcomer.evaluate(() => navigator.clipboard.readText())) === "Written just before being removed.");
+  await button(newcomer, "Delete note").click();
+  await words(newcomer, "Delete this note?").waitFor();
+  await confirm(newcomer, "Delete");
+  await words(newcomer, "Your note couldn't be sent").waitFor({ state: "hidden" });
+  expect("a deleted note is off the device", (await keptNotes(newcomer)) === 0);
   await newcomer.goto(groupUrl);
   await words(newcomer, "You're not in this group").waitFor();
 

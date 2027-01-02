@@ -6,21 +6,21 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { REAP_LIMITS } from "@shared/reapGroups";
 import { Btn, Card, Checkbox, ConfirmDialog, ErrorBanner, Field, Muted, SectionTitle, Txt } from "@/components/ui";
+import { useAccountId } from "@/hooks/useAccountId";
+import { useUnsentNote } from "@/lib/sendNotes";
+import type { NotePlace } from "@/lib/unsentNotes";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { useAttempt } from "./useAttempt";
 import { useSavedNote } from "./useSavedNote";
 
 type Note = NonNullable<FunctionReturnType<typeof api.studyNotes.onQuestion>>["merged"][number];
-type Reading = { groupId: Id<"reapGroups">; studyId: Id<"studies">; ended: boolean };
+type Reading = { groupId: Id<"reapGroups">; studyId: Id<"studies">; title: string; ended: boolean };
 
-const SHOWN_STATE = { idle: null, saving: "Saving…", saved: "Saved", failed: null };
 const NO_NOTE = { text: "", shared: false };
+const NO_NOTES = { mine: null, merged: [], answers: [] };
 
-const MyNote = ({ reading, questionId, stored }: { reading: Reading; questionId: string; stored: Note | null }) => {
-  const save = useMutation(api.studyNotes.save);
-  const { note, state, error, change, saveNow } = useSavedNote(stored ? { text: stored.text, shared: stored.shared } : NO_NOTE, (next) =>
-    save({ groupId: reading.groupId, studyId: reading.studyId, questionId, ...next })
-  );
+const MyNote = ({ place, study, stored }: { place: NotePlace; study: string; stored: Note | null }) => {
+  const { note, state, error, change, saveAgain } = useSavedNote(place, study, stored ?? NO_NOTE);
   const written = note.text.trim() !== "";
   return (
     <View style={styles.mine}>
@@ -31,12 +31,12 @@ const MyNote = ({ reading, questionId, stored }: { reading: Reading; questionId:
         multiline
         autoCapitalize="sentences"
         maxLength={REAP_LIMITS.note}
-        testID={`note-${questionId}`}
+        testID={`note-${place.questionId}`}
       />
-      <Muted>{[note.shared ? "Your group can see this." : "Only you can see this.", SHOWN_STATE[state]].filter(Boolean).join(" ")}</Muted>
+      <Muted>{[note.shared ? "Your group can see this." : "Only you can see this.", state].filter(Boolean).join(" ")}</Muted>
       {written ? <Checkbox checked={note.shared} label="Share with the group" onToggle={() => change({ ...note, shared: !note.shared }, true)} /> : null}
       <ErrorBanner message={error} />
-      {state === "failed" ? <Btn title="Save again" variant="tonal" onPress={saveNow} /> : null}
+      {error ? <Btn title="Save again" variant="tonal" onPress={saveAgain} /> : null}
     </View>
   );
 };
@@ -78,14 +78,17 @@ const MergedNote = ({ note, ended }: { note: Note; ended: boolean }) => {
   );
 };
 
-export const QuestionNotes = ({ reading, questionId }: { reading: Reading; questionId: string }) => {
-  const { groupId, studyId, ended } = reading;
-  const notes = useQuery(api.studyNotes.onQuestion, { groupId, studyId, questionId });
+const AccountNotes = ({ place, reading }: { place: NotePlace; reading: Reading }) => {
+  const { groupId, studyId, questionId } = place;
+  const { ended, title } = reading;
+  const loaded = useQuery(api.studyNotes.onQuestion, { groupId, studyId, questionId });
+  const unsent = useUnsentNote(place);
+  const notes = loaded === undefined && unsent ? NO_NOTES : loaded;
   if (!notes) return null;
   const { mine, merged, answers } = notes;
   return (
     <View style={styles.notes}>
-      {!ended ? <MyNote reading={reading} questionId={questionId} stored={mine} /> : mine ? <Written who="Your note" text={mine.text} /> : null}
+      {!ended ? <MyNote place={place} study={title} stored={mine} /> : mine ? <Written who="Your note" text={mine.text} /> : null}
       {merged.map((note) => (
         <MergedNote key={note._id} note={note} ended={ended} />
       ))}
@@ -94,6 +97,12 @@ export const QuestionNotes = ({ reading, questionId }: { reading: Reading; quest
       ))}
     </View>
   );
+};
+
+export const QuestionNotes = ({ reading, questionId }: { reading: Reading; questionId: string }) => {
+  const owner = useAccountId();
+  const { groupId, studyId } = reading;
+  return owner ? <AccountNotes key={owner} place={{ owner, groupId, studyId, questionId }} reading={reading} /> : null;
 };
 
 export const RemovedQuestions = ({ reading, here }: { reading: Reading; here: (partId: string) => boolean }) => {

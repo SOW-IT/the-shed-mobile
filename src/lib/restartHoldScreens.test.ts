@@ -17,7 +17,7 @@ const NEEDS_NO_HOLD: Record<string, string> = {
   "components/events/RiskForm.tsx": "part of event-requests/[id]/[form], which holds it",
   "components/finance/FinanceSettings.tsx": "short lines and amounts",
   "components/forms/FormQuestions.tsx": "part of the request forms, which hold it",
-  "components/reap/QuestionNotes.tsx": "useSavedNote holds it until the note is saved",
+  "components/reap/QuestionNotes.tsx": "keeps what's typed on the phone, and StudyNoteSync holds it when it can't",
   "components/reap/GroupDetailsSheet.tsx": "typed in its own Sheet",
   "components/ui/forms.tsx": "the fields themselves",
 };

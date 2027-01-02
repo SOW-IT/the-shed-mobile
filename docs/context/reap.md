@@ -57,7 +57,8 @@ _Avoid_: session, event, weekly
 **Study note**:
 What a person writes beside a question. Only they can see it, unless they share
 that answer with their REAP group. An admin sees a shared answer only as someone
-in that group, and never a private one.
+in that group, and never a private one. Until it's saved it's an **unsent note**,
+kept on the device for the account that wrote it.
 _Avoid_: comment, response, devotional
 
 **Group link**:

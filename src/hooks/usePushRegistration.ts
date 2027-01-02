@@ -6,6 +6,8 @@ import * as Notifications from "expo-notifications";
 import { type Href, useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { AppState, Platform } from "react-native";
+import { useAccountId } from "@/hooks/useAccountId";
+import { sendAllNotes, unsentNotes } from "@/lib/sendNotes";
 import { consumeNotificationDeepLink } from "../../shared/deepLinks";
 import { api } from "../../convex/_generated/api";
 
@@ -23,6 +25,9 @@ const handledNotificationIds = new Set<string>();
 let thisPhoneToken: string | null = null;
 
 const UNREGISTER_WAIT_MS = 3000;
+const SEND_NOTES_WAIT_MS = 5000;
+
+const within = (ms: number, task: Promise<unknown>) => Promise.race([task, new Promise((resolve) => setTimeout(resolve, ms))]);
 
 async function registerThisPhone(
   register: (args: { token: string }) => Promise<null>,
@@ -59,22 +64,23 @@ export const useSignOut = () => {
   const { signOut } = useAuthActions();
   const register = useMutation(api.push.register);
   const unregister = useMutation(api.push.unregister);
+  const saveNote = useMutation(api.studyNotes.save);
+  const owner = useAccountId();
   return useCallback(async () => {
+    if (owner && unsentNotes.all(owner).length > 0) await within(SEND_NOTES_WAIT_MS, sendAllNotes(owner, saveNote));
     const token = thisPhoneToken;
     if (token) {
-      await Promise.race([
-        unregister({ token }).catch((e: unknown) => console.warn("Push unregister failed:", e)),
-        new Promise((resolve) => setTimeout(resolve, UNREGISTER_WAIT_MS)),
-      ]);
+      await within(UNREGISTER_WAIT_MS, unregister({ token }).catch((e: unknown) => console.warn("Push unregister failed:", e)));
     }
     try {
       await signOut();
+      if (owner && Platform.OS === "web") unsentNotes.forget(owner);
       if (thisPhoneToken === token) thisPhoneToken = null;
     } catch (e) {
       if (token) void register({ token }).catch(() => {});
       throw e;
     }
-  }, [signOut, register, unregister]);
+  }, [signOut, register, unregister, saveNote, owner]);
 };
 
 export const usePushRegistration = (opts?: {

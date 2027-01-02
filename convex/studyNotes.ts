@@ -123,11 +123,21 @@ export const onQuestion = query({
   },
 });
 
+const wordsValidator = v.object({ text: v.string(), shared: v.boolean() });
+
 export const save = mutation({
-  args: { groupId: v.id("reapGroups"), studyId: v.id("studies"), questionId: v.string(), text: v.string(), shared: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, { groupId, studyId, questionId, text: raw, shared }) => {
+  args: {
+    groupId: v.id("reapGroups"),
+    studyId: v.id("studies"),
+    questionId: v.string(),
+    ...wordsValidator.fields,
+    over: v.optional(v.array(wordsValidator)),
+    writer: v.optional(v.id("users")),
+  },
+  returns: v.union(v.null(), v.literal("otherAccount")),
+  handler: async (ctx, { groupId, studyId, questionId, text: raw, shared, over, writer }) => {
     const user = await optionalUser(ctx);
+    if (writer !== undefined && user?._id !== writer) return "otherAccount";
     const reading = await groupReading(ctx, groupId, studyId);
     if (!user || !reading) throw new ConvexError("You're not in this group any more, so this can't be saved.");
     requireOpen(reading.group);
@@ -135,15 +145,22 @@ export const save = mutation({
     if (text.length > REAP_LIMITS.note) throw new ConvexError(`A note can be at most ${REAP_LIMITS.note} characters.`);
     const where = { groupId, studyId, memberId: reading.me._id, questionId };
     const saved = await noteOn(ctx, where);
+    const typedOver = over?.filter((words) => words.text.trim() === saved?.text);
+    const changedElsewhere = saved !== null && typedOver?.length === 0 && saved.text !== text;
     if (!text) {
-      if (saved) await ctx.db.delete("studyNotes", saved._id);
+      if (saved && !changedElsewhere) await ctx.db.delete("studyNotes", saved._id);
       return null;
     }
     if (!studyIdsOf(reading.group).includes(studyId)) throw new ConvexError("Your group isn't reading this study.");
-    const about = (await questionsOf(ctx, studyId)).get(questionId);
-    if (saved) await ctx.db.patch("studyNotes", saved._id, { ...about, text, shared, userId: user._id });
-    else if (!about) throw new ConvexError("That question was removed from the study, so this can't be saved.");
-    else await ctx.db.insert("studyNotes", { ...where, ...about, text, shared, userId: user._id, fromMerge: false });
+    const about = (await questionsOf(ctx, studyId)).get(questionId) ?? (saved && { partId: saved.partId, question: saved.question });
+    if (!about) throw new ConvexError("That question was removed from the study, so this can't be saved.");
+    if (saved && !changedElsewhere) {
+      const sharingMoved = typedOver !== undefined && !typedOver.some((words) => words.shared === saved.shared);
+      await ctx.db.patch("studyNotes", saved._id, { ...about, text, shared: shared && (saved.shared || !sharingMoved), userId: user._id });
+      return null;
+    }
+    if (saved) await ctx.db.patch("studyNotes", saved._id, { fromMerge: true });
+    await ctx.db.insert("studyNotes", { ...where, ...about, text, shared, userId: user._id, fromMerge: false });
     return null;
   },
 });
