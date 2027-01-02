@@ -3,9 +3,9 @@ const SECOND_LOOKS = 6;
 const WHY_CHARS = 220;
 const clip = (text) => (text.length > WHY_CHARS ? `${text.slice(0, WHY_CHARS)}…` : text);
 
-const whyBroken = ({ errors = [], consoleErrors = [], tapTargets, text = "" }) => {
+const whyBroken = ({ errors = [], unexpectedConsole = [], tapTargets, text = "" }) => {
   const small = tapTargets?.failing?.length ?? 0;
-  const why = errors[0] ?? consoleErrors[0] ?? (small > 0 ? `${small} tap target(s) too small` : `it shows "${text.trim().slice(0, 80)}"`);
+  const why = errors[0] ?? unexpectedConsole[0] ?? (small > 0 ? `${small} tap target(s) too small` : `it shows "${text.trim().slice(0, 80)}"`);
   return clip(why.replace(/\s+/g, " "));
 };
 
@@ -25,7 +25,7 @@ export const secondLook = async (results, { passes, open, keep }) => {
   return results.map((result) => {
     if (!result.bad) return result;
     const next = second.find(({ role, route }) => role === result.role && route === result.route);
-    const { errors, consoleErrors, tapTargets, text } = result;
-    return next ? { ...next, firstLook: { errors, consoleErrors, tapTargets, text } } : result;
+    const { errors, consoleErrors, unexpectedConsole, tapTargets, text } = result;
+    return next ? { ...next, firstLook: { errors, consoleErrors, unexpectedConsole, tapTargets, text } } : result;
   });
 };

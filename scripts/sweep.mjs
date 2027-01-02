@@ -274,7 +274,7 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
       tapTargets.failing.length > 0;
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text, tries, firstTry, spent, ms: clock.laps });
+    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, unexpectedConsole, tapTargets, text, tries, firstTry, spent, ms: clock.laps });
   }
   return results;
 };

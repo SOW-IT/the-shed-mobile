@@ -34,7 +34,12 @@ test.each([
 });
 
 test("a broken screen with no error is told by its console, its small targets or its words", () => {
-  expect(brokenLine({ ...result("out", "/", true, []), consoleErrors: ["404 (Not\n Found)"] })).toBe("out /: 404 (Not Found)");
+  expect(brokenLine({ ...result("out", "/", true, []), unexpectedConsole: ["404 (Not\n Found)"] })).toBe("out /: 404 (Not Found)");
   expect(brokenLine({ ...result("out", "/", true, []), tapTargets: { failing: [{}] } })).toBe("out /: 1 tap target(s) too small");
   expect(brokenLine({ ...result("out", "/", true, []), text: "Something went wrong" })).toBe('out /: it shows "Something went wrong"');
+});
+
+test("a console error the sweep lets pass is never given as the reason", () => {
+  const noisy = { ...result("out", "/", true, []), consoleErrors: ["expo-notifications is not supported"], unexpectedConsole: [] };
+  expect(brokenLine({ ...noisy, tapTargets: { failing: [{}] } })).toBe("out /: 1 tap target(s) too small");
 });
