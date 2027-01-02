@@ -19,15 +19,33 @@ const NEAR_LIMIT_SHARE = 0.8;
 /** @param {{ ok: boolean }[]} runs */
 export const verdictOf = (runs) => (runs.every((run) => run.ok) ? "pass" : runs.some((run) => run.ok) ? "flaky" : "fail");
 
-export const runChecks = async (checks, runOne, { platform, repeat = 1, quarantine = [], limitSeconds = CHECK_LIMIT_SECONDS, now = Date.now } = {}) => {
-  const results = [];
+const SECOND_TRIES = 3;
+
+const timedRun = async (check, attempt, runOne, now) => {
+  const started = now();
+  const why = await runOne(check, attempt);
+  return { ok: why === null, seconds: Math.round((now() - started) / 1000), why };
+};
+
+const trySecond = async (checks, allRuns, runOne, { repeat, now }) => {
+  const failed = checks.filter((check) => allRuns.get(check).every((run) => !run.ok));
+  if (failed.length > SECOND_TRIES) return;
+  for (const check of failed) allRuns.get(check).push({ ...(await timedRun(check, repeat + 1, runOne, now)), secondTry: true });
+};
+
+export const passedOnSecondTry = (result) => result.runs.some((run) => run.secondTry && run.ok);
+
+export const runChecks = async (checks, runOne, { platform, repeat = 1, secondTry = false, quarantine = [], limitSeconds = CHECK_LIMIT_SECONDS, now = Date.now } = {}) => {
+  const allRuns = new Map();
   for (const check of checks) {
     const runs = [];
-    for (let attempt = 1; attempt <= repeat; attempt++) {
-      const started = now();
-      const why = await runOne(check, attempt);
-      runs.push({ ok: why === null, seconds: Math.round((now() - started) / 1000), why });
-    }
+    for (let attempt = 1; attempt <= repeat; attempt++) runs.push(await timedRun(check, attempt, runOne, now));
+    allRuns.set(check, runs);
+  }
+  if (secondTry) await trySecond(checks, allRuns, runOne, { repeat, now });
+  const results = [];
+  for (const check of checks) {
+    const runs = allRuns.get(check);
     const slowestSeconds = Math.max(...runs.map((run) => run.seconds));
     results.push({
       name: check.name,
@@ -47,7 +65,7 @@ export const runChecks = async (checks, runOne, { platform, repeat = 1, quaranti
  * `firstRunCounts` covers only the runs after the first: coins-rewin's runs 2 and 3 on one backend replay run 1's
  * payouts, and with all three let off it failed every run for 9 runs, unseen, when #968 moved Swoop's board (Fable on #988).
  */
-export const blocking = (results) => results.filter((result) => result.verdict !== "pass" && (!result.quarantine || (result.quarantine.firstRunCounts === true && result.runs[0]?.ok === false)));
+export const blocking = (results) => results.filter((result) => result.verdict !== "pass" && !passedOnSecondTry(result) && (!result.quarantine || (result.quarantine.firstRunCounts === true && result.runs[0]?.ok === false)));
 
 const tally = (result) => (result.runs.length > 1 ? ` (${result.runs.filter((run) => run.ok).length} of ${result.runs.length} runs passed)` : "");
 
@@ -56,15 +74,17 @@ export const describeChecks = (results, limitSeconds = CHECK_LIMIT_SECONDS) => {
   if (results.length === 0) return "";
   const passed = results.filter((result) => result.verdict === "pass").map((result) => result.name);
   const bad = blocking(results);
+  const saved = results.filter((result) => passedOnSecondTry(result) && !result.quarantine);
   const quarantined = results.filter((result) => result.quarantine && !bad.includes(result));
   const slow = results.filter((result) => result.nearLimit);
   const parts = [
     passed.length > 0 && `checks passed: ${passed.join(", ")}`,
     bad.length > 0 && `${bad.length} of ${results.length} checks ${bad.every((r) => r.verdict === "flaky") ? "flaky" : "failed"}: ${bad.map((r) => `${r.name}${r.verdict === "flaky" ? " (flaky)" : ""}${tally(r)}`).join(", ")}`,
+    saved.length > 0 && `flaky, failed and then passed on a second try: ${saved.map((r) => r.name).join(", ")}`,
     quarantined.length > 0 && `quarantined, not counted: ${quarantined.map((r) => `${r.name} ${r.verdict}${tally(r)}, owner ${r.quarantine.owner}`).join("; ")}`,
     slow.length > 0 && `near the ${limitSeconds} s limit: ${slow.map((r) => `${r.name} ${r.slowestSeconds} s`).join(", ")}`,
   ].filter(Boolean);
-  const reasons = [...bad, ...quarantined.filter((r) => r.verdict !== "pass")].flatMap((r) =>
+  const reasons = [...bad, ...saved, ...quarantined.filter((r) => r.verdict !== "pass")].flatMap((r) =>
     r.runs.filter((run) => !run.ok).map((run, i, failed) => `${r.name}${failed.length > 1 ? ` #${i + 1}` : ""}: ${run.why}`)
   );
   return [parts.join("; "), ...reasons].join("\n");

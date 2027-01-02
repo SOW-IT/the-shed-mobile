@@ -11,7 +11,9 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { failIfDown } from "../../lib/plainsFighter.mjs";
 import { doorsOpen, mapOf, standThroughGate } from "../../lib/plainsGateStand.mjs";
+import { arrowKeys, headFor, pathTo, quietSpot } from "../../lib/plainsWalk.mjs";
 import { METRO_TWO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
@@ -21,6 +23,7 @@ const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
 const WALK_MS = 45_000;
 const NEAR = 0.45;
+const CLOSE_BY = 3;
 /** A step of the room that takes longer than this has stalled. */
 const STALL_MS = 2_000;
 /** The two lines' trains come one after the other, 10 to 15 s apart: one on a given line within 40 s. */
@@ -40,6 +43,7 @@ const DRINK_BELOW_HP = 500;
 /** A moth at a lamp loops round it LAMP_HOVER (2) out: within this of it all the while, watched this long. */
 const ROUND_A_LAMP = 2.4;
 const MOTH_WATCH_MS = 8_000;
+const MOTH_WITHIN_MS = 60_000;
 /** How far round its lamp it must go one way in that time (a loop is about 8 s at its pace): a quarter at least. */
 const MOTH_TURNS = Math.PI / 2;
 /** A moth this far from the Warrior isn't after it. */
@@ -95,7 +99,9 @@ const walkTo = async (page, to, minusZ, on) => {
     const dx = to.x - me.x;
     const dz = to.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
-    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    const way = Math.hypot(dx, dz) > CLOSE_BY ? pathTo(now.ground, me, to, { near: NEAR }) : null;
+    const head = way ? headFor(now.ground, way) : to;
+    await stepWith(page, way ? arrowKeys(head.x - me.x, head.z - me.z, minusZ) : keysFor(dx, dz, NEAR / 2, minusZ));
   }
   return false;
 };
@@ -114,8 +120,10 @@ const holdNear = async (page, spot, ms, minusZ, done) => {
   while ((await seen(page)).now < until) {
     const now = await seen(page);
     if (await done(now)) return true;
-    if (Math.hypot(spot.x - now.me.x, spot.z - now.me.z) > NEAR * 2) await stepWith(page, keysFor(spot.x - now.me.x, spot.z - now.me.z, NEAR / 2, minusZ));
-    else await page.waitForFunction((t) => window.seen.now >= t, now.now + STEP_MS).catch(() => {});
+    await failIfDown(page);
+    const off = Math.hypot(spot.x - now.me.x, spot.z - now.me.z);
+    if (off > CLOSE_BY) await walkTo(page, spot, minusZ);
+    else await stepWith(page, off > NEAR * 2 ? keysFor(spot.x - now.me.x, spot.z - now.me.z, NEAR / 2, minusZ) : []);
   }
   return done(await seen(page));
 };
@@ -150,15 +158,13 @@ try {
   const lunged = await holdNear(page, beside, LUNGE_WITHIN_MS, minusZ, (now) => eelBy(now.monsters, drain, 4)?.off > OUT_OF_GRATE);
   await expect(page, "the drain eel lunged out of its grate at the Warrior beside it", lunged);
   if (lunged) await page.screenshot({ path: `${OUT}/plains-metro-2-eel.png` });
-  const away = { x: drain.x - 6, z: drain.z };
+  const away = quietSpot(ground, beside);
+  if (!away) throw new Error("The Metro 2 has no quiet spot this side of the rails to wait at");
   const backIn = await holdNear(page, away, BACK_IN_MS, minusZ, (now) => eelBy(now.monsters, drain, IN_GRATE) !== undefined);
   await expect(page, "the eel slid back into its grate", backIn);
 
   // A train on the north-south line, then one on the other: they take turns.
-  const warned = await page
-    .waitForFunction(() => window.seen.trains["1"] !== undefined, null, { timeout: TRAIN_WITHIN_MS })
-    .then(() => true)
-    .catch(() => false);
+  const warned = await holdNear(page, away, TRAIN_WITHIN_MS, minusZ, (now) => now.trains["1"] !== undefined);
   await expect(page, "a train on the north-south line was warned of within 40 seconds", warned);
   if (warned) {
     await page.getByTestId("plains-signal-1-start-red").waitFor({ state: "attached" });
@@ -168,10 +174,7 @@ try {
     await page.screenshot({ path: `${OUT}/plains-metro-2-train.png` });
     await page.waitForFunction(() => window.seen.trains["1"] === undefined, null, { timeout: PASSES_WITHIN_MS });
     await expect(page, "the other line wasn't warned of while it passed", (await seen(page)).trains["0"] === undefined);
-    const next = await page
-      .waitForFunction(() => window.seen.trains["0"] !== undefined, null, { timeout: TRAIN_WITHIN_MS })
-      .then(() => true)
-      .catch(() => false);
+    const next = await holdNear(page, away, TRAIN_WITHIN_MS, minusZ, (now) => now.trains["0"] !== undefined);
     await expect(page, "then a train on the west-east line", next);
     if (next) {
       await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });
@@ -180,12 +183,9 @@ try {
   }
 
   // A lamp moth away from the Warrior, at a lamp: it goes round and round it, one way.
-  /** On by a step of the room's clock. */
-  const nextStep = async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS);
   const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   await expect(page, `The Metro 2 has eight platform lamps (${ground.lamps.length})`, ground.lamps.length === 8);
-  const atLamp = async () => {
-    const now = await seen(page);
+  const atLamp = (now) => {
     for (const moth of now.monsters.filter((m) => m.kind === "lamp-moth" && near(m, now.me) > MOTH_CLEAR)) {
       const lamp = ground.lamps.find((l) => near(l, moth) <= ROUND_A_LAMP);
       if (lamp) return { id: moth.id, lamp };
@@ -193,10 +193,7 @@ try {
     return null;
   };
   let watched = null;
-  for (let until = Date.now() + TRAIN_WITHIN_MS; !watched && Date.now() < until; ) {
-    watched = await atLamp();
-    if (!watched) await nextStep();
-  }
+  await holdNear(page, away, MOTH_WITHIN_MS, minusZ, (now) => (watched = atLamp(now)) !== null);
   await expect(page, "a lamp moth came to a lamp away from the Warrior", watched !== null);
   if (watched) {
     const { lamp } = watched;
@@ -212,7 +209,7 @@ try {
       const angle = angleOf(moth);
       if (was !== null) turned += Math.atan2(Math.sin(angle - was), Math.cos(angle - was));
       was = angle;
-      await nextStep();
+      await stepWith(page, []);
     }
     await expect(page, "the moth kept round its lamp", !strayed);
     await expect(page, `the moth went round its lamp one way (${turned.toFixed(2)} rad)`, Math.abs(turned) >= MOTH_TURNS);

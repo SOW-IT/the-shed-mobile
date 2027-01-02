@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS, treesOf } from "../../shared/plains";
-import { arrowKeys, CELL, GATE_CLEAR, headFor, pathTo, standable, towardGate } from "./plainsWalk.mjs";
+import { arrowKeys, CELL, GATE_CLEAR, headFor, pathTo, quietSpot, standable, towardGate } from "./plainsWalk.mjs";
 
 /** A map's ground as usePlainsRoom.ts hands it to window.plainsTrace. */
 const groundOf = (map) => ({ edges: PLAINS[map].layout.edges, blocks: PLAINS[map].layout.blocks, trees: treesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [] });
@@ -17,6 +17,28 @@ const walkable = (ground, way) =>
     for (let t = 0; t <= length; t += CELL / 4) if (!standable(ground, from.x + ((to.x - from.x) * t) / (length || 1), from.z + ((to.z - from.z) * t) / (length || 1))) return i === 0 && t === 0;
     return !towardGate(ground, from, to);
   });
+
+describe("where a check's fighter waits", () => {
+  const { lamps, drains, tracks, portals } = PLAINS.metro2;
+  const ground = { ...groundOf("metro2"), lamps, drains, tracks };
+  const MOTH_LOOP = 2;
+  const MOTH_TOUCH = 1;
+
+  test.each(drains.slice(0, 1).concat(PLAINS.metro2.start))("in The Metro 2 from %o, is off every moth's loop, grate, rail and gate, on the same side of the rails, with a way there", (from) => {
+    const spot = quietSpot(ground, from);
+    const off = (other) => Math.hypot(other.x - spot.x, other.z - spot.z);
+    expect(Math.min(...lamps.map(off))).toBeGreaterThan(MOTH_LOOP + MOTH_TOUCH);
+    expect(Math.min(...drains.map(off))).toBeGreaterThan(3);
+    expect(Math.min(...portals.map(off))).toBeGreaterThan(GATE_CLEAR);
+    expect(spot.z < tracks[0].minZ).toBe(from.z < tracks[0].minZ);
+    expect(pathTo(ground, from, spot, { near: 0.45 })).not.toBeNull();
+  });
+
+  test("is nowhere when every spot is by a lamp", () => {
+    const edges = { minX: 0, maxX: 6, minZ: 0, maxZ: 6 };
+    expect(quietSpot({ edges, lamps: [{ x: 3, z: 3 }] }, { x: 1, z: 1 })).toBeNull();
+  });
+});
 
 describe("a check's walk across a Plains map", () => {
   test("goes round the pine between the Warrior and the eagle where plains-flyers stalled on #925", () => {

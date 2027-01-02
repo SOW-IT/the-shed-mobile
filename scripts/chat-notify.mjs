@@ -8,6 +8,7 @@
 //   chat-notify.mjs eas-staging-auto               eas-staging-auto.yml
 //   chat-notify.mjs samples                        print one of each post
 import { existsSync, readFileSync } from "node:fs";
+import { brokenScreens, failedChecks } from "./lib/mainFailures.mjs";
 import { postToChat } from "./lib/chatCards.mjs";
 import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, mainChecksMessage, mainSweepMessage, releaseMessage, webReleaseMessage } from "./lib/chatMessages.mjs";
 import { SAMPLES } from "./lib/chatSamples.mjs";
@@ -107,8 +108,8 @@ const easStagingAuto = () => {
   };
 };
 
-const mainSweep = () => ({
-  post: mainSweepMessage({ sha: env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
+const mainSweep = ([dir = "sweep-shards"]) => ({
+  post: mainSweepMessage({ failures: brokenScreens(dir), sha: env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
   what: "main's failed screen check",
 });
 
@@ -117,8 +118,8 @@ const webRelease = () => ({
   what: "the website's failed deploy",
 });
 
-const mainChecks = () => ({
-  post: mainChecksMessage({ sha: env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
+const mainChecks = ([file = "verify-report/report.json"]) => ({
+  post: mainChecksMessage({ failures: failedChecks(readJson(file, null)), sha: env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
   what: "main's failed web checks",
 });
 

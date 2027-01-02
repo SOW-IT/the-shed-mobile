@@ -194,6 +194,21 @@ jobs still run on a PR that changes the sweep's own scripts (it then sweeps
 every screen, more than Verify web renders), in the merge queue and in the
 twice-daily run on `main`.
 
+### When a screen counts as ready
+
+The sweep gives a screen 15 s to be ready: something drawn, no spinner, and
+its words the same for a second (`scripts/lib/sweepSettle.mjs`). Time Metro
+spends building a file the screen asked for isn't counted, up to a minute a
+screen, and neither is time the page was too busy to answer, up to 45 s: on a
+slow runner the World needs 12 s and more just to start. A screen that isn't
+ready fails with the reason: the spinner, or the words that last changed.
+
+The World has other people in it, so signed in, its own panels and controls
+have to hold still, not its words: the stage with everyone's names, the chat
+log, the number of people and the ping are left out (`OTHERS_IN_THE_WORLD`).
+It also has to have loaded: your character is in it, and neither "Opening the
+Garden…" nor an error stands in the chat log.
+
 ### Tap targets
 
 On every screen it opens, the sweep (CI's and verify's) also resizes to
@@ -301,7 +316,12 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
 
 **Every check runs on `main` twice a day**, at 05:23 and 17:23 UTC beside the full sweep
 (`node scripts/verify-ci.mjs plan --every-check`), and a failure posts to
-Google Chat. The run's Verify web summary names the checks that failed.
+Google Chat, naming the check or screen and why. Only there, a check or screen
+that failed gets one more try at the end of its job (`--second-try`,
+`sweep.mjs --second-look`), and only when few did: up to three checks of a set,
+six screens of a job. What passes then doesn't fail the run or post to chat; it
+is a warning on the run's page and is listed as flaky in its summary, with why
+it failed the first time. On a pull request a flaky check still fails.
 
 The jobs leave out lint, knip, typecheck and the unit tests (`--skip
 static`): the `ci` check runs all of them. The Web sweep still opens the same

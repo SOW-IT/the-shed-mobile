@@ -71,8 +71,8 @@ const usage = {
 };
 
 export const SAMPLES = {
-  "main-sweep failed": () => mainSweepMessage({ sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
-  "main-checks failed": () => mainChecksMessage({ sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
+  "main-sweep failed": () => mainSweepMessage({ failures: ["staff /world?sheet=character: not ready after 15s, opened twice: the World says \"Opening the Garden…\""], sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
+  "main-checks failed": () => mainChecksMessage({ failures: ["plains-metro-2: ✘ the train's doors took the Warrior to The Metro 1", "beat: ✘ notes tapped on the line count at 0.5x"], sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
   "web-release failed": () => webReleaseMessage({ sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
   "release, one pull request": () =>
     releaseMessage({ version: "2.14.20", prs: [pr(632, "World menus: show, don't tell")], ...releaseLinks }),

@@ -37,6 +37,29 @@ export const standable = (ground, x, z, pad = PAD) => {
   return [...trees, ...crystals].every((tree) => Math.hypot(x - tree.x, z - tree.z) >= TREE_TRUNK + pad);
 };
 
+const LAMP_CLEAR = 4;
+const DRAIN_CLEAR = 4;
+const TRACK_CLEAR = 1;
+const KNOCK_ROOM = 1;
+
+const offTrack = (track, at) => (track.along === "x" ? Math.max(track.minZ - at.z, at.z - track.maxZ) : Math.max(track.minX - at.x, at.x - track.maxX));
+
+export const quietSpot = (ground, from) => {
+  const { edges, gates = [], tracks = [], drains = [], lamps = [] } = ground;
+  const clear = (spots, at, room) => spots.every((spot) => Math.hypot(spot.x - at.x, spot.z - at.z) >= room);
+  const sameSide = (at) => tracks.every((track) => (track.along === "x" ? at.z < track.minZ === from.z < track.minZ : at.x < track.minX === from.x < track.minX));
+  let best = null;
+  for (let x = edges.minX + CELL / 2; x < edges.maxX; x += CELL)
+    for (let z = edges.minZ + CELL / 2; z < edges.maxZ; z += CELL) {
+      const at = { x, z };
+      if (!standable(ground, x, z, KNOCK_ROOM) || !sameSide(at)) continue;
+      if (!clear(lamps, at, LAMP_CLEAR) || !clear(drains, at, DRAIN_CLEAR) || !clear(gates, at, GATE_CLEAR + KNOCK_ROOM) || tracks.some((track) => offTrack(track, at) < TRACK_CLEAR)) continue;
+      const off = Math.hypot(x - from.x, z - from.z);
+      if (best === null || off < best.off) best = { x, z, off };
+    }
+  return best && { x: best.x, z: best.z };
+};
+
 /** Whether a step from `from` to `to` goes in toward a gate within GATE_CLEAR. Out from one is fine, however near. */
 export const towardGate = (ground, from, to) =>
   (ground.gates ?? []).some((gate) => {

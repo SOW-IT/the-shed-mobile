@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
+import { brokenLine, flakyScreens, secondLook } from "./lib/sweepVerdict.mjs";
+import { LOOK_MS, OTHERS_IN_THE_WORLD, readScreen, READY_MS, settleWatch } from "./lib/sweepSettle.mjs";
 import { screenOpener } from "./lib/sweepScreen.mjs";
 import { evenLanes, parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
@@ -59,20 +61,12 @@ const BROKEN = /something went wrong|unmatched route|this screen doesn't exist|c
 const SIGNED_OUT = /sign in with your sow account/i;
 const EXPECTED_MISSING = new Set(["/no-such-page", "/checkin/not-a-real-link"]);
 const HARMLESS_CONSOLE = [/expo-notifications/i, /useNativeDriver/i, /Failed to load resource.*favicon/i];
-const READY_TIMEOUT_MS = 15_000;
-const STABLE_FOR_MS = 1_000;
 
 const sessionIn = () =>
   Object.keys(window.localStorage).some(
     (key) => key.startsWith("__convexAuthJWT_") && (window.localStorage.getItem(key) ?? "").length > 20
   );
 
-const BUNDLE_WAIT_MS = 60_000;
-// Metro builds each chunk the first time a page asks for it. Signed out never
-// loads the World's screen, so it's first built in the first signed-in pass
-// (13s on CI). One budget for the whole run was spent by the signed-out pass,
-// and that build then counted against the World's 15s. Each pass gets its own.
-const BUNDLE_BUDGET_MS = 120_000;
 const isBundle = (request) => new URL(request.url()).pathname.endsWith(".bundle");
 
 // The text can be still while something still moves (a spinner, a sliding
@@ -109,15 +103,14 @@ const browser = await chromium.launch();
 const openSession = async () => {
   const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT });
   const page = await context.newPage();
-  const bundling = new Map();
-  page.on("request", (request) => isBundle(request) && bundling.set(request, Date.now()));
+  const bundling = new Set();
+  page.on("request", (request) => isBundle(request) && bundling.add(request));
   page.on("requestfinished", (request) => bundling.delete(request));
   page.on("requestfailed", (request) => bundling.delete(request));
   const frames = frameJudge();
   const session = {
     page,
     frames,
-    bundleBudgetMs: BUNDLE_BUDGET_MS,
     close: () => context.close(),
     hasSession: () => page.evaluate(sessionIn),
     settle: (ms) => page.waitForTimeout(ms),
@@ -125,34 +118,15 @@ const openSession = async () => {
       bundling.clear();
       return page.goto(url, options);
     },
-    waitUntilSettled: async () => {
-      let started = Date.now();
-      let last = "";
-      let stableSince = Date.now();
-      while (Date.now() - started < READY_TIMEOUT_MS) {
-        for (const [request, since] of bundling) if (Date.now() - since > BUNDLE_WAIT_MS) bundling.delete(request);
-        if (bundling.size > 0 && session.bundleBudgetMs > 0) {
-          await page.waitForTimeout(200);
-          session.bundleBudgetMs -= 200;
-          started = Date.now();
-          stableSince = Date.now();
-          continue;
-        }
-        const text = await page
-          .evaluate(() => document.body.innerText.replace(/\s+/g, " "))
-          .catch(() => "");
-        const loading = await page
-          .evaluate(() => Boolean(document.querySelector('[aria-busy="true"], [role="progressbar"]')))
-          .catch(() => false);
-        if (text !== last || loading || text.trim().length === 0) {
-          last = text;
-          stableSince = Date.now();
-        } else if (Date.now() - stableSince >= STABLE_FOR_MS) {
-          return true;
-        }
-        await page.waitForTimeout(200);
+    waitUntilSettled: async ({ world = false } = {}) => {
+      const watch = settleWatch();
+      for (;;) {
+        await page.waitForTimeout(LOOK_MS);
+        const building = bundling.size > 0;
+        const seen = building ? {} : await page.evaluate(readScreen, { world, others: OTHERS_IN_THE_WORLD }).catch(() => ({}));
+        const settled = watch.look({ building, ...seen });
+        if (settled !== null) return { settled, why: settled ? null : watch.why(), spent: watch.spent };
       }
-      return false;
     },
     screenshot: async (name) => {
       for (;;) {
@@ -233,7 +207,6 @@ const openScreen = screenOpener();
 const sweepPass = async (session, { role: [role, email], routes: passRoutes }) => {
   const { page } = session;
   const results = [];
-  session.bundleBudgetMs = BUNDLE_BUDGET_MS;
   await session.openPage(`${BASE}/e2e-auth?signout=1`, { waitUntil: "domcontentloaded" });
   await session.settle(2500);
   if (email) {
@@ -254,16 +227,20 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
     page.on("console", onConsole);
     const clock = stopwatch();
     let tries = 1;
+    let firstTry = null;
+    let spent = null;
     try {
       const opened = await openScreen({
         open: async () => {
           await session.openPage(BASE + route, { waitUntil: "domcontentloaded" });
           clock.lap("load");
         },
-        settled: () => session.waitUntilSettled(),
+        settled: () => session.waitUntilSettled({ world: email !== null && opensWorld({ route }) }),
       });
       tries = opened.tries;
-      if (!opened.settled) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s${tries > 1 ? ", opened twice" : ""}`);
+      firstTry = opened.firstTry;
+      spent = opened.spent;
+      if (!opened.settled) errors.push(`not ready after ${READY_MS / 1000}s${tries > 1 ? ", opened twice" : ""}: ${opened.why}`);
     } catch (error) {
       errors.push(`navigation: ${String(error).slice(0, 200)}`);
     }
@@ -297,7 +274,7 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
       tapTargets.failing.length > 0;
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text, tries, ms: clock.laps });
+    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, unexpectedConsole, tapTargets, text, tries, firstTry, spent, ms: clock.laps });
   }
   return results;
 };
@@ -335,7 +312,17 @@ const lanes =
         ? evenLanes(passes)
         : [signedOut, signedIn];
 const runs = await Promise.all(lanes.map(sweepPasses));
-const results = runs.flatMap((run) => run.results);
+const firstLook = runs.flatMap((run) => run.results);
+const results = process.argv.includes("--second-look")
+  ? await secondLook(firstLook, {
+      passes,
+      open: (list) => sweepPasses(list).then((run) => run.results),
+      keep: ({ role, template }) => {
+        const shot = `${OUT}/${role}-${routeSlug(template)}`;
+        if (existsSync(`${shot}.png`)) renameSync(`${shot}.png`, `${shot}-first-look.png`);
+      },
+    })
+  : firstLook;
 const frames = { moving: runs.flatMap((run) => run.moving) };
 
 await browser.close();
@@ -370,7 +357,16 @@ if (timed.length > 0) {
   });
   console.log(`\nTime a screen, on average: ${parts.join(", ")}.`);
 }
-const slow = results.filter((r) => !r.bad && r.tries > 1).map((r) => `${r.role} ${r.route}`);
+const slow = results.filter((r) => !r.bad && r.tries > 1).map((r) => `${r.role} ${r.route} (first ${r.firstTry})`);
 const slowNote = slow.length > 0 ? `, settled only when opened again: ${slow.join(", ")}` : "";
-console.log(`\n${results.length} screens, ${broken.length} broken${smallNote}${moving}${slowNote}.`);
+const flaky = flakyScreens(results);
+for (const r of flaky) console.log(`::warning title=Flaky screen::${brokenLine({ ...r, ...r.firstLook })}, and was fine on a second look`);
+if (process.env.GITHUB_STEP_SUMMARY && broken.length + flaky.length > 0) {
+  const listed = (title, lines) => (lines.length > 0 ? [`### ${title}`, "", ...lines.map((line) => `- ${line}`), ""] : []);
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    `${[...listed("Broken screens", broken.map(brokenLine)), ...listed("Flaky screens: broken, then fine on a second look", flaky.map((r) => brokenLine({ ...r, ...r.firstLook })))].join("\n")}\n`
+  );
+}
+console.log(`\n${results.length} screens, ${broken.length} broken${flaky.length > 0 ? `, ${flaky.length} flaky (fine on a second look)` : ""}${smallNote}${moving}${slowNote}.`);
 if (broken.length > 0) process.exit(1);
