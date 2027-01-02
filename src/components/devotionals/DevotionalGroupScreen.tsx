@@ -21,6 +21,7 @@ import {
   completionTier,
   effectiveSharingLevel,
   formatGroupDateRange,
+  groupPhase,
   initialGroupMonth,
   inviteSharingNote,
   isDateInRange,
@@ -43,6 +44,7 @@ import { GroupPassageSheet } from "./GroupPassageSheet";
 import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
 import { GroupSettingsSheet } from "./GroupSettingsSheet";
 import { InviteMembersSheet } from "./InviteMembersSheet";
+import { lastOpenedGroup } from "./lastOpenedGroup";
 import { PokeGroupSheet } from "./PokeGroupSheet";
 import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
@@ -128,6 +130,10 @@ export const DevotionalGroupScreen = ({
   }, [isAuthenticated, groupKind, groupId, markRead]);
 
   const isMember = group?.kind === "member";
+  const openedId = isMember && groupPhase(group, today) === "active" ? group.id : null;
+  useEffect(() => {
+    if (openedId) lastOpenedGroup.set(openedId);
+  }, [openedId]);
   const pokeAgainAt = isMember ? group.pokeAgainAt : 0;
   useEffect(() => {
     if (!pokeAgainAt) return;
@@ -306,7 +312,9 @@ export const DevotionalGroupScreen = ({
     setPeriodOverride(shiftMonth(activePeriod.year, activePeriod.month, dir));
   };
 
-  const todayInRange = isDateInRange(today, group.startDate, group.endDate);
+  const phase = groupPhase(group, today);
+  const ended = phase === "ended";
+  const todayInRange = phase === "active";
   const todayDone = group.todayDone ?? 0;
   const todayTotal = group.todayTotal ?? group.memberCount;
   const todayRatio = todayTotal > 0 ? Math.min(1, todayDone / todayTotal) : 0;
@@ -353,7 +361,7 @@ export const DevotionalGroupScreen = ({
       toast={toast}
       headerRight={
         <View style={styles.headerActions}>
-          {group.isOwner ? (
+          {group.isOwner && !ended ? (
             <IconButton
               name="person-add-outline"
               accessibilityLabel="Invite members"
@@ -419,15 +427,22 @@ export const DevotionalGroupScreen = ({
             </View>
           </>
         ) : (
-          <View style={styles.todayNumbers}>
-            <Text style={[typography.headline, { color: t.text }]}>
-              {today < group.startDate
-                ? `Starts ${fullDateLabel(group.startDate)}`
-                : `Ended ${fullDateLabel(group.endDate)}`}
-            </Text>
-            <Muted>
-              {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
-            </Muted>
+          <View style={styles.todayTop} testID={ended ? "group-ended" : undefined}>
+            {ended ? (
+              <View style={[styles.doneBadge, { backgroundColor: t.ghost }]}>
+                <Ionicons name="flag-outline" size={16} color={t.muted} />
+              </View>
+            ) : null}
+            <View style={styles.todayNumbers}>
+              <Text style={[typography.headline, { color: t.text }]}>
+                {ended ? "This group has ended" : `Starts ${fullDateLabel(group.startDate)}`}
+              </Text>
+              <Muted>
+                {ended
+                  ? `It finished on ${fullDateLabel(group.endDate)}. You can still look back at each day.`
+                  : `${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`}
+              </Muted>
+            </View>
           </View>
         )}
 
@@ -436,7 +451,7 @@ export const DevotionalGroupScreen = ({
         ) : null}
 
         <View style={styles.todayActions}>
-          {group.isOwner && today < group.startDate ? (
+          {group.isOwner && phase !== "active" ? (
             <Btn title="Change dates" variant="tonal" icon="calendar-outline" onPress={() => setEditOpen(true)} />
           ) : null}
           {group.isOwner && todayInRange && passagesThisMonth ? (
@@ -472,7 +487,7 @@ export const DevotionalGroupScreen = ({
               onPress={() => setPokeOpen(true)}
             />
           ) : null}
-          {group.isOwner ? (
+          {group.isOwner && !ended ? (
             <Btn
               title="Invite members"
               variant="tonal"
@@ -731,7 +746,7 @@ export const DevotionalGroupScreen = ({
                   ]}
                 >
                   <Text style={[typography.caption, styles.notDoneTitle, { color: t.muted }]}>
-                    Not done yet
+                    {ended ? "Not done" : "Not done yet"}
                   </Text>
                   {day.members
                     .filter((member) => !member.done)

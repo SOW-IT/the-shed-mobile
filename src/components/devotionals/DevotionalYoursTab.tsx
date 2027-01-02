@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { dayLabel, monthLabel, WEEKDAYS } from "./dayNames";
+import { FeaturedGroup } from "./FeaturedGroup";
 
 const VIEWS = [
   { key: "month", label: "Month" },
@@ -147,6 +148,8 @@ export const DevotionalYoursTab = () => {
           <Ionicons name="chevron-forward" size={20} color={t.faint} />
         </Card>
       </Pressable>
+
+      <FeaturedGroup today={today} />
 
       <Segmented
         segments={VIEWS}

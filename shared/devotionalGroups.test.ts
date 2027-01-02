@@ -3,8 +3,12 @@ import {
   cleanPokeMessage,
   completionTier,
   effectiveSharingLevel,
+  endedRecently,
+  featuredGroup,
   firstNameOf,
   formatGroupDateRange,
+  formatGroupDay,
+  groupPhase,
   highestSharingLevel,
   initialGroupMonth,
   isDateInRange,
@@ -215,5 +219,33 @@ describe("devotional group poke helpers", () => {
     expect(pokeMessageLength("")).toBe(0);
     expect(pokeMessageLength("  hi \n\n there  ")).toBe(8);
     expect(pokeMessageLength("🙏🙏")).toBe(2);
+  });
+});
+
+describe("the group shown first", () => {
+  const TODAY = "2027-01-10";
+  const on = (id: string, startDate: string, endDate: string) => ({ id, startDate, endDate });
+  const older = on("older", "2026-12-01", "2027-01-31");
+  const newer = on("newer", "2027-01-05", TODAY);
+  const ended = on("ended", "2026-12-20", "2027-01-09");
+  const soon = on("soon", "2027-01-11", "2027-02-01");
+  const later = on("later", "2027-02-01", "2027-03-01");
+
+  test("a group is upcoming before its first day, active through its last, and ended after", () => {
+    expect([soon, newer, ended].map((group) => groupPhase(group, TODAY))).toEqual(["upcoming", "active", "ended"]);
+  });
+
+  test("it's the one last opened while that runs, then the latest to start, then the next to start", () => {
+    expect(featuredGroup([older, newer, soon], TODAY, "older")?.id).toBe("older");
+    for (const opened of [null, "soon", "ended", "someone else's"]) {
+      expect(featuredGroup([older, newer, soon, ended], TODAY, opened)?.id).toBe("newer");
+    }
+    expect(featuredGroup([later, soon, ended], TODAY, "later")?.id).toBe("soon");
+    expect(featuredGroup([ended], TODAY, "ended")).toBeUndefined();
+  });
+
+  test("one that ended shows for two weeks", () => {
+    expect(["2027-01-10", "2027-01-09", "2026-12-27", "2026-12-26"].map((day) => endedRecently(day, TODAY))).toEqual([false, true, true, false]);
+    expect(formatGroupDay("2027-01-09")).toBe("9 Jan 2027");
   });
 });
