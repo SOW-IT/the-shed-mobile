@@ -1,1 +1,0 @@
-- **Swoop, Shooter, Beat, Hop and the café games no longer lose part of their picture on iPhone.** Now and then a game's ground, background or pieces could fail to draw when it opened, for the same reason your character sometimes went missing in The Plains.

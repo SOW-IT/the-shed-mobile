@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.445] - 2027-01-02
+
+### Changed
+- **Swoop, Shooter, Beat, Hop and the café games no longer lose part of their picture on iPhone.** Now and then a game's ground, background or pieces could fail to draw when it opened, for the same reason your character sometimes went missing in The Plains.
+
 ## [2.17.444] - 2027-01-02
 
 ### Fixed
