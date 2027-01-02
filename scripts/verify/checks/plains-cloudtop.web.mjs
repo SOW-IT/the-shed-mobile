@@ -13,6 +13,8 @@ const WALK_MS = 90_000;
 const STEP_MS = 150;
 const NEAR = 0.45;
 const STRIKE_FROM = 1.4;
+const OUT_OF_TOUCH = 2.2;
+const IN_BOLT_RANGE = 3;
 const ATTACK_KEY = "Space";
 const ROOMY = { width: 900, height: 700 };
 const PORTRAIT = { width: 390, height: 844 };
@@ -74,8 +76,11 @@ const provoke = async (page, kind, minusZ) => {
     if (me.hp < DRINK_BELOW) await page.keyboard.press(POTION_KEY);
     const near = monsters.filter((m) => m.kind === kind && m.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     if (!near) return gaveUp(`no ${kind} left on the map`);
-    if (Math.hypot(near.x - me.x, near.z - me.z) > STRIKE_FROM) await step(page, wayRound(PLAINS.cloudtop3.layout, me, near), minusZ);
-    else if (!struck) {
+    const off = Math.hypot(near.x - me.x, near.z - me.z);
+    if (struck && off < OUT_OF_TOUCH) await step(page, { x: 2 * me.x - near.x, z: 2 * me.z - near.z }, minusZ);
+    else if (struck && off <= IN_BOLT_RANGE) await step(page, me, minusZ);
+    else if (off > STRIKE_FROM) await step(page, wayRound(PLAINS.cloudtop3.layout, me, near), minusZ);
+    else {
       await page.keyboard.press(ATTACK_KEY);
       struck = await page.waitForFunction(([id, hp]) => (window.seen.monsters.find((m) => m.id === id)?.hp ?? 0) < hp, [near.id, near.hp], { timeout: 1000 }).then(() => true, () => false);
     }
