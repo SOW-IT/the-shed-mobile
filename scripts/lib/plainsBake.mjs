@@ -32,7 +32,7 @@ const grades = {
   desert: [null, "#994b54", "#ffc25c"],
 };
 
-const DUNGEON_QUALITY = { temple: 0.62, cellar: 0.52, quarry: 0.66 };
+const DUNGEON_QUALITY = { temple: 0.6, cellar: 0.48, quarry: 0.63 };
 const litField = (map, name) => (DUNGEON_QUALITY[map] ? name.replace(".jpg", ".webp") : name);
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
