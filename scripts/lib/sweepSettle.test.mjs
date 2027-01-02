@@ -79,5 +79,6 @@ describe("Metro building a screen's file", () => {
 test("a change is told by the words that differ", () => {
   expect(changeBetween("Garden 150 2 people", "Garden 150 3 people")).toBe('"2" became "3"');
   expect(changeBetween("Garden", "Garden z z z")).toBe('"" became "z z z"');
+  expect(changeBetween("Garden \u{F0A29} 2", "Garden \uF107 3")).toBe('"2" became "3"');
   expect(changeBetween("a", "b ".repeat(100).trim()).length).toBeLessThan(90);
 });

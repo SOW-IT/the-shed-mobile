@@ -7,7 +7,11 @@ export const SLOW_MS = 45_000;
 const LOOK_COUNTS_MS = LOOK_MS * 1.25;
 const SHOWN_CHARS = 60;
 
-const clip = (text) => (text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}…` : text);
+const ICONS = /\p{Co}/gu;
+const clip = (text) => {
+  const words = text.replace(ICONS, "").replace(/\s+/g, " ").trim();
+  return words.length > SHOWN_CHARS ? `${words.slice(0, SHOWN_CHARS)}…` : words;
+};
 
 export const changeBetween = (was, now) => {
   const a = was.split(" ");
