@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.446] - 2027-01-02
+
+### Changed
+- **Your grievances.** The list shows the grievances sent from your own account. If you're looking for an earlier one that isn't there, the grievance team still has it, and their emails about it still come to you.
+
 ## [2.17.445] - 2027-01-02
 
 ### Changed
