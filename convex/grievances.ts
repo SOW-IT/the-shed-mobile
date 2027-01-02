@@ -168,14 +168,14 @@ async function tellSubmitter(
   g: Grievance,
   opts: { actor: string; subject: string; body: string; replyTo?: string }
 ) {
-  const link = g.accountEmail ? `\n\nFollow it in The SHED: ${appUrl(grievanceUrl(g))}` : "";
+  const link = g.accountEmail && g.raisedBy ? `\n\nFollow it in The SHED: ${appUrl(grievanceUrl(g))}` : "";
   await ctx.scheduler.runAfter(0, internal.emails.send, {
     to: g.email,
     subject: opts.subject,
     body: `Hi ${g.name},\n\n${opts.body}${link}\n\nBlessings,\nThe SOW team`,
     ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
   });
-  if (g.accountEmail && !(await canGoByEmail(ctx, g.accountEmail))) {
+  if (g.accountEmail && !(g.raisedBy && (await canGoByEmail(ctx, g.accountEmail)))) {
     await ctx.db.patch("grievances", g._id, { keptUpdates: [...(g.keptUpdates ?? []), opts.subject] });
     return;
   }
@@ -229,10 +229,6 @@ const raisedWithOnly = (ctx: Ctx, email: string) =>
 /** Whether an email is enough to say whose something is. */
 const canGoByEmail = async (ctx: Ctx, email: string) => (await accountsWith(ctx, email)) < 2;
 
-/** Whether one with no account recorded is certain to be this account's. */
-const canBeFrom = async (ctx: Ctx, g: Grievance, email: string, account: Doc<"users"> | null) =>
-  (account === null || account._creationTime <= g._creationTime) && (await canGoByEmail(ctx, email));
-
 /** The notices to whoever raised it, at most `limit`. A handler can have some of the team's about the same one. */
 const noticesToRaiser = async (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">, limit = Infinity) => {
   const notices: Doc<"notifications">[] = [];
@@ -285,36 +281,19 @@ async function settleEach(next: () => Promise<Grievance | null>, settle: (g: Gri
 }
 
 /**
- * At each sign-in: records whose the grievances from before raisedBy are, where that is certain, and brings the
- * account's own to its email. `oldEmails` are those its staff profiles had until now. Reads only what has to change.
+ * At each sign-in: brings the account's own grievances to its email. `oldEmails` are those its staff profiles had until
+ * now. One with no account recorded stays with the team.
  */
 export async function settleGrievances(ctx: MutationCtx, userId: Id<"users">, email: string, oldEmails: string[]) {
-  const account = await ctx.db.get("users", userId);
-  for (const old of oldEmails) {
-    const vacated = (await accountsWith(ctx, old)) === 0;
-    await settleEach(
-      () => raisedWithOnly(ctx, old).first(),
-      async (g) => {
-        if (vacated && (await canBeFrom(ctx, g, old, account))) {
-          await ctx.db.patch("grievances", g._id, { raisedBy: userId });
-        } else await leaveWithTeam(ctx, g);
-      }
-    );
+  for (const known of [...oldEmails, email]) {
+    for await (const g of raisedWithOnly(ctx, known)) await keepBackNotices(ctx, g);
   }
 
   const alone = await canGoByEmail(ctx, email);
-  if (alone) {
-    await settleEach(
-      () => raisedWithOnly(ctx, email).first(),
-      async (g) => {
-        if (await canBeFrom(ctx, g, email, account)) await ctx.db.patch("grievances", g._id, { raisedBy: userId });
-        else await leaveWithTeam(ctx, g);
-      }
-    );
-  } else {
+  if (!alone) {
     for await (const g of ctx.db
       .query("grievances")
-      .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email))) {
+      .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email).gt("raisedBy", undefined))) {
       await keepBackNotices(ctx, g);
     }
   }
@@ -588,11 +567,10 @@ export const forgetGrievancesOf = async (
   batch: number
 ): Promise<boolean> => {
   let left = batch;
-  const account = await ctx.db.get("users", userId);
   while (left > 0) {
     const g = (await raisedByAccount(ctx, userId).first()) ?? (email ? await raisedWithOnly(ctx, email).first() : null);
     if (!g) return false;
-    if (!g.raisedBy && email && !(await canBeFrom(ctx, g, email, account))) {
+    if (!g.raisedBy) {
       if (left < batch) break;
       left -= await leaveWithTeam(ctx, g, left);
       continue;
@@ -710,14 +688,7 @@ export const mine = query({
     const email = await optionalEmail(ctx);
     if (!email) return null;
     const user = await optionalUser(ctx);
-    const rows = [
-      ...(user ? await raisedByAccount(ctx, user._id).order("desc").take(LIST_LIMIT) : []),
-      ...((await canGoByEmail(ctx, email)) ? await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT) : []).filter(
-        (g) => !user || user._creationTime <= g._creationTime
-      ),
-    ]
-      .sort((a, b) => b._creationTime - a._creationTime)
-      .slice(0, LIST_LIMIT);
+    const rows = user ? await raisedByAccount(ctx, user._id).order("desc").take(LIST_LIMIT) : [];
     const onStaff = (await optionalProfile(ctx)) !== null;
     // The reference is for the team only.
     return rows.map(withoutUpkeep).map(({ ref: _ref, ...rest }) => (onStaff ? rest : withoutStaffEmails(rest)));
@@ -802,9 +773,7 @@ export const get = query({
     if (!g) return null;
     const isHandler = (await viewingAsHandler(ctx)) !== null;
     const user = await optionalUser(ctx);
-    const isTheirs = g.raisedBy
-      ? g.raisedBy === user?._id
-      : g.accountEmail === email && (await canBeFrom(ctx, g, email, user));
+    const isTheirs = g.raisedBy !== undefined && g.raisedBy === user?._id;
     if (!isHandler && !isTheirs) return null;
     const open = isOpenGrievance(g.status);
     const { ref, ...rest } = withoutUpkeep(g);

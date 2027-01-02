@@ -1569,8 +1569,7 @@ export default defineSchema({
     year: v.number(),
     submittedAt: v.number(),
     accountEmail: v.optional(v.string()),
-    // Whose it is, whatever their email is by now. Unset on one sent signed out, and on one from before this field until
-    // its account next signs in; accountEmail says whose those are.
+    // Whose it is, whatever their email is by now. Unset on one sent signed out and on some older ones: those are the team's.
     raisedBy: v.optional(v.id("users")),
     // In-app updates waiting for a sign-in when it is certain whose they are.
     keptUpdates: v.optional(v.array(v.string())),

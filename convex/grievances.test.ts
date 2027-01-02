@@ -62,6 +62,11 @@ async function setup() {
 const get = (t: T, id: Id<"grievances">) =>
   t.run(async (ctx) => (await ctx.db.get("grievances", id))!);
 
+const withAccount = async (t: T, email: string) => {
+  const userId = await t.run((ctx) => ctx.db.insert("users", { email, name: "Sam Lee" }));
+  return { userId, session: t.withIdentity({ email, subject: userId, issuer: "test" }) };
+};
+
 const emails = (t: T) =>
   t.run(async (ctx) =>
     (await ctx.db.system.query("_scheduled_functions").collect())
@@ -107,17 +112,18 @@ describe("submitting", () => {
 
   test("signed in, it's filed under their account, linked in emails, and the ref stays hidden", async () => {
     const t = await setup();
-    const id = await asUser(t, LEO).mutation(
+    const { session } = await withAccount(t, LEO);
+    const id = await session.mutation(
       api.grievances.submit,
       input({ name: "Leo Park", email: "ignored@example.com" })
     );
     expect(await get(t, id)).toMatchObject({ accountEmail: LEO, email: LEO });
     const toLeo = (await emails(t)).find((e) => e.to === LEO)!;
     expect(toLeo.body).toContain(`Follow it in The SHED: https://theshed.sow.org.au/grievances/${id}`);
-    const mine = await asUser(t, LEO).query(api.grievances.mine, {});
+    const mine = await session.query(api.grievances.mine, {});
     expect(mine).toHaveLength(1);
     expect(mine![0]).not.toHaveProperty("ref");
-    expect(await asUser(t, LEO).query(api.grievances.get, { id })).toMatchObject({ ref: null });
+    expect(await session.query(api.grievances.get, { id })).toMatchObject({ ref: null });
     expect(await asUser(t, HANA).query(api.grievances.mine, {})).toHaveLength(0);
     expect(await t.query(api.grievances.mine, {})).toBeNull();
   });
@@ -249,7 +255,8 @@ describe("settings", () => {
 describe("handling", () => {
   test("taking it on puts it in progress; resolving emails the outcome", async () => {
     const t = await setup();
-    const id = await asUser(t, MEMBER).mutation(api.grievances.submit, input({ name: "Sam Lee" }));
+    const { session } = await withAccount(t, MEMBER);
+    const id = await session.mutation(api.grievances.submit, input({ name: "Sam Lee" }));
     await clearOutbox(t);
 
     await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
@@ -537,8 +544,9 @@ describe("review follow-ups", () => {
 describe("seeing grievances", () => {
   test("only the submitter and the team can open one", async () => {
     const t = await setup();
-    const id = await asUser(t, LEO).mutation(api.grievances.submit, input());
-    expect(await asUser(t, LEO).query(api.grievances.get, { id })).toMatchObject({
+    const { session } = await withAccount(t, LEO);
+    const id = await session.mutation(api.grievances.submit, input());
+    expect(await session.query(api.grievances.get, { id })).toMatchObject({
       isHandler: false,
       can: { take: false, close: false },
     });
@@ -567,12 +575,13 @@ describe("seeing grievances", () => {
       [MEMBER, undefined, "SOW staff"],
       [LEO, HANA, HANA],
     ] as const) {
-      const id = await asUser(t, email).mutation(api.grievances.submit, input());
+      const { session } = await withAccount(t, email);
+      const id = await session.mutation(api.grievances.submit, input());
       await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
-      const opened = await asUser(t, email).query(api.grievances.get, { id });
+      const opened = await session.query(api.grievances.get, { id });
       expect(opened?.grievance.assigneeEmail).toBe(assigneeEmail);
       expect(opened?.assigneeName).toBe(assigneeName);
-      const listed = (await asUser(t, email).query(api.grievances.mine, {}))?.find((g) => g._id === id);
+      const listed = (await session.query(api.grievances.mine, {}))?.find((g) => g._id === id);
       expect(listed).toBeDefined();
       expect(listed?.assigneeEmail).toBe(assigneeEmail);
     }
@@ -615,7 +624,7 @@ describe("seeing grievances", () => {
 });
 
 describe("deleting an account", () => {
-  const userOf = (t: T, email: string) => t.run((ctx) => ctx.db.insert("users", { email, name: "Sam Lee" }));
+  const userOf = async (t: T, email: string) => (await withAccount(t, email)).userId;
   const rows = (t: T, id: Id<"grievances">) =>
     t.run(async (ctx) => ({
       grievance: await ctx.db.get("grievances", id),
@@ -628,9 +637,9 @@ describe("deleting an account", () => {
 
   test("deletes the grievances they raised, open or closed, with the history and everyone's notifications", async () => {
     const t = await setup();
-    const userId = await userOf(t, MEMBER);
-    const open = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
-    const closed = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    const { userId, session } = await withAccount(t, MEMBER);
+    const open = await session.mutation(api.grievances.submit, input());
+    const closed = await session.mutation(api.grievances.submit, input());
     await asUser(t, HANA).mutation(api.grievances.close, { id: closed, outcome: "NOT_PROCEEDING", note: "Sorted" });
     const theirs = await asUser(t, LEO).mutation(api.grievances.submit, input());
     const signedOut = await t.mutation(api.grievances.submit, input({ email: MEMBER }));
@@ -650,8 +659,8 @@ describe("deleting an account", () => {
 
   test("a staff account's own grievances go too, while its other notifications stay", async () => {
     const t = await setup();
-    const userId = await userOf(t, LEO);
-    const id = await asUser(t, LEO).mutation(api.grievances.submit, input());
+    const { userId, session } = await withAccount(t, LEO);
+    const id = await session.mutation(api.grievances.submit, input());
     await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
     await t.run((ctx) => ctx.db.insert("notifications", { userEmail: LEO, title: "Hi", body: "Hello", read: false }));
     expect((await rows(t, id)).notified).toContain(LEO);
@@ -679,7 +688,8 @@ describe("deleting an account", () => {
   test("one raised from an older email stays with that email when a staff profile is linked", async () => {
     const t = await setup();
     const LEGACY = "sam@sowaustralia.com";
-    const id = await asUser(t, LEGACY).mutation(api.grievances.submit, input());
+    const { session } = await withAccount(t, LEGACY);
+    const id = await session.mutation(api.grievances.submit, input());
     await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
     await t.run((ctx) => ctx.db.insert("notifications", { userEmail: LEGACY, title: "Hi", body: "Hello", read: false }));
     const before = await rows(t, id);
@@ -703,8 +713,8 @@ describe("deleting an account", () => {
 
   test("the notices about one come with it when their email changes", async () => {
     const t = await setup();
-    const userId = await userOf(t, LEO);
-    const id = await asUser(t, LEO).mutation(api.grievances.submit, input());
+    const { userId, session } = await withAccount(t, LEO);
+    const id = await session.mutation(api.grievances.submit, input());
     await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
     const titles = (await notificationsFor(t, LEO)).map((n) => n.title);
     expect(titles).not.toEqual([]);
@@ -792,14 +802,14 @@ describe("deleting an account", () => {
       expect(await updates(t, NEW)).toEqual([TAKEN, DONE]);
     });
 
-    test("your list has those with and without an account recorded, newest first", async () => {
+    test("your list has those your account raised, newest first", async () => {
       const t = await setup();
       const userId = await userOf(t, NEW);
-      const first = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      await asUser(t, NEW).mutation(api.grievances.submit, input());
+      const first = await as(t, userId).mutation(api.grievances.submit, input());
       const second = await as(t, userId).mutation(api.grievances.submit, input());
-      const third = await asUser(t, NEW).mutation(api.grievances.submit, input());
       const listed = await as(t, userId).query(api.grievances.mine, {});
-      expect(listed?.map((g) => g._id)).toEqual([third, second, first]);
+      expect(listed?.map((g) => g._id)).toEqual([second, first]);
     });
 
     test("updates are only for the account that raised it", async () => {
@@ -813,21 +823,27 @@ describe("deleting an account", () => {
       expect(await updates(t, NEW)).toEqual([]);
     });
 
-    test("one with no account recorded is given its account where that is certain, and is otherwise only the team's", async () => {
-      for (const shared of [false, true]) {
-        const t = await setup();
-        const userId = await account(t, OLD);
-        const id = await asUser(t, OLD).mutation(api.grievances.submit, input());
-        await taken(t, id);
-        const other = await userOf(t, shared ? OLD : NEW);
-        await signIn(t, userId, NEW);
-        expect(await sees(t, userId, id)).toEqual(shared ? HIDDEN : THEIRS);
-        expect(await sees(t, other, id)).toEqual(HIDDEN);
+    test("one with no account recorded is only the team's, also after signing in with its email or a later one", async () => {
+      const t = await setup();
+      const userId = await account(t, OLD);
+      const id = await asUser(t, OLD).mutation(api.grievances.submit, input());
+      await t.run((ctx) =>
+        ctx.db.insert("notifications", { userEmail: OLD, title: "Grievance update", body: TAKEN, grievanceId: id, read: false })
+      );
+      await taken(t, id);
+      const sent = (await emails(t)).filter((e) => e.to === OLD);
+      expect(sent.map((e) => e.subject)).toContain(TAKEN);
+      for (const { body } of sent) expect(body).not.toContain("Follow it in The SHED");
+      for (const email of [OLD, OLD, NEW, NEW]) {
+        await signIn(t, userId, email);
+        expect(await sees(t, userId, id)).toEqual(HIDDEN);
         expect(await updates(t, OLD)).toEqual([]);
-        await signIn(t, other, "sam.lim@sow.org.au");
-        expect(await sees(t, other, id)).toEqual(HIDDEN);
-        expect(await asUser(t, HANA).query(api.grievances.get, { id })).not.toBeNull();
+        expect(await updates(t, NEW)).toEqual([]);
       }
+      const left = await get(t, id);
+      expect(left.raisedBy).toBeUndefined();
+      expect(left).toMatchObject({ accountEmail: OLD, status: "IN_PROGRESS" });
+      expect(await asUser(t, HANA).query(api.grievances.get, { id })).not.toBeNull();
     });
 
     test("an account with no email has its own deleted with it", async () => {
@@ -839,35 +855,7 @@ describe("deleting an account", () => {
       expect(await rows(t, id)).toEqual({ grievance: null, events: 0, notified: [] });
     });
 
-    test("one with no account recorded isn't shown where the email doesn't say whose it is", async () => {
-      const t = await setup();
-      const userId = await userOf(t, NEW);
-      const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
-      expect(await sees(t, userId, id)).toEqual(THEIRS);
-      const other = await userOf(t, NEW);
-      expect(await sees(t, userId, id)).toEqual(HIDDEN);
-      expect(await sees(t, other, id)).toEqual(HIDDEN);
-    });
-
-    test("one with no account recorded stays with the team when its account can't be told, also after a deletion", async () => {
-      for (const newer of [true, false]) {
-        const t = await setup();
-        const first = newer ? undefined : await userOf(t, NEW);
-        const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
-        const userId = await userOf(t, NEW);
-        expect(await sees(t, userId, id)).toEqual(HIDDEN);
-        if (first) await t.mutation(internal.account.wipe, { userId: first });
-        await t.run((ctx) => linkUserProfiles(ctx, userId));
-        expect(await sees(t, userId, id)).toEqual(HIDDEN);
-        await t.mutation(internal.account.wipe, { userId });
-        const left = await get(t, id);
-        expect(left.accountEmail).toBeUndefined();
-        expect(left.raisedBy).toBeUndefined();
-        expect(await asUser(t, HANA).query(api.grievances.get, { id })).not.toBeNull();
-      }
-    });
-
-    test("one older than the account being deleted stays with the team, with no sign-in in between", async () => {
+    test("one with no account recorded stays with the team when an account with its email is deleted", async () => {
       const t = await setup();
       const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
       await taken(t, id);
@@ -993,9 +981,9 @@ describe("deleting an account", () => {
 
   test("more than one pass can hold goes over several, a grievance after the rows that hang off it", async () => {
     const t = await setup();
-    const userId = await userOf(t, MEMBER);
-    const first = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
-    const second = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    const { userId, session } = await withAccount(t, MEMBER);
+    const first = await session.mutation(api.grievances.submit, input());
+    const second = await session.mutation(api.grievances.submit, input());
     // 1 event and 3 notifications each, then the grievance itself: 5 rows, and 10 in all.
     const pass = (batch: number) => t.run((ctx) => forgetGrievancesOf(ctx, userId, MEMBER, batch));
     expect(await pass(1)).toBe(true);
