@@ -1,4 +1,4 @@
-import { parseDayKey } from "./calendar";
+import { parseDayKey, shiftDay } from "./calendar";
 import { SYDNEY_TIME_ZONE } from "./flow";
 
 export const DEVOTIONAL_SHARING_LEVELS = ["count", "passage", "everything"] as const;
@@ -92,6 +92,32 @@ export const isDevotionalDone = (entry: { passage?: string } | null | undefined)
 
 export const isDateInRange = (date: string, startDate: string, endDate: string): boolean =>
   date >= startDate && date <= endDate;
+
+type GroupPhase = "upcoming" | "active" | "ended";
+
+type GroupDates = { startDate: string; endDate: string };
+
+export const groupPhase = ({ startDate, endDate }: GroupDates, today: string): GroupPhase =>
+  today < startDate ? "upcoming" : today > endDate ? "ended" : "active";
+
+export const featuredGroup = <G extends GroupDates & { id: string }>(
+  groups: readonly G[],
+  today: string,
+  lastOpened: string | null
+): G | undefined => {
+  const active = groups.filter((group) => groupPhase(group, today) === "active");
+  const upcoming = groups.filter((group) => groupPhase(group, today) === "upcoming");
+  return (
+    active.find(({ id }) => id === lastOpened) ??
+    active.sort((a, b) => b.startDate.localeCompare(a.startDate)).at(0) ??
+    upcoming.sort((a, b) => a.startDate.localeCompare(b.startDate)).at(0)
+  );
+};
+
+const RECENT_DAYS = 14;
+
+export const endedRecently = (endDate: string, today: string): boolean =>
+  endDate < today && endDate >= shiftDay(today, -RECENT_DAYS);
 
 export const validateGroupInput = (input: {
   name: string;
@@ -216,6 +242,8 @@ export const monthOverlapsRange = (year: number, month: number, startDate: strin
   const key = `${year}-${String(month).padStart(2, "0")}`;
   return key >= startDate.slice(0, 7) && key <= endDate.slice(0, 7);
 };
+
+export const formatGroupDay = (day: string): string => formatGroupDateRange(day, day);
 
 export const formatGroupDateRange = (startDate: string, endDate: string): string => {
   const fmt = (key: string, includeYear: boolean) => {

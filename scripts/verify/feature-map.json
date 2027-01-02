@@ -1016,6 +1016,7 @@
         "/devotionals?tab=groups"
       ],
       "checks": [
+        "devotional-group-first",
         "devotional-invite",
         "group-passage",
         "passage-multi",

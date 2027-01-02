@@ -1,0 +1,17 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://devotionals"
+- extendedWaitUntil:
+    visible:
+      id: devotional-featured-group
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/devotional-group-first-yours"
+- tapOn:
+    id: devotional-featured-group
+- extendedWaitUntil:
+    visible:
+      id: group-today-progress
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/devotional-group-first-group"

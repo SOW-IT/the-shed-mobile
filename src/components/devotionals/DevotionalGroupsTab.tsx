@@ -1,8 +1,7 @@
-import { Btn, Card, Chip, EmptyState, ErrorBanner, Muted, SectionTitle, errorMessage } from "@/components/ui";
+import { Btn, Card, EmptyState, ErrorBanner, Muted, SectionTitle, errorMessage } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-  formatGroupDateRange,
   inviteSharingNote,
   SHARING_LEVEL_LABELS,
   type DevotionalSharingLevel,
@@ -14,31 +13,11 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import { DevotionalGroupCard } from "./DevotionalGroupCard";
 import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
 import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
 const PAST_PAGE = 10;
-
-const groupInitials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((word) => /^[\p{L}\p{N}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => [...word][0].toUpperCase())
-    .join("") || "?";
-
-const GroupTile = ({ name, muted }: { name: string; muted?: boolean }) => {
-  const t = useAppTheme();
-  return (
-    <View style={[styles.tile, { backgroundColor: muted ? t.ghost : t.primarySoft }]}>
-      <Text style={[typography.headline, { color: muted ? t.muted : t.dark ? t.text : t.primary }]}>
-        {groupInitials(name)}
-      </Text>
-    </View>
-  );
-};
-
-const memberLabel = (count: number) => `${count} ${count === 1 ? "member" : "members"}`;
 
 export const DevotionalGroupsTab = () => {
   const t = useAppTheme();
@@ -180,82 +159,9 @@ export const DevotionalGroupsTab = () => {
               {summary.invites.length > 0 || pastGroups.length > 0 ? (
                 <SectionTitle chip={summary.groups.length}>Current and upcoming</SectionTitle>
               ) : null}
-              {summary.groups.map((group) => {
-                const todayTotal = group.todayTotal ?? group.memberCount;
-                const ratio =
-                  group.todayDone !== null && todayTotal > 0
-                    ? Math.min(1, group.todayDone / todayTotal)
-                    : null;
-                const allDone =
-                  group.todayDone !== null &&
-                  todayTotal > 0 &&
-                  group.todayDone >= todayTotal;
-                return (
-                  <Pressable
-                    key={group.id}
-                    onPress={() => router.push(`/devotionals/groups/${group.id}`)}
-                    accessibilityRole="button"
-                    testID={`devotional-group-card-${group.id}`}
-                    style={({ pressed }) => [pressed && { opacity: 0.78 }]}
-                  >
-                    <Card style={styles.groupCard}>
-                      <View style={styles.groupTop}>
-                        <GroupTile name={group.name} />
-                        <View style={styles.groupTitleWrap}>
-                          <Text style={[typography.headline, { color: t.text }]} numberOfLines={2}>
-                            {group.name}
-                          </Text>
-                          <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-                            {formatGroupDateRange(group.startDate, group.endDate)}
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={t.faint} />
-                      </View>
-
-                      <View style={styles.metaRow}>
-                        <Chip>{memberLabel(group.memberCount)}</Chip>
-                        <Chip>{SHARING_LEVEL_LABELS[group.sharingLevel]}</Chip>
-                        {group.isOwner ? <Chip>Owner</Chip> : null}
-                        {group.todayDone === null && group.startDate > today ? (
-                          <Chip>Upcoming</Chip>
-                        ) : null}
-                      </View>
-
-                      {group.todayDone !== null && ratio !== null ? (
-                        <View style={[styles.progressBlock, { borderTopColor: t.separator }]}>
-                          <View style={styles.progressTextRow}>
-                            <Text
-                              style={[
-                                typography.caption,
-                                {
-                                  color: allDone ? t.success : t.text,
-                                  fontWeight: "700",
-                                },
-                              ]}
-                            >
-                              {group.todayDone} of {todayTotal} done today
-                            </Text>
-                            {allDone ? (
-                              <Ionicons name="checkmark-circle" size={16} color={t.success} />
-                            ) : null}
-                          </View>
-                          <View style={[styles.barTrack, { backgroundColor: t.ghost }]}>
-                            <View
-                              style={[
-                                styles.barFill,
-                                {
-                                  width: `${Math.round(ratio * 100)}%`,
-                                  backgroundColor: allDone ? t.devoCalendar.full.bg : t.primary,
-                                },
-                              ]}
-                            />
-                          </View>
-                        </View>
-                      ) : null}
-                    </Card>
-                  </Pressable>
-                );
-              })}
+              {summary.groups.map((group) => (
+                <DevotionalGroupCard key={group.id} group={group} today={today} testID={`devotional-group-card-${group.id}`} />
+              ))}
             </View>
           ) : null}
 
@@ -263,31 +169,7 @@ export const DevotionalGroupsTab = () => {
             <View style={styles.section} testID="devotional-past-groups">
               <SectionTitle>Past groups</SectionTitle>
               {pastGroups.map((group) => (
-                <Pressable
-                  key={group.id}
-                  onPress={() => router.push(`/devotionals/groups/${group.id}`)}
-                  accessibilityRole="button"
-                  testID={`devotional-past-group-${group.id}`}
-                  style={({ pressed }) => [pressed && { opacity: 0.78 }]}
-                >
-                  <Card style={styles.pastCard}>
-                    <View style={styles.groupTop}>
-                      <GroupTile name={group.name} muted />
-                      <View style={styles.groupTitleWrap}>
-                        <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
-                          {group.name}
-                        </Text>
-                        <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-                          {formatGroupDateRange(group.startDate, group.endDate)}
-                        </Text>
-                        <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-                          {memberLabel(group.memberCount)}
-                        </Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={18} color={t.faint} />
-                    </View>
-                  </Card>
-                </Pressable>
+                <DevotionalGroupCard key={group.id} group={group} today={today} testID={`devotional-past-group-${group.id}`} />
               ))}
               {past.status === "CanLoadMore" || past.status === "LoadingMore" ? (
                 <Btn
@@ -344,25 +226,7 @@ const styles = StyleSheet.create({
   noteText: { flex: 1 },
   inviteActions: { flexDirection: "row", gap: spacing.sm },
   inviteBtn: { flex: 1 },
-  groupCard: { gap: spacing.md },
-  pastCard: { paddingVertical: spacing.md },
   tile: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   groupTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   groupTitleWrap: { flex: 1, gap: 2 },
-  metaRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
-  progressBlock: { gap: spacing.xs, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  progressTextRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  barTrack: {
-    height: 7,
-    borderRadius: radius.full,
-    overflow: "hidden",
-  },
-  barFill: {
-    height: "100%",
-    borderRadius: radius.full,
-  },
 });
