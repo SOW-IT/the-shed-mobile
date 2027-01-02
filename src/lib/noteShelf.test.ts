@@ -61,6 +61,9 @@ test("on a phone each note is a file, whole even when a write is cut short", asy
   disk.breaksOn = ".json";
   expect(() => shelf.write("ann.q1", note("three"))).toThrow();
   expect(shelf.read("ann.q1")).toBe(note("three"));
+  disk.breaksOn = ".new";
+  expect(() => shelf.write("ann.q1", note("four"))).toThrow();
+  expect(shelf.read("ann.q1")).toBe(note("three"));
   expect(shelf.names()).toEqual(["ann.q1"]);
   shelf.remove("ann.q1");
   expect(files.size).toBe(0);

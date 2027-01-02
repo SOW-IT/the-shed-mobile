@@ -7,6 +7,6 @@
   meantime, you keep both, with the other one under "Another note of yours".
   If a note can't be sent, say because the group has ended, the app tells you
   and lets you copy or delete your words.
-- Signing out sends any waiting note first. If one can't be sent, the app says
+- **Signing out sends any waiting note first.** If one can't be sent, the app says
   so before you sign out: on a phone it waits for you to sign in there again,
   and in a browser it's deleted.

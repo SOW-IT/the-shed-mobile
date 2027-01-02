@@ -50,6 +50,8 @@ const onPhone: NoteShelf = {
   read: (name) => whole(fileOf(name, NEWEST)) ?? whole(fileOf(name, SAVED)),
   write: (name, text) => {
     if (!folder().exists) folder().create({ intermediates: true });
+    const recovered = whole(fileOf(name, NEWEST));
+    if (recovered !== null) put(fileOf(name, SAVED), recovered);
     put(fileOf(name, NEWEST), text);
     put(fileOf(name, SAVED), text);
     take(fileOf(name, NEWEST));
