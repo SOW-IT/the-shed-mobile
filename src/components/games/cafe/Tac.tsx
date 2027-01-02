@@ -44,6 +44,7 @@ import type { BoardProps } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D, solidReach } from "./Solid3D";
 import { Table3D, TurnRow, useTableView } from "./Table3D";
+import { ANCHOR } from "../../../lib/anchor";
 
 const colours = worldColours.table3d;
 /** The board runs a little past the sheet's padding, so its squares are as big as a small phone allows. */
@@ -506,7 +507,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, r
 
 const styles = StyleSheet.create({
   game: { gap: 8, alignItems: "stretch" },
-  foot: { position: "absolute", width: 0, height: 0 },
+  foot: ANCHOR,
   bar: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 10, borderRadius: 18, backgroundColor: colours.square },
   left: { flexDirection: "row", alignItems: "center", gap: 4 },
   leftEnd: { flexDirection: "row-reverse" },

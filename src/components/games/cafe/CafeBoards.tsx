@@ -28,6 +28,7 @@ import { Alike } from "./Alike";
 import { BoardTouch } from "./BoardTouch";
 import { useCafeTheme } from "./cafeTheme";
 import { Tac } from "./Tac";
+import { ANCHOR } from "../../../lib/anchor";
 
 export type BoardProps = {
   board: CafeBoard;
@@ -1026,7 +1027,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row" },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   centre: { alignItems: "center", justifyContent: "center" },
-  at: { position: "absolute", width: 0, height: 0 },
+  at: ANCHOR,
   woodTop: { position: "absolute", left: 0, right: 0, top: 0, height: "38%", opacity: 0.9 },
   woodMid: { position: "absolute", left: 0, right: 0, top: "38%", height: "24%", opacity: 0.45 },
   fiveInset: { position: "absolute", left: 3, top: 3, right: 3, bottom: 3, borderRadius: 15, overflow: "hidden" },
@@ -1038,7 +1039,7 @@ const styles = StyleSheet.create({
   shine: { position: "absolute", opacity: 0.55 },
   halo: { position: "absolute", left: 0, top: 0, borderWidth: 3 },
   lastRing: { position: "absolute", left: 0, top: 0, borderWidth: 2.2 },
-  strokeAnchor: { position: "absolute", width: 0, height: 0, transformOrigin: "0% 50%" },
+  strokeAnchor: ANCHOR,
   stroke: { position: "absolute", left: 0 },
   square: { alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1.5 },
   squareWon: { borderWidth: 2.5 },

@@ -14,7 +14,7 @@ import type { MapBox } from "@shared/plainsLayout";
 import { learnedCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
 import { DUNGEON_DOOR, dungeonFrom, isDungeonPlace, type DungeonDoor, type DungeonPlace, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";

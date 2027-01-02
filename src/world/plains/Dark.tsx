@@ -2,7 +2,7 @@ import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { artOf, CAVE_REACH, MONSTERS, type MonsterKind, type PlainsMap } from "@shared/plains";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { plains as colours } from "../palette";
 import { useWorldSetting } from "../settings";
 import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, SPELL_LIGHTS, spellLightsOf, type DarkField, type Lamp, type Light } from "./caveLight";

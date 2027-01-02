@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
 

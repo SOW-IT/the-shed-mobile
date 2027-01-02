@@ -2,7 +2,7 @@ import { Asset } from "expo-asset";
 import { createElement, memo, useCallback, useEffect, useState } from "react";
 import { Image, Platform, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { runOnJS, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
-import { ANCHOR } from "../anchor";
+import { ANCHOR } from "../../lib/anchor";
 import { useFrame, type Frames } from "./frames";
 import { grandOf, lessFor } from "./grand";
 import { GRAND_ART, type GrandArt } from "./grandArt";

@@ -16,6 +16,7 @@ import { BoardTouch } from "./BoardTouch";
 import type { BoardProps } from "./CafeBoards";
 import { Solid3D, solidReach } from "./Solid3D";
 import { Table3D, TurnRow, useTableView } from "./Table3D";
+import { ANCHOR } from "../../../lib/anchor";
 
 const colours = worldColours.table3d;
 const TALL = 0.98;
@@ -213,7 +214,7 @@ export const Alike = ({ board, side, canMove, onMove, size, calm, winner, names,
 
 const styles = StyleSheet.create({
   game: { gap: GAP, alignItems: "stretch" },
-  foot: { position: "absolute", width: 0, height: 0 },
+  foot: ANCHOR,
   bar: { height: HAND_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10, borderRadius: 18, backgroundColor: colours.square },
   words: { flexShrink: 1, fontFamily: fonts.display, fontSize: 15, color: colours.shadow, textAlign: "center" },
   hand: { width: 52, height: HAND_HEIGHT },

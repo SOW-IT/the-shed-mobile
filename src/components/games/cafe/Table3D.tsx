@@ -20,6 +20,7 @@ import { Gesture, GestureDetector, PointerType, type GestureTouchEvent } from "r
 import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D, type Seen } from "./Solid3D";
+import { ANCHOR } from "../../../lib/anchor";
 
 const colours = worldColours.table3d;
 const TURN_MS = 420;
@@ -515,9 +516,9 @@ export const TurnRow = ({ onLeft, onRight, children, testID }: { onLeft: () => v
 const styles = StyleSheet.create({
   table: { alignSelf: "center" },
   window: { position: "absolute", left: -SPILL, right: -SPILL, top: -SPILL, bottom: -SPILL, overflow: "hidden" },
-  scene: { position: "absolute", left: SPILL, top: SPILL, width: 0, height: 0 },
-  spot: { position: "absolute", left: 0, top: 0, width: 0, height: 0 },
-  standing: { position: "absolute", left: 0, top: 0, width: 0, height: 0, zIndex: 1 },
+  scene: { ...ANCHOR, left: SPILL, top: SPILL },
+  spot: ANCHOR,
+  standing: { ...ANCHOR, zIndex: 1 },
   flat: { position: "absolute" },
   square: { position: "absolute" },
   inset: { flex: 1 },

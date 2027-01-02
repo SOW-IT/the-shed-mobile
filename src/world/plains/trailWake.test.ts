@@ -42,3 +42,10 @@ test("Blink's rings show only from the blink to 380 ms after it, never before it
   expect(blinkOf(380)).toEqual({ out: 1, inn: 1 });
   expect(blinkOf(381)).toBeNull();
 });
+
+test("a trail cut short by a wall still tells its ghosts apart", () => {
+  const wake = wakeOf("rush", 0.1, 30, 5);
+  const ghosts = wake?.ghosts ?? [];
+  expect(ghosts.length).toBeGreaterThan(1);
+  expect(new Set(ghosts.map((ghost) => ghost.nth)).size).toBe(ghosts.length);
+});
