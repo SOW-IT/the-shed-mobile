@@ -1029,7 +1029,8 @@
         "src/app/(tabs)/reap.tsx",
         "src/app/reap/**",
         "src/components/{studies,reap}/**",
-        "src/lib/{newId,saveInTurn,shareUrl}.ts"
+        "src/hooks/useAccountId.ts",
+        "src/lib/{newId,noteShelf,sendNotes,shareUrl,unsentNotes}.ts"
       ],
       "routes": [
         "/reap",

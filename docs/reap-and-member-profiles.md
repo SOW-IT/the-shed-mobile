@@ -62,6 +62,11 @@ Built as two pull requests: the groups, then the notes. Decided while building:
 - A note kept on a removed question shows under Removed questions in its part.
 - Merging two Members with a note on the same question keeps both, each private
   or shared as it was, and the person can delete the second.
+- A note is kept on the device until it's saved, for the account that wrote it.
+  One changed on another device since is kept as well, as in a merge. One that
+  can't be saved is shown to its writer, to copy or delete.
+- Signing out sends what's waiting first. What can't be sent stays on a phone
+  for that account, and is deleted from a browser, which says so first.
 
 ## 4. REAP meetings
 

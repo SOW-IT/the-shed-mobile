@@ -14,12 +14,44 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/reap-groups-reading"
 - tapOn:
     id: note-b4
+- eraseText: 80
+- extendedWaitUntil:
+    visible: "Only you can see this.( Saved)?"
+    timeout: 15000
 - inputText: "Stay close to him."
 - extendedWaitUntil:
     visible: "Only you can see this. Saved"
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: "${OUT}/reap-groups-note"
+- evalScript: ${http.get(CONNECTION_URL + "/cut")}
+- inputText: " Even on the train."
+- extendedWaitUntil:
+    visible: "Only you can see this. Kept on this phone. It'll send when you're back online."
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-note-kept"
+- stopApp
+- openLink: ${DEV_CLIENT_URL}
+- extendedWaitUntil:
+    visible: "You're offline"
+    timeout: 120000
+- takeScreenshot: "${OUT}/reap-groups-reopened-offline"
+- evalScript: ${http.get(CONNECTION_URL + "/mend")}
+- extendedWaitUntil:
+    notVisible: "You're offline"
+    timeout: 60000
+- openLink: "theshedmobile://reap/read/${REAP_GROUP_ID}?study=${STUDY_ID}&part=1"
+- extendedWaitUntil:
+    visible:
+      id: note-b4
+      text: "Stay close to him. Even on the train."
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Only you can see this.( Saved)?"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/reap-groups-note-sent"
 - tapOn: "Read together"
 - waitForAnimationToEnd
 - tapOn: "Share with the group"

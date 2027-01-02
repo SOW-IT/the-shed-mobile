@@ -22,6 +22,7 @@ import { type RequestPrefill } from "@/components/MyRequests";
 import { PagerScreen, type PagerTab } from "@/components/PagerScreen";
 import { PastRequests } from "@/components/PastRequests";
 import { ReviewList } from "@/components/ReviewList";
+import { SignOutDialog } from "@/components/nav/SignOutDialog";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import {
   Btn,
@@ -41,6 +42,7 @@ import { HOME_LINKS } from "@shared/homeContent";
 
 export default function RequestsScreen() {
   const signOut = useSignOut();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const me = useQuery(api.directory.me);
   const structure = useQuery(
     api.directory.yearStructure,
@@ -238,8 +240,16 @@ export default function RequestsScreen() {
             </Muted>
             <FinanceSettingsButton year={me.year} />
             <Row>
-              <Btn title="Sign out" variant="ghost" onPress={() => void signOut()} />
+              <Btn title="Sign out" variant="ghost" onPress={() => setConfirmingSignOut(true)} />
             </Row>
+            <SignOutDialog
+              visible={confirmingSignOut}
+              onSignOut={() => {
+                setConfirmingSignOut(false);
+                void signOut();
+              }}
+              onClose={() => setConfirmingSignOut(false)}
+            />
           </Card>
         </FadeInView>
       </ChromeScreen>

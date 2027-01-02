@@ -4,6 +4,7 @@ import { ErrorReporter } from "@/components/ErrorReporter";
 import { FrameRateReadout } from "@/components/FrameRateReadout";
 import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
+import { StudyNoteSync } from "@/components/reap/StudyNoteSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
 import { GolfRoundSync } from "@/components/games/GolfRoundSync";
 import { useHomeOrientation } from "@/components/games/landscape";
@@ -278,6 +279,7 @@ export default function RootLayout() {
                 <GameScoreSync />
                 <GolfRoundSync />
                 <DevotionalSync />
+                <StudyNoteSync />
                 <AppUpdatePrompt />
                 <OtaAutoUpdate />
               </ConvexAuthProvider>

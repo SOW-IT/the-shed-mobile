@@ -7,15 +7,18 @@ export const webOrigin = (): string =>
     ? window.location.origin
     : appLinkForScheme(appScheme()).web;
 
-export const shareUrl = async (url: string): Promise<"copied" | "shared" | "failed"> => {
+const share = async (text: string, content: Parameters<typeof Share.share>[0]): Promise<"copied" | "shared" | "failed"> => {
   try {
     if (Platform.OS === "web") {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       return "copied";
     }
-    await Share.share(Platform.OS === "ios" ? { url } : { message: url });
+    await Share.share(content);
     return "shared";
   } catch {
     return "failed";
   }
 };
+
+export const shareUrl = (url: string) => share(url, Platform.OS === "ios" ? { url } : { message: url });
+export const shareText = (text: string) => share(text, { message: text });

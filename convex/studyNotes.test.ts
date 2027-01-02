@@ -171,6 +171,55 @@ describe("private notes", () => {
   });
 });
 
+describe("a note sent later", () => {
+  const send = ({ groupId, studyId }: Base, { as, userId }: Base["ann"], text: string, over: { text: string; shared: boolean }[], shared = false) =>
+    as.mutation(api.studyNotes.save, { groupId, studyId, questionId: "q1", text, shared, over, writer: userId });
+  const mine = (text: string, shared = false) => ({ questionId: "q1", text, shared });
+
+  test("replaces the words it was typed over, including ones it sent itself", async () => {
+    const base = await setup();
+    expect(await send(base, base.ann, "One", [{ text: "", shared: false }])).toBeNull();
+    await send(base, base.ann, "One two", [{ text: "One ", shared: false }], true);
+    await send(base, base.ann, "One two three", [{ text: "", shared: false }, { text: "One two", shared: true }], true);
+    await send(base, base.ann, "One two three", [], true);
+    expect(await read(base, base.ann.as)).toMatchObject({ mine: [mine("One two three", true)], merged: [] });
+    await send(base, base.ann, "", [{ text: "One two three", shared: true }]);
+    expect(await stored(base.t)).toEqual([]);
+  });
+
+  test("keeps both when the note was changed elsewhere since, each shared or private as it was", async () => {
+    const base = await setup();
+    await write(base, base.ann.as, "Newer, on the laptop", { shared: true });
+    await send(base, base.ann, "Older, on the phone", [{ text: "", shared: false }]);
+    const both = { mine: [mine("Older, on the phone")], merged: [mine("Newer, on the laptop", true)] };
+    expect(await read(base, base.ann.as)).toMatchObject(both);
+    await send(base, base.ann, "", [{ text: "Something else", shared: false }]);
+    expect(await read(base, base.ann.as)).toMatchObject(both);
+    await setParts(base, []);
+    await send(base, base.ann, "On a removed question", [{ text: "Something else", shared: false }]);
+    expect((await stored(base.t)).map(({ question }) => question)).toEqual(Array(3).fill("Why a vine?"));
+  });
+
+  test("stays private if sharing was turned off elsewhere, or was off where it was typed", async () => {
+    const base = await setup();
+    await write(base, base.ann.as, "Mine", { shared: false });
+    await send(base, base.ann, "Mine and more", [{ text: "Mine", shared: true }], true);
+    expect(await read(base, base.ann.as)).toMatchObject({ mine: [mine("Mine and more")], merged: [] });
+    await write(base, base.ann.as, "Mine and more", { shared: true });
+    await send(base, base.ann, "Private", [{ text: "Mine and more", shared: false }], false);
+    expect(await read(base, base.ann.as)).toMatchObject({ mine: [mine("Private")], merged: [] });
+  });
+
+  test("is only saved for the account that wrote it", async () => {
+    const base = await setup();
+    const { ann, bo, t, groupId, studyId } = base;
+    const args = { groupId, studyId, questionId: "q1", text: "Ann's", shared: false, over: [], writer: ann.userId };
+    expect(await bo.as.mutation(api.studyNotes.save, args)).toBe("otherAccount");
+    expect(await t.mutation(api.studyNotes.save, args)).toBe("otherAccount");
+    expect(await stored(t)).toEqual([]);
+  });
+});
+
 describe("notes belong to the member", () => {
   const merge = (t: T, removeId: Id<"attendanceMembers">, memberId: Id<"attendanceMembers">) =>
     asUser(t, ADMIN).mutation(api.attendanceMembers.merge, { removeId, keep: { memberId }, resolutions: { name: "keep", email: "keep" } });

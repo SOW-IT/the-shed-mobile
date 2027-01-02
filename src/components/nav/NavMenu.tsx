@@ -1,12 +1,12 @@
 import { EVENT_REQUEST_ICON } from "@/components/events/eventRequestIcon";
 import { ActingAsControl } from "@/components/nav/ActingAs";
 import { SignInMenu } from "@/components/nav/SignInMenu";
+import { SignOutDialog } from "@/components/nav/SignOutDialog";
 import { TestEnvironmentChip } from "@/components/nav/TestEnvironmentChip";
 import {
   AppIcon,
   type AppIconName,
   Avatar,
-  ConfirmDialog,
 } from "@/components/ui";
 import { useGrievancesBadge } from "@/hooks/useGrievancesBadge";
 import { useMusicRequestsBadge } from "@/hooks/useMusicRequestsBadge";
@@ -484,11 +484,9 @@ export const NavMenu = ({
             <Ionicons name="log-out-outline" size={22} color={t.text} />
             <Text style={[styles.minorLabel, { color: t.text }]}>Sign out</Text>
           </Pressable>
-          <ConfirmDialog
+          <SignOutDialog
             visible={confirmingSignOut}
-            title="Sign out of The SHED?"
-            confirmLabel="Sign out"
-            onConfirm={() => {
+            onSignOut={() => {
               onNavigate?.();
               void signOut()
                 .then(() => router.replace(HOME_LINKS.signedOut))

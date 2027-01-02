@@ -10,6 +10,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stableFrames.mjs";
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
+import { startCuttable } from "./lib/cuttable.mjs";
 import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
@@ -1052,8 +1053,9 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
   const maestroEnv = { ...ENV, ...maestroJava(), MAESTRO_OPTS: maestroOpts(ENV.MAESTRO_OPTS, maestroTmp) };
   const metroLog = join(work, "logs/metro.log");
   let frames;
+  const line = await startCuttable(PORTS.convex);
   start("metro", "npx", ["expo", "start", "--dev-client", "--port", String(PORTS.metro), ...CLEAR_METRO], {
-    cwd: tree, env: appEnv(), marker: `--port ${PORTS.metro}`, logFile: metroLog,
+    cwd: tree, env: { ...appEnv(), EXPO_PUBLIC_CONVEX_URL: line.url }, marker: `--port ${PORTS.metro}`, logFile: metroLog,
   });
   try {
     await waitFor("Metro", async () => (await (await fetch(`http://localhost:${PORTS.metro}/status`)).text()).includes("running"), 180_000);
@@ -1088,6 +1090,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
       label, platform: "ios", checks, repeat, screens,
       runOne: async ({ name, file }, attempt) => {
         mkdirSync(join(out, "checks"), { recursive: true });
+        line.mend();
         const after = relaunch.take();
         if (after) {
           log(`relaunching the app before ${name}: ${after} failed and may have left it on any screen`);
@@ -1151,7 +1154,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         const budgetEnds = Date.now() + CHECK_LIMIT_SECONDS * 1000;
         const play = (output) => {
           rmSync(output, { recursive: true, force: true });
-          return runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", output, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
+          return runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", output, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `CONNECTION_URL=${line.control}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
             cwd: work, env: maestroEnv, timeout: Math.max(1000, budgetEnds - Date.now()),
           });
         };
@@ -1185,6 +1188,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     });
   } finally {
     frames?.close();
+    line.close();
     spawnSync("xcrun", ["simctl", "status_bar", udid, "clear"]);
     spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID]);
     await stopRecorded("metro");
